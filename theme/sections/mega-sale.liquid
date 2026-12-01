@@ -27,6 +27,15 @@
     assign ph = 'sections.mega_sale.wf_'
     assign cd_end = phase_end
   endif
+  comment
+    End of Year Sale (owner, 1 Dec 2026): from 1 Dec 00:00 Riyadh (1796072400) the hero is snippets/eoy-hero.liquid,
+    counting down to end_ts (1 Jan 2027 00:00 Riyadh = 1798750800, set in the template settings).
+  endcomment
+  assign is_eoy = false
+  if now_ts >= 1796072400 or request.design_mode
+    assign is_eoy = true
+    assign cd_end = end_ts
+  endif
   assign k_tape_en = ph | append: 'tape_en'
   assign k_tape_ar = ph | append: 'tape_ar'
   assign k_tape_b = ph | append: 'tape_b'
@@ -79,6 +88,9 @@
     endfor
     assign pick_handles = picks | split: ','
   -%}
+  {%- if is_eoy -%}
+    {%- render 'eoy-hero', coll: coll, max_off: max_off, jump_discount: jump_discount, jump_cheapest: jump_cheapest, show_rails: section.settings.show_rails, sid: section.id -%}
+  {%- else -%}
   <div class="ah-1111__hero ah-wf">
     <div class="ah-wf__shapes" aria-hidden="true">
       <span class="ah-wf__orb ah-wf__orb--1"></span>
@@ -154,6 +166,7 @@
       </div>
     </div>
   </div>
+  {%- endif -%}
   {%- endif -%}
 
   {%- if section.settings.show_rails -%}
@@ -273,7 +286,7 @@
   "settings": [
     { "type": "collection", "id": "collection", "label": "Sale collection", "info": "Use manual sort, highest discount first." },
     { "type": "text", "id": "start_ts", "label": "Start (Unix seconds)", "default": "1794258000", "info": "1794258000 = 10 Nov 2026 00:00 Riyadh" },
-    { "type": "text", "id": "end_ts", "label": "End (Unix seconds)", "default": "1796072400", "info": "1796072400 = 1 Dec 2026 00:00 Riyadh (offer runs through 30 Nov)" },
+    { "type": "text", "id": "end_ts", "label": "End (Unix seconds)", "default": "1798750800", "info": "1798750800 = 1 Jan 2027 00:00 Riyadh (End of Year Sale runs through 31 Dec)" },
     { "type": "image_picker", "id": "bg_image", "label": "Banner background photo" },
     { "type": "checkbox", "id": "show_hero", "label": "Show sale banner (hero + countdown)", "default": true },
     { "type": "checkbox", "id": "show_rails", "label": "Show product rails", "default": true },

@@ -1,0 +1,99 @@
+{%- comment -%}
+  End of Year Sale hero (owner, 1 Dec 2026): concept A + B mix.
+  Night sky with fireworks + stars (A), giant stacked YEAR / END / SALE (B), 2026 → 2027 with a football as the zero (A),
+  receipt with the three biggest real discounts + "up to X%" stamp (B), falling confetti and two crossing tape strips (B).
+  Rendered by sections/mega-sale.liquid from 1 Dec 2026 00:00 Riyadh. Motion: transform/opacity only, off for reduced motion.
+  Params: coll, max_off, jump_discount, jump_cheapest, show_rails, sid
+{%- endcomment -%}
+{%- liquid
+  assign keyed = ''
+  for p in coll.products limit: 100
+    if p.available and p.compare_at_price > p.price
+      assign k = p.compare_at_price | minus: p.price | times: 1000 | divided_by: p.compare_at_price | plus: 1000
+      assign keyed = keyed | append: k | append: '|' | append: p.handle | append: ','
+    endif
+  endfor
+  assign top = keyed | split: ',' | sort | reverse
+-%}
+<div class="ah-1111__hero ah-eoy">
+  <div class="ah-eoy__sky" aria-hidden="true">
+    <span class="ah-eoy__stars"></span>
+    {%- for f in (1..4) -%}
+      <span class="ah-eoy__fw ah-eoy__fw--{{ f }}">{%- for r in (1..12) -%}<i style="--r:{{ r | times: 30 }}deg"></i>{%- endfor -%}</span>
+    {%- endfor -%}
+    <span class="ah-eoy__confetti">{%- for c in (1..18) -%}<i></i>{%- endfor -%}</span>
+  </div>
+
+  <div class="container ah-1111__inner ah-eoy__inner">
+    <div class="ah-eoy__copy">
+      <span class="ah-eoy__tag">{%- render 'icon', name: 'clock' -%}{{ 'sections.mega_sale.eoy_tag' | t }}</span>
+      <h2 class="ah-eoy__title">
+        <span class="ah-eoy__t1">{{ 'sections.mega_sale.eoy_t1' | t }}</span>
+        <span class="ah-eoy__t2">{{ 'sections.mega_sale.eoy_t2' | t }}</span>
+        <span class="ah-eoy__t3">{{ 'sections.mega_sale.eoy_t3' | t }}</span>
+      </h2>
+      <p class="ah-eoy__sub">{{ 'sections.mega_sale.eoy_sub_html' | t: percent: max_off }}</p>
+      <div class="ah-eoy__ctas">
+        <a href="{{ jump_discount }}" class="ah-btn ah-eoy__btn"{% if show_rails %} data-ah-jump{% endif %}>{{ 'sections.mega_sale.cta_discount' | t }}</a>
+        <a href="{{ jump_cheapest }}" class="ah-btn ah-eoy__btn ah-eoy__btn--ghost"{% if show_rails %} data-ah-jump{% endif %}>{{ 'sections.mega_sale.cta_cheapest' | t }}</a>
+      </div>
+      <div class="ah-eoy__clock" aria-live="off">
+        <span class="ah-eoy__clock-label">{{ 'sections.mega_sale.eoy_ends_in' | t }}</span>
+        <div class="ah-eoy__units">
+          <span class="ah-eoy__unit"><b data-u="d">00</b><small>{{ 'sections.mega_sale.days' | t }}</small></span>
+          <span class="ah-eoy__unit"><b data-u="h">00</b><small>{{ 'sections.mega_sale.hours' | t }}</small></span>
+          <span class="ah-eoy__unit"><b data-u="m">00</b><small>{{ 'sections.mega_sale.minutes' | t }}</small></span>
+          <span class="ah-eoy__unit"><b data-u="s">00</b><small>{{ 'sections.mega_sale.seconds' | t }}</small></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ah-eoy__visual">
+      <svg class="ah-eoy__year" viewBox="0 0 520 210" aria-hidden="true" direction="ltr">
+        <defs><linearGradient id="ahEoyGold-{{ sid }}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FFE38A"/><stop offset="1" stop-color="#F5B51E"/></linearGradient></defs>
+        <g class="ah-eoy__bob" font-weight="800" font-size="150" text-anchor="middle" fill="url(#ahEoyGold-{{ sid }})">
+          <text x="70" y="165">2</text>
+          <g transform="translate(190,115)"><g class="ah-eoy__ball">
+            <circle r="60" fill="#fff"/>
+            <path d="M0-25 24-8 15 21h-30L-24-8Z" fill="#0B2E19"/>
+            <path d="M0-25V-58M24-8 55-18M15 21 33 48M-15 21-33 48M-24-8-55-18" stroke="#0B2E19" stroke-width="5"/>
+            <circle r="60" fill="none" stroke="#0B2E19" stroke-width="4"/>
+          </g></g>
+          <text x="310" y="165">2</text>
+          <g class="ah-eoy__digit">
+            <text class="ah-eoy__old" x="440" y="165">6</text>
+            <text class="ah-eoy__new" x="440" y="165" fill="#B6F23A">7</text>
+          </g>
+        </g>
+      </svg>
+
+      <div class="ah-eoy__ticket">
+        <span class="ah-eoy__stamp"><small>{{ 'sections.mega_sale.badge_up_to' | t }}</small><b dir="ltr">{{ max_off }}%</b><small>{{ 'sections.mega_sale.badge_off' | t }}</small></span>
+        <div class="ah-eoy__rcpt">
+          <p class="ah-eoy__rcpt-head">ALHISAN ALRIYADI · {{ 'sections.mega_sale.eoy_receipt' | t }}</p>
+          <ul class="ah-eoy__rows" role="list">
+            {%- for k in top limit: 3 -%}
+              {%- assign h = k | split: '|' | last -%}
+              {%- assign tp = all_products[h] -%}
+              {%- if tp -%}
+                <li><a href="{{ tp.url }}"><span class="ah-eoy__name">{{ tp.title }}</span><span class="ah-eoy__prices"><s>{%- render 'money', cents: tp.compare_at_price -%}</s><b>{%- render 'money', cents: tp.price -%}</b></span></a></li>
+              {%- endif -%}
+            {%- endfor -%}
+          </ul>
+          <p class="ah-eoy__save">{{ 'sections.mega_sale.eoy_save' | t }}</p>
+          <p class="ah-eoy__big" dir="ltr">-{{ max_off }}%</p>
+          <span class="ah-eoy__bar" aria-hidden="true"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ah-eoy__tapes" aria-hidden="true">
+    <div class="ah-eoy__tape ah-eoy__tape--a"><div class="ah-eoy__track" dir="ltr">
+      {%- for i in (1..4) -%}<span>END OF YEAR SALE</span><i>✦</i><span>تخفيضات نهاية العام</span><i>✦</i><span dir="auto">{{ 'sections.mega_sale.strip_off' | t: percent: max_off }}</span><i>✦</i>{%- endfor -%}
+    </div></div>
+    <div class="ah-eoy__tape ah-eoy__tape--b"><div class="ah-eoy__track ah-eoy__track--rev" dir="ltr">
+      {%- for i in (1..4) -%}<span dir="auto">{{ 'sections.mega_sale.eoy_tape_b' | t }}</span><i>●</i><span dir="auto">{{ 'sections.mega_sale.perk_cod' | t }}</span><i>●</i><span dir="auto">{{ 'sections.mega_sale.perk_delivery' | t }}</span><i>●</i>{%- endfor -%}
+    </div></div>
+  </div>
+</div>

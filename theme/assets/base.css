@@ -2295,3 +2295,123 @@ html.ah-search-open .ah-header__search-toggle .ah-st__close { display: block; }
   .ah-header__mobile-search { display: none !important; }
 }
 @media (prefers-reduced-motion: reduce) { html.ah-search-open .ah-header__mobile-search { animation: none; } }
+
+/* =====================================================================
+   End of Year Sale hero (.ah-eoy) — 1 Dec 2026. Concept A (night sky, fireworks, 2026→2027 football)
+   + concept B (stacked YEAR/END/SALE, receipt with real discounts, confetti, crossing tapes).
+   transform/opacity only; static under reduced motion.
+   ===================================================================== */
+.ah-eoy { position: relative; overflow: hidden; isolation: isolate; color: #fff; padding-bottom: 104px;
+  background: radial-gradient(110% 90% at 82% 0%, #1d6b3f 0%, #0B2E19 48%, #05170c 100%); }
+.ah-eoy__sky { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.ah-eoy__stars { position: absolute; inset: 0; opacity: .7; animation: ahEoyTw 3s ease-in-out infinite alternate;
+  background-image: radial-gradient(1.5px 1.5px at 12% 22%, #fff 99%, transparent), radial-gradient(1px 1px at 30% 70%, #fff 99%, transparent), radial-gradient(1.5px 1.5px at 55% 12%, #fff 99%, transparent), radial-gradient(1px 1px at 78% 40%, #fff 99%, transparent), radial-gradient(1.5px 1.5px at 92% 78%, #fff 99%, transparent), radial-gradient(1px 1px at 45% 88%, #fff 99%, transparent), radial-gradient(1px 1px at 66% 58%, #fff 99%, transparent), radial-gradient(1px 1px at 6% 50%, #fff 99%, transparent); }
+@keyframes ahEoyTw { to { opacity: .3; } }
+.ah-eoy__fw { position: absolute; width: 200px; height: 200px; }
+.ah-eoy__fw i { position: absolute; left: 50%; top: 50%; width: 3px; height: 40px; margin: -20px 0 0 -1.5px; border-radius: 3px; background: linear-gradient(var(--c, #B6F23A), transparent); transform-origin: 50% 100%; opacity: 0; transform: rotate(var(--r)) translateY(-10px) scaleY(.2); animation: ahEoyBurst 2.8s cubic-bezier(.2, .8, .3, 1) infinite; animation-delay: var(--d, 0s); }
+@keyframes ahEoyBurst { 15% { opacity: 1; } 60% { opacity: 1; transform: rotate(var(--r)) translateY(-72px) scaleY(1); } 100% { opacity: 0; transform: rotate(var(--r)) translateY(-90px) scaleY(.3); } }
+.ah-eoy__fw--1 { inset-inline-end: 22%; top: 2%; --c: #B6F23A; }
+.ah-eoy__fw--2 { inset-inline-end: 2%; top: 34%; --c: #F5C542; --d: .9s; transform: scale(.8); }
+.ah-eoy__fw--3 { inset-inline-start: 38%; top: 50%; --c: #D61F45; --d: 1.6s; transform: scale(.6); }
+.ah-eoy__fw--4 { inset-inline-start: -2%; top: 8%; --c: #fff; --d: 2.1s; transform: scale(.55); }
+.ah-eoy__confetti i { position: absolute; top: -24px; width: 9px; height: 14px; border-radius: 2px; animation: ahEoyFall linear infinite; }
+.ah-eoy__confetti i:nth-child(4n+1) { background: #B6F23A; } .ah-eoy__confetti i:nth-child(4n+2) { background: #F5C542; }
+.ah-eoy__confetti i:nth-child(4n+3) { background: #D61F45; } .ah-eoy__confetti i:nth-child(4n) { background: #fff; }
+.ah-eoy__confetti i:nth-child(1) { left: 4%; animation-duration: 7s; } .ah-eoy__confetti i:nth-child(2) { left: 11%; animation-duration: 9s; animation-delay: -3s; }
+.ah-eoy__confetti i:nth-child(3) { left: 19%; animation-duration: 8s; animation-delay: -6s; } .ah-eoy__confetti i:nth-child(4) { left: 26%; animation-duration: 10s; animation-delay: -1s; }
+.ah-eoy__confetti i:nth-child(5) { left: 33%; animation-duration: 7.5s; animation-delay: -4s; } .ah-eoy__confetti i:nth-child(6) { left: 41%; animation-duration: 9.5s; animation-delay: -7s; }
+.ah-eoy__confetti i:nth-child(7) { left: 48%; animation-duration: 8.5s; animation-delay: -2s; } .ah-eoy__confetti i:nth-child(8) { left: 55%; animation-duration: 11s; animation-delay: -5s; }
+.ah-eoy__confetti i:nth-child(9) { left: 62%; animation-duration: 7s; animation-delay: -8s; } .ah-eoy__confetti i:nth-child(10) { left: 69%; animation-duration: 9s; animation-delay: -2.5s; }
+.ah-eoy__confetti i:nth-child(11) { left: 76%; animation-duration: 8s; animation-delay: -6.5s; } .ah-eoy__confetti i:nth-child(12) { left: 83%; animation-duration: 10s; animation-delay: -3.5s; }
+.ah-eoy__confetti i:nth-child(13) { left: 90%; animation-duration: 7.5s; animation-delay: -1.5s; } .ah-eoy__confetti i:nth-child(14) { left: 96%; animation-duration: 9.5s; animation-delay: -5.5s; }
+.ah-eoy__confetti i:nth-child(15) { left: 15%; animation-duration: 12s; animation-delay: -9s; } .ah-eoy__confetti i:nth-child(16) { left: 58%; animation-duration: 12s; animation-delay: -4.5s; }
+.ah-eoy__confetti i:nth-child(17) { left: 72%; animation-duration: 11s; animation-delay: -10s; } .ah-eoy__confetti i:nth-child(18) { left: 37%; animation-duration: 10.5s; animation-delay: -8.5s; }
+@keyframes ahEoyFall { to { transform: translate3d(0, 900px, 0) rotate(560deg); } }
+
+.ah-eoy__inner { position: relative; z-index: 1; display: grid; gap: 28px; align-items: center; padding-block: clamp(28px, 5vw, 56px) 8px; }
+@media (min-width: 990px) { .ah-eoy__inner { grid-template-columns: 1.15fr .85fr; gap: 40px; } }
+.ah-eoy__tag { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; background: #B6F23A; color: #0B2E19; font-weight: 700; font-size: 14px; }
+.ah-eoy__tag svg { width: 16px; height: 16px; }
+.ah-eoy__title { display: flex; flex-direction: column; margin: 16px 0 10px; font-weight: 800; text-transform: uppercase; line-height: .9; letter-spacing: -.02em; font-size: clamp(58px, 10vw, 132px); color: #fff; }
+.ah-eoy__t2 { color: transparent; -webkit-text-stroke: 3px #B6F23A; }
+.ah-eoy__t3 { color: #B6F23A; }
+html[lang="ar"] .ah-eoy__title { line-height: 1.12; letter-spacing: 0; font-size: clamp(48px, 8vw, 104px); }
+html[lang="ar"] .ah-eoy__t2 { -webkit-text-stroke-width: 2px; }
+.ah-eoy__sub { max-width: 34em; font-size: clamp(15px, 1.5vw, 18px); color: rgba(255,255,255,.86); margin-bottom: 22px; }
+.ah-eoy__sub strong { color: #B6F23A; }
+.ah-eoy__ctas { display: flex; flex-wrap: wrap; gap: 10px; }
+.ah-eoy__btn { background: #B6F23A; color: #0B2E19; border-color: #B6F23A; }
+.ah-eoy__btn:hover { background: #fff; border-color: #fff; color: #0B2E19; }
+.ah-eoy__btn--ghost { background: rgba(255,255,255,.08); color: #fff; border-color: rgba(255,255,255,.35); }
+.ah-eoy__clock { margin-top: 22px; }
+.ah-eoy__clock-label { display: block; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.75); margin-bottom: 8px; }
+.ah-eoy__units { display: flex; gap: 8px; }
+.ah-eoy__unit { display: grid; place-items: center; min-width: 64px; padding: 9px 6px; border-radius: 14px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.ah-eoy__unit b { font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; color: #fff; }
+.ah-eoy__unit small { font-size: 12px; color: rgba(255,255,255,.75); margin-top: 3px; }
+
+.ah-eoy__visual { position: relative; display: grid; justify-items: center; gap: 4px; }
+.ah-eoy__year { width: min(420px, 92%); height: auto; overflow: visible; font-family: var(--ff-body); }
+.ah-eoy__bob { animation: ahEoyBob 3.4s ease-in-out infinite; }
+@keyframes ahEoyBob { 50% { transform: translateY(-8px); } }
+.ah-eoy__ball { animation: ahEoySpin 6s linear infinite; }
+@keyframes ahEoySpin { to { transform: rotate(360deg); } }
+.ah-eoy__digit { clip-path: inset(20px -40px 30px -40px); }
+.ah-eoy__old { animation: ahEoyOld 4.4s cubic-bezier(.7, 0, .3, 1) infinite; }
+.ah-eoy__new { animation: ahEoyNew 4.4s cubic-bezier(.7, 0, .3, 1) infinite; }
+@keyframes ahEoyOld { 0%, 35% { transform: none; opacity: 1; } 50%, 100% { transform: translateY(-80px); opacity: 0; } }
+@keyframes ahEoyNew { 0%, 35% { transform: translateY(80px); opacity: 0; } 50%, 100% { transform: none; opacity: 1; } }
+.ah-eoy__ticket { position: relative; width: min(340px, 86%); margin-top: -6px; transform: rotate(-4deg); animation: ahEoyTicket 5s ease-in-out infinite; filter: drop-shadow(0 26px 36px rgba(0,0,0,.45)); }
+@keyframes ahEoyTicket { 50% { transform: rotate(-1deg) translateY(-10px); } }
+.ah-eoy__rcpt { position: relative; background: #fff; color: #111614; border-radius: 20px; padding: 22px 22px 18px; }
+.ah-eoy__rcpt::before, .ah-eoy__rcpt::after { content: ""; position: absolute; top: 60%; width: 26px; height: 26px; border-radius: 50%; background: #0B2E19; }
+.ah-eoy__rcpt::before { left: -13px; } .ah-eoy__rcpt::after { right: -13px; }
+.ah-eoy__rcpt-head { font-size: 11.5px; font-weight: 700; letter-spacing: .1em; color: #646D68; padding-bottom: 12px; border-bottom: 2px dashed #CBD5CF; }
+html[lang="ar"] .ah-eoy__rcpt-head { letter-spacing: 0; }
+.ah-eoy__rows { list-style: none; margin: 10px 0 0; padding: 0 0 12px; border-bottom: 2px dashed #CBD5CF; }
+.ah-eoy__rows a { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 5px 0; color: #111614; font-size: 14px; }
+.ah-eoy__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ah-eoy__prices { display: inline-flex; gap: 6px; flex: none; }
+.ah-eoy__prices s { color: #646D68; font-size: 12.5px; }
+.ah-eoy__prices b { color: #0B2E19; }
+.ah-eoy__save { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: #646D68; }
+.ah-eoy__big { margin: 0; font-weight: 800; font-size: clamp(54px, 6vw, 72px); line-height: 1; letter-spacing: -.03em; color: #D61F45; text-align: start; }
+.ah-eoy__bar { display: block; height: 34px; margin-top: 8px; background: repeating-linear-gradient(90deg, #111614 0 2px, transparent 2px 5px, #111614 5px 6px, transparent 6px 9px); }
+.ah-eoy__stamp { position: absolute; z-index: 2; top: -30px; inset-inline-end: -22px; width: 100px; height: 100px; border-radius: 50%; background: #D61F45; color: #fff; display: grid; place-content: center; text-align: center; line-height: 1.05; box-shadow: 0 0 0 5px #fff; transform: rotate(12deg); animation: ahEoyStamp 3s ease-in-out infinite; }
+.ah-eoy__stamp small { font-size: 12px; font-weight: 700; }
+.ah-eoy__stamp b { font-size: 28px; font-weight: 800; }
+@keyframes ahEoyStamp { 50% { transform: rotate(4deg) scale(1.07); } }
+
+.ah-eoy__tapes { position: absolute; inset-inline: 0; bottom: 0; height: 104px; pointer-events: none; }
+.ah-eoy__tape { position: absolute; inset-inline: -4%; height: 44px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; font-weight: 700; letter-spacing: .06em; font-size: 15px; }
+html[lang="ar"] .ah-eoy__tape { letter-spacing: 0; }
+.ah-eoy__tape--a { bottom: 48px; background: #B6F23A; color: #0B2E19; transform: rotate(-2deg); }
+.ah-eoy__tape--b { bottom: 8px; background: #fff; color: #0B2E19; transform: rotate(1.5deg); }
+.ah-eoy__track { display: inline-flex; align-items: center; gap: 22px; padding-inline: 11px; animation: ahEoyMq 30s linear infinite; }
+.ah-eoy__track--rev { animation-direction: reverse; }
+.ah-eoy__track i { font-style: normal; opacity: .7; }
+@keyframes ahEoyMq { to { transform: translateX(-50%); } }
+
+@media (max-width: 749px) {
+  .ah-eoy { padding-bottom: 96px; }
+  .ah-eoy__unit { min-width: 0; flex: 1; }
+  .ah-eoy__year { width: min(320px, 88%); }
+  .ah-eoy__ticket { width: min(300px, 82%); }
+  .ah-eoy__stamp { width: 86px; height: 86px; top: -24px; inset-inline-end: -14px; }
+  .ah-eoy__stamp b { font-size: 24px; }
+  .ah-eoy__fw--3, .ah-eoy__fw--4 { display: none; }
+  .ah-eoy__confetti i:nth-child(n+11) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ah-eoy *, .ah-eoy *::before, .ah-eoy *::after { animation: none !important; }
+  .ah-eoy__fw, .ah-eoy__confetti, .ah-eoy__old { display: none; }
+  .ah-eoy__new { transform: none; opacity: 1; }
+}
+/* EOY polish: heavier headline (theme font tops out below 800), firework clear of the title, receipt header clear of the stamp */
+.ah-eoy__t1, .ah-eoy__t3 { -webkit-text-stroke: 2.5px currentColor; paint-order: stroke fill; }
+.ah-eoy__t2 { -webkit-text-stroke-width: 3.5px; }
+html[lang="ar"] .ah-eoy .ah-eoy__title { font-weight: 700; }
+html[lang="ar"] .ah-eoy__t1, html[lang="ar"] .ah-eoy__t3 { -webkit-text-stroke-width: 1.5px; }
+html[lang="ar"] .ah-eoy__t2 { -webkit-text-stroke-width: 2.5px; }
+.ah-eoy__fw--4 { inset-inline-start: 44%; top: -2%; }
+.ah-eoy__rcpt-head { padding-inline-end: 64px; }

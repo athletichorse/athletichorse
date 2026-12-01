@@ -435,7 +435,19 @@
       "nov_ends_in": "November Sale ends in",
       "nov_announce": "November Sale until 30 November · Up to 53% off · Cash on delivery",
       "nov_nav": "November Sale",
-      "nov_pdp_tag": "November Sale deal"
+      "nov_pdp_tag": "November Sale deal",
+      "eoy_tag": "Ends 31 December",
+      "eoy_t1": "YEAR",
+      "eoy_t2": "END",
+      "eoy_t3": "SALE",
+      "eoy_sub_html": "Goodbye 2026 prices: up to <strong>{{ percent }}% off</strong> sports gear, swimwear and fitness equipment until 31 December. Cash on delivery across Saudi Arabia.",
+      "eoy_ends_in": "Sale ends in",
+      "eoy_receipt": "RECEIPT 2026",
+      "eoy_save": "You save up to",
+      "eoy_tape_b": "Goodbye 2026 prices",
+      "eoy_nav": "Year-End Sale",
+      "eoy_announce": "End of Year Sale · Up to 53% off until 31 December · Cash on delivery",
+      "eoy_pdp_tag": "End of Year deal"
     },
     "blog": {
       "intro": "Practical buying guides and training tips from Athletic Horse, to help you choose the right sports gear in Saudi Arabia.",
