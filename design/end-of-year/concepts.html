@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@500;600;700&family=Archivo+Black&display=swap" rel="stylesheet">
+<style>
+:root{--g:#14532D;--gd:#0B2E19;--lime:#B6F23A;--gold:#F5C542;--red:#D61F45;--ink:#111614;--cream:#FBF8F1}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Quicksand,'IBM Plex Sans Arabic',sans-serif;background:#fff;color:var(--ink)}
+[dir=rtl]{font-family:'IBM Plex Sans Arabic',Quicksand,sans-serif}
+.c{position:relative;overflow:hidden;isolation:isolate}
+.wrap{position:relative;max-width:1280px;margin:0 auto;padding:clamp(28px,5vw,64px) clamp(20px,4vw,56px);display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:center;min-height:560px}
+@media(max-width:760px){.wrap{grid-template-columns:1fr;min-height:844px;align-content:start;padding-top:36px}}
+.btn{display:inline-flex;align-items:center;gap:10px;height:54px;padding:0 28px;border-radius:999px;font-weight:700;font-size:17px;text-decoration:none}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;font-weight:700;font-size:14px}
+.cd{display:flex;gap:10px;margin-top:22px}
+.cd span{display:grid;place-items:center;min-width:66px;padding:10px 6px;border-radius:16px;font-variant-numeric:tabular-nums}
+.cd b{font-size:28px;line-height:1}
+.cd small{font-size:11.5px;opacity:.8;margin-top:4px}
+.mq{position:absolute;inset-inline:0;bottom:0;overflow:hidden;white-space:nowrap}
+.mq div{direction:ltr;display:inline-flex;gap:28px;padding:12px 0;animation:mq 22s linear infinite;font-weight:700;letter-spacing:.06em}
+@keyframes mq{to{transform:translateX(-50%)}}
+
+
+/* ===== A: Countdown to 2027 — night sky + fireworks ===== */
+.A{background:radial-gradient(120% 100% at 80% 0%,#1d6b3f 0%,var(--gd) 45%,#05170c 100%);color:#fff}
+.A .stars{position:absolute;inset:0;z-index:-1;background-image:radial-gradient(1.5px 1.5px at 12% 22%,#fff 99%,transparent),radial-gradient(1px 1px at 30% 70%,#fff 99%,transparent),radial-gradient(1.5px 1.5px at 55% 15%,#fff 99%,transparent),radial-gradient(1px 1px at 78% 40%,#fff 99%,transparent),radial-gradient(1.5px 1.5px at 90% 80%,#fff 99%,transparent),radial-gradient(1px 1px at 45% 88%,#fff 99%,transparent),radial-gradient(1px 1px at 66% 60%,#fff 99%,transparent);opacity:.7;animation:tw 3s ease-in-out infinite alternate}
+@keyframes tw{to{opacity:.3}}
+.fw{position:absolute;z-index:-1;width:220px;height:220px}
+.fw i{position:absolute;left:50%;top:50%;width:3px;height:44px;margin:-22px 0 0 -1.5px;border-radius:3px;background:linear-gradient(var(--c),transparent);transform-origin:50% 100%;transform:rotate(var(--r)) translateY(-60px) scaleY(.2);opacity:0;animation:burst 2.6s cubic-bezier(.2,.8,.3,1) infinite;animation-delay:var(--d)}
+@keyframes burst{0%{opacity:0;transform:rotate(var(--r)) translateY(-10px) scaleY(.2)}15%{opacity:1}60%{opacity:1;transform:rotate(var(--r)) translateY(-78px) scaleY(1)}100%{opacity:0;transform:rotate(var(--r)) translateY(-96px) scaleY(.3)}}
+.A .eyebrow{color:var(--lime);font-weight:700;letter-spacing:.18em;font-size:14px}
+[dir=rtl] .A .eyebrow{letter-spacing:0;font-size:16px}
+.A h1{font-family:'Archivo Black',Quicksand,sans-serif;font-size:clamp(46px,7vw,88px);line-height:.95;margin:14px 0 6px;letter-spacing:-.02em}
+[dir=rtl] .A h1{font-family:'IBM Plex Sans Arabic';font-weight:700;line-height:1.15}
+.A h1 em{font-style:normal;color:var(--lime)}
+.A .sub{font-size:18px;color:rgba(255,255,255,.82);max-width:30em;margin:10px 0 24px}
+.A .btn{background:var(--lime);color:var(--gd)}
+.A .btn2{background:rgba(255,255,255,.1);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3);margin-inline-start:10px}
+.A .cd span{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.year{position:relative;display:flex;align-items:center;justify-content:center;height:100%}
+.year svg{width:min(520px,100%);height:auto;overflow:visible}
+.flip{animation:flip 4s cubic-bezier(.7,0,.3,1) infinite}
+@keyframes flip{0%,40%{transform:translateY(0);opacity:1}50%,90%{transform:translateY(-70px);opacity:0}100%{transform:translateY(0);opacity:1}}
+.flip2{animation:flip2 4s cubic-bezier(.7,0,.3,1) infinite}
+@keyframes flip2{0%,40%{transform:translateY(70px);opacity:0}50%,90%{transform:translateY(0);opacity:1}100%{transform:translateY(70px);opacity:0}}
+.spin{transform-box:fill-box;transform-origin:center;animation:spin 6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bob{animation:bob 3.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-10px)}}
+.A .mq{background:var(--lime);color:var(--gd)}
+
+/* ===== B: Year-End Clearance — lime + receipt ticket ===== */
+.B{background:var(--lime);color:var(--gd)}
+.B .grid{position:absolute;inset:0;z-index:-1;background-image:linear-gradient(rgba(11,46,25,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(11,46,25,.08) 1px,transparent 1px);background-size:40px 40px}
+.B .tag{background:var(--gd);color:var(--lime)}
+.B h1{font-family:'Archivo Black',Quicksand,sans-serif;font-size:clamp(54px,8.6vw,120px);line-height:.86;letter-spacing:-.03em;margin:16px 0 8px;text-transform:uppercase}
+[dir=rtl] .B h1{font-family:'IBM Plex Sans Arabic';font-weight:700;line-height:1.1;font-size:clamp(46px,7vw,92px)}
+.B h1 .o{-webkit-text-stroke:3px var(--gd);color:transparent}
+.B .sub{font-size:18px;font-weight:600;margin:8px 0 24px;max-width:28em}
+.B .btn{background:var(--gd);color:var(--lime)}
+.B .cd span{background:var(--gd);color:#fff}
+.ticket{position:relative;justify-self:center;width:min(360px,80%);transform:rotate(6deg);animation:tk 5s ease-in-out infinite;filter:drop-shadow(0 30px 40px rgba(11,46,25,.35))}
+@keyframes tk{50%{transform:rotate(2deg) translateY(-12px)}}
+.ticket .t{background:#fff;border-radius:22px;padding:26px 26px 20px;position:relative}
+.ticket .t::before,.ticket .t::after{content:"";position:absolute;top:62%;width:30px;height:30px;border-radius:50%;background:var(--lime)}
+.ticket .t::before{left:-15px}.ticket .t::after{right:-15px}
+.ticket .dash{border-top:2px dashed #CBD5CF;margin:16px 0}
+.ticket .row{display:flex;justify-content:space-between;font-weight:600;font-size:15px;padding:5px 0}
+.ticket .row s{color:#646D68}
+.ticket .big{font-family:'Archivo Black';font-size:76px;line-height:1;color:var(--red);letter-spacing:-.03em}
+.ticket .bar{height:42px;margin-top:10px;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 5px,var(--ink) 5px 6px,transparent 6px 9px)}
+.stamp{position:absolute;z-index:3;top:-26px;inset-inline-end:-26px;width:112px;height:112px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;text-align:center;font-weight:700;line-height:1.05;font-size:15px;transform:rotate(-14deg);animation:stamp 5s ease-in-out infinite;box-shadow:0 0 0 6px #fff}
+@keyframes stamp{0%,100%{transform:rotate(-14deg) scale(1)}50%{transform:rotate(-6deg) scale(1.08)}}
+.stamp b{font-size:30px;font-family:'Archivo Black'}
+.tape{position:absolute;inset-inline:-5%;height:52px;display:flex;align-items:center;white-space:nowrap;font-weight:700;letter-spacing:.08em;overflow:hidden}
+.tape div{display:inline-flex;gap:26px;animation:mq 18s linear infinite}
+.tape1{bottom:70px;background:var(--gd);color:var(--lime);transform:rotate(-3deg)}
+.tape2{bottom:24px;background:#fff;color:var(--gd);transform:rotate(2deg)}
+.tape2 div{animation-direction:reverse}
+.B .confetti i{position:absolute;width:12px;height:18px;border-radius:3px;top:-30px;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(720px) rotate(540deg)}}
+
+/* ===== C: Gift box — cream, sports gear popping out ===== */
+.C{background:radial-gradient(80% 90% at 75% 40%,#fff 0%,var(--cream) 60%,#F2ECDD 100%);color:var(--ink)}
+.C .eyebrow{display:inline-flex;align-items:center;gap:10px;color:var(--g);font-weight:700;letter-spacing:.16em;font-size:14px}
+[dir=rtl] .C .eyebrow{letter-spacing:0;font-size:16px}
+.C .eyebrow::before{content:"";width:28px;height:2px;background:currentColor}
+.C h1{font-family:'Archivo Black',Quicksand,sans-serif;font-size:clamp(48px,7.4vw,96px);line-height:.95;letter-spacing:-.02em;margin:14px 0 8px;color:var(--gd)}
+[dir=rtl] .C h1{font-family:'IBM Plex Sans Arabic';font-weight:700;line-height:1.15}
+.C h1 span{color:var(--red)}
+.C .sub{font-size:18px;color:#3D4641;max-width:30em;margin:10px 0 24px}
+.C .btn{background:var(--gd);color:#fff}
+.C .cd span{background:#fff;box-shadow:0 8px 20px -12px rgba(0,0,0,.25);color:var(--gd)}
+.gift svg{width:min(500px,100%);height:auto;overflow:visible}
+.lid{transform-box:fill-box;transform-origin:0% 100%;animation:lid 4s cubic-bezier(.5,0,.2,1) infinite}
+@keyframes lid{0%,15%{transform:rotate(0) translateY(0)}35%,85%{transform:translate(-70px,-120px) rotate(-38deg)}100%{transform:rotate(0)}}
+.pop{transform-box:fill-box;transform-origin:center;animation:pop 4s cubic-bezier(.3,1.5,.5,1) infinite;animation-delay:var(--d)}
+@keyframes pop{0%,20%{transform:translate(0,90px) scale(.3);opacity:0}40%,80%{transform:translate(var(--x),var(--y)) scale(1) rotate(var(--r));opacity:1}100%{transform:translate(0,90px) scale(.3);opacity:0}}
+.C .mq{background:var(--gd);color:#fff}
+.C .ribbon{position:absolute;top:22px;inset-inline-end:-60px;transform:rotate(35deg);background:var(--red);color:#fff;font-weight:700;padding:8px 70px;font-size:14px;letter-spacing:.08em}
+[dir=rtl] .C .ribbon{transform:rotate(-35deg)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.label{font:600 13px Quicksand;background:#111;color:#fff;padding:6px 12px;display:none}
+</style>
+</head>
+<body>
+<!-- the page body is filled by script for each concept + language -->
+<div id="root"></div>
+<script>
+const T={
+ en:{dir:'ltr',
+  A:{eyebrow:'END OF YEAR SALE',h1:'Goodbye 2026,<br><em>hello savings.</em>',sub:'Up to 50% off sports gear, swimwear and fitness equipment until 31 December. Cash on delivery across Saudi Arabia.',cta:'Shop the sale',cta2:'Biggest discounts',mq:'END OF YEAR SALE ✦ UP TO 50% OFF ✦ ENDS 31 DECEMBER ✦ CASH ON DELIVERY ✦ '},
+  B:{tag:'⏳ Ends 31 December',h1:'Year<br><span class="o">End</span><br>Sale',sub:'Clearing the shelves for 2027 — the lowest prices of the year on top sports brands.',cta:'Grab the deals →',t1:'END OF YEAR SALE ✦ LAST CHANCE ✦ 2026 PRICES ✦ ',t2:'CASH ON DELIVERY ● DELIVERY ACROSS SAUDI ARABIA ● EASY RETURNS ● ',rcpt:'RECEIPT 2026',items:[['Football','89','49'],['Swim goggles','45','25'],['Dumbbells 5 kg','120','69']],save:'YOU SAVE',stamp:'UP TO<br><b>50%</b>OFF'},
+  C:{eyebrow:'END OF YEAR SALE',h1:'Unwrap the<br><span>best deals</span><br>of 2026',sub:'A gift for every athlete — up to 50% off until 31 December, cash on delivery.',cta:'Open the deals',mq:'🎁 GIFTS FOR EVERY ATHLETE ✦ UP TO 50% OFF ✦ ENDS 31 DECEMBER ✦ ',ribbon:'UP TO 50% OFF'},
+  cd:['Days','Hours','Min','Sec']},
+ ar:{dir:'rtl',
+  A:{eyebrow:'تخفيضات نهاية العام',h1:'وداعاً 2026،<br><em>أهلاً بالتوفير.</em>',sub:'خصم حتى 50% على المعدات الرياضية وملابس السباحة ومستلزمات اللياقة حتى 31 ديسمبر. الدفع عند الاستلام في جميع أنحاء المملكة.',cta:'تسوّق التخفيضات',cta2:'أكبر الخصومات',mq:'تخفيضات نهاية العام ✦ خصم حتى 50% ✦ تنتهي 31 ديسمبر ✦ الدفع عند الاستلام ✦ '},
+  B:{tag:'⏳ تنتهي 31 ديسمبر',h1:'تخفيضات<br><span class="o">نهاية</span><br>العام',sub:'نفرّغ الرفوف لاستقبال 2027 — أقل أسعار السنة على أفضل الماركات الرياضية.',cta:'← اغتنم العروض',t1:'تخفيضات نهاية العام ✦ الفرصة الأخيرة ✦ أسعار 2026 ✦ ',t2:'الدفع عند الاستلام ● توصيل لجميع مدن المملكة ● إرجاع سهل ● ',rcpt:'إيصال 2026',items:[['كرة قدم','89','49'],['نظارات سباحة','45','25'],['دمبل 5 كجم','120','69']],save:'وفّرت',stamp:'حتى<br><b>50%</b>خصم'},
+  C:{eyebrow:'تخفيضات نهاية العام',h1:'افتح<br><span>أفضل عروض</span><br>2026',sub:'هدية لكل رياضي — خصم حتى 50% حتى 31 ديسمبر، والدفع عند الاستلام.',cta:'اكتشف العروض',mq:'🎁 هدايا لكل رياضي ✦ خصم حتى 50% ✦ تنتهي 31 ديسمبر ✦ ',ribbon:'خصم حتى 50%'},
+  cd:['يوم','ساعة','دقيقة','ثانية']}
+};
+const q=new URLSearchParams(location.search), L=T[q.get('l')||'en'], K=q.get('c')||'A';
+document.documentElement.lang=q.get('l')||'en'; document.documentElement.dir=L.dir;
+const cd=`<div class="cd">${['30','14','22','48'].map((n,i)=>`<span><b>${n}</b><small>${L.cd[i]}</small></span>`).join('')}</div>`;
+const fw=(x,y,c,d,s=1)=>`<div class="fw" style="left:${x};top:${y};transform:scale(${s})">${Array.from({length:14},(_,i)=>`<i style="--r:${i*360/14}deg;--c:${c};--d:${d}s"></i>`).join('')}</div>`;
+// illustration: 2026 -> 2027 with a football as the zero and a dumbbell as the 1? keep digits; the "0" is a football
+const ball=`<g class="spin"><circle cx="0" cy="0" r="62" fill="#fff"/><path d="M0-26 25-8 15 22h-30L-25-8Z" fill="#0B2E19"/><path d="M0-26V-60M25-8 57-19M15 22 35 50M-15 22-35 50M-25-8-57-19" stroke="#0B2E19" stroke-width="5"/><path d="M-12-62 0-50 12-62M50-36 46-20 60-12M42 46 30 44 26 58M-42 46-30 44-26 58M-50-36-46-20-60-12" fill="#0B2E19"/><circle r="62" fill="none" stroke="#0B2E19" stroke-width="4"/></g>`;
+const yearSvg=`<svg viewBox="0 0 520 300" font-family="Archivo Black" font-size="150" text-anchor="middle">
+  <defs><linearGradient id="gold" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FFE38A"/><stop offset="1" stop-color="#F5B51E"/></linearGradient></defs>
+  <g class="bob"><text x="70" y="200" fill="url(#gold)">2</text><g transform="translate(190,150)">${ball}</g><text x="310" y="200" fill="url(#gold)">2</text>
+  <g style="clip-path:inset(30px -40px 60px -40px)"><text class="flip" x="440" y="200" fill="url(#gold)">6</text><text class="flip2" x="440" y="200" fill="#B6F23A">7</text></g></g>
+  <g transform="translate(60,250)"><rect width="400" height="10" rx="5" fill="rgba(255,255,255,.15)"/></g>
+</svg>`;
+const gift=`<svg viewBox="0 0 500 460">
+  <ellipse cx="250" cy="430" rx="170" ry="18" fill="rgba(11,46,25,.12)"/>
+  <g class="lid"><rect x="96" y="208" width="308" height="48" rx="12" fill="#1C6B3B"/><rect x="235" y="208" width="30" height="48" fill="#B6F23A"/>
+   <path d="M250 208c-30-50-90-40-70-6 10 16 50 8 70 6Zm0 0c30-50 90-40 70-6-10 16-50 8-70 6Z" fill="#B6F23A" stroke="#8DC21C" stroke-width="3"/></g>
+  <!-- items popping out -->
+  <g class="pop" style="--x:-110px;--y:-150px;--r:-12deg;--d:0s"><g transform="translate(250,250)">${ball.replace('class="spin"','').replace(/r="62"/g,'r="46"')}</g></g>
+  <g class="pop" style="--x:20px;--y:-200px;--r:8deg;--d:.12s"><g transform="translate(250,250)"><circle r="44" fill="#F5C542" stroke="#C98F0E" stroke-width="5"/><path d="M-10-44-26-96h20l6 20 6-20h20L10-44" fill="#D61F45"/><text y="16" text-anchor="middle" font-family="Archivo Black" font-size="40" fill="#8A5E00">1</text></g></g>
+  <g class="pop" style="--x:130px;--y:-130px;--r:22deg;--d:.24s"><g transform="translate(250,250)"><rect x="-58" y="-9" width="116" height="18" rx="9" fill="#3D4641"/><rect x="-74" y="-30" width="22" height="60" rx="6" fill="#14532D"/><rect x="52" y="-30" width="22" height="60" rx="6" fill="#14532D"/><rect x="-92" y="-22" width="18" height="44" rx="5" fill="#0B2E19"/><rect x="74" y="-22" width="18" height="44" rx="5" fill="#0B2E19"/></g></g>
+  <g class="pop" style="--x:-30px;--y:-120px;--r:-30deg;--d:.36s"><g transform="translate(250,250)"><ellipse rx="30" ry="40" fill="none" stroke="#14532D" stroke-width="9"/><rect x="-6" y="38" width="12" height="54" rx="6" fill="#0B2E19"/><path d="M-22-24 22 24M-22 24 22-24M-28 0h56M0-36v72" stroke="#14532D" stroke-width="2" opacity=".5"/></g></g>
+  <!-- box -->
+  <rect x="110" y="250" width="280" height="180" rx="14" fill="#14532D"/>
+  <rect x="235" y="250" width="30" height="180" fill="#B6F23A"/>
+  <rect x="110" y="250" width="280" height="22" fill="rgba(0,0,0,.12)"/>
+  
+  <text x="250" y="365" text-anchor="middle" font-family="Archivo Black" font-size="54" fill="#fff" direction="ltr" unicode-bidi="bidi-override">-50%</text>
+</svg>`;
+let html='';
+if(K==='A'){ html=`<section class="c A"><div class="stars"></div>${fw('62%','6%','#B6F23A',0)}${fw('84%','30%','#F5C542',.8,.8)}${fw('8%','62%','#ffffff',1.6,.6)}${fw('48%','58%','#D61F45',1.2,.7)}
+  <div class="wrap"><div><div class="eyebrow">${L.A.eyebrow}</div><h1>${L.A.h1}</h1><p class="sub">${L.A.sub}</p><a class="btn">${L.A.cta}</a><a class="btn btn2">${L.A.cta2}</a>${cd}</div><div class="year">${yearSvg}</div></div>
+  <div class="mq"><div>${L.A.mq.repeat(6)}</div></div></section>`;}
+if(K==='B'){ const conf=Array.from({length:22},(_,i)=>`<i style="left:${(i*47)%100}%;background:${['#0B2E19','#fff','#D61F45','#F5C542'][i%4]};animation-duration:${4+(i%5)}s;animation-delay:${-(i*0.7)}s"></i>`).join('');
+  const rows=L.B.items.map(r=>`<div class="row"><span>${r[0]}</span><span><s>${r[1]}</s> &nbsp;<b>${r[2]} ${document.documentElement.lang==="ar"?"ر.س":"SAR"}</b></span></div>`).join('');
+  html=`<section class="c B"><div class="grid"></div><div class="confetti">${conf}</div>
+  <div class="wrap" style="padding-bottom:150px"><div><span class="pill tag">${L.B.tag}</span><h1>${L.B.h1}</h1><p class="sub">${L.B.sub}</p><a class="btn">${L.B.cta}</a>${cd}</div>
+  <div class="ticket"><div class="stamp">${L.B.stamp}</div><div class="t"><div style="font-weight:700;letter-spacing:.1em;font-size:13px;color:#646D68">ALHISAN ALRIYADI · ${L.B.rcpt}</div><div class="dash"></div>${rows}<div class="dash"></div><div style="font-weight:700;color:#646D68">${L.B.save}</div><div class="big" dir="ltr" style="text-align:start">-50%</div><div class="bar"></div></div></div></div>
+  <div class="tape tape1"><div>${L.B.t1.repeat(8)}</div></div><div class="tape tape2"><div>${L.B.t2.repeat(8)}</div></div></section>`;}
+if(K==='C'){ html=`<section class="c C"><div class="ribbon">${L.C.ribbon}</div>
+  <div class="wrap"><div><div class="eyebrow">${L.C.eyebrow}</div><h1>${L.C.h1}</h1><p class="sub">${L.C.sub}</p><a class="btn">${L.C.cta}</a>${cd}</div><div class="gift">${gift}</div></div>
+  <div class="mq"><div>${L.C.mq.repeat(6)}</div></div></section>`;}
+document.getElementById('root').innerHTML=html;
+</script>
+</body>
+</html>
