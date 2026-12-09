@@ -98,7 +98,7 @@ export function StockDocForm({ t, locale, kind, locations, destinations, default
       setMgr({ u: "", p: "" });
       clientId.current = newId();
     } else {
-      setMsg({ ok: false, text: (t.stock.errors as Record<string, string>)[r.error] ?? r.error });
+      setMsg({ ok: false, text: r.error.startsWith("not_enough_here:") ? `${t.stock.errors.not_enough_here} ${r.error.split(":")[1]}` : (t.stock.errors as Record<string, string>)[r.error] ?? r.error });
     }
   }
 

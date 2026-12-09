@@ -6,20 +6,29 @@ import { db } from "@/lib/supabase/admin";
 import { formatDateTime } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { docNumber } from "@/lib/doc-number";
+import { viewableLocations } from "@/components/StockTabs";
 
 const PER_PAGE = 50;
 const KINDS = ["receipt", "transfer_out", "transfer_in", "write_off", "count", "adjust", "opening", "sale", "return"] as const;
 type Row = { id: number; created_at: string; kind: (typeof KINDS)[number]; qty_change: string; qty_after: string; location_id: string; location_en: string; location_ar: string; product_id: string; name_en: string; name_ar: string; sku: string | null; option1: string | null; option2: string | null; doc_no: number | null; note: string | null; user_name: string | null };
 
-export default async function StockLogPage({ searchParams }: { searchParams: Promise<{ kind?: string; q?: string; page?: string }> }) {
+export default async function StockLogPage({ searchParams }: { searchParams: Promise<{ kind?: string; q?: string; page?: string; from?: string; to?: string; loc?: string }> }) {
   const me = await requirePermission("stock.log");
   const { t, locale } = await getDict();
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   const kind = (KINDS as readonly string[]).includes(sp.kind ?? "") ? sp.kind! : "";
   const q = (sp.q ?? "").trim().toLowerCase().slice(0, 60);
+  const isDay = (d?: string) => Boolean(d && /^\d{4}-\d{2}-\d{2}$/.test(d));
+  const from = isDay(sp.from) ? sp.from! : "", to = isDay(sp.to) ? sp.to! : "";
+  const { data: allLocs } = await db().from("locations").select("id, code, name_en, name_ar").eq("active", true).order("code");
+  const own = viewableLocations(allLocs ?? [], { locations: me.locations, perms: new Set<string>() });
+  const loc = own.find((l) => l.id === sp.loc)?.id ?? "";
   let query = db().from("stock_movement_list").select("*", { count: "exact" });
   if (me.locations !== "all") query = query.in("location_id", me.locations);
+  if (loc) query = query.eq("location_id", loc);
+  if (from) query = query.gte("created_at", new Date(`${from}T00:00:00+03:00`).toISOString());
+  if (to) query = query.lte("created_at", new Date(`${to}T23:59:59.999+03:00`).toISOString());
   if (kind) query = query.eq("kind", kind);
   if (q) query = query.ilike("search", `%${q.replace(/[%_\\]/g, "")}%`);
   const { data, count } = await query.order("id", { ascending: false }).range((page - 1) * PER_PAGE, page * PER_PAGE - 1);
@@ -30,6 +39,9 @@ export default async function StockLogPage({ searchParams }: { searchParams: Pro
     const m = { kind, page, ...o };
     if (m.kind) u.set("kind", m.kind);
     if (sp.q) u.set("q", sp.q);
+    if (from) u.set("from", from);
+    if (to) u.set("to", to);
+    if (loc) u.set("loc", loc);
     if (m.page && m.page > 1) u.set("page", String(m.page));
     return `/stock-log${u.size ? `?${u}` : ""}`;
   };
@@ -42,9 +54,13 @@ export default async function StockLogPage({ searchParams }: { searchParams: Pro
           <Link key={k} href={href({ kind: k, page: 1 })} className={`rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap ${kind === k ? "bg-[var(--brand)] text-white" : "border border-[var(--line)] bg-white text-gray-700"}`}>{t.stock.kinds[k]}</Link>
         ))}
       </div>
-      <form className="no-print mb-4" action="/stock-log">
+      <form className="no-print mb-4 flex flex-wrap items-end gap-2" action="/stock-log" data-testid="stock-log-filters">
         {kind && <input type="hidden" name="kind" value={kind} />}
-        <input name="q" defaultValue={sp.q ?? ""} placeholder={t.stock.search} className="input" />
+        <div className="min-w-40 flex-1"><input name="q" defaultValue={sp.q ?? ""} placeholder={t.stock.search} className="input" aria-label={t.stock.search} /></div>
+        <div><label className="label" htmlFor="sl-from">{t.itemActivity.from}</label><input id="sl-from" type="date" name="from" defaultValue={from} className="input" dir="ltr" /></div>
+        <div><label className="label" htmlFor="sl-to">{t.itemActivity.to}</label><input id="sl-to" type="date" name="to" defaultValue={to} className="input" dir="ltr" /></div>
+        <div><label className="label" htmlFor="sl-loc">{t.stock.location}</label><select id="sl-loc" name="loc" defaultValue={loc} className="input"><option value="">{t.stock.allLocations}</option>{own.map((l) => <option key={l.id} value={l.id}>{locale === "ar" ? l.name_ar : l.name_en || l.name_ar}</option>)}</select></div>
+        <button className="btn-primary">{t.itemActivity.show}</button>
       </form>
       <TableColumnFilter t={t} note={t.pos.colSearch.thisPage}>
       <div className="card overflow-hidden p-0">

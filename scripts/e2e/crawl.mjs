@@ -434,6 +434,38 @@ await page.goto(BASE + "/stock?q=e2e-rope", { waitUntil: "networkidle" });
 const stockTxt = await page.locator("table").first().innerText();
 if (!/Riyadh Branch[\s\S]*7|7[\s\S]*Riyadh/.test(stockTxt) || !/Jeddah Branch/.test(stockTxt)) fail("stock", `levels look wrong: ${stockTxt.replace(/\s+/g, " ").slice(0, 200)}`);
 else ok("stock levels: Riyadh 7 after count, Jeddah holds the transfer");
+{
+  // all stores side by side: one column per store, tick stores to total, all items on one page
+  const head = await page.locator("[data-testid=stock-grid] thead").innerText();
+  const row = (await page.locator("[data-testid=stock-grid] tbody tr").filter({ hasText: "E2E-ROPE-1" }).first().innerText()).replace(/\s+/g, " ");
+  if (!/Riyadh Branch/.test(head) || !/Jeddah Branch/.test(head) || !/Total/i.test(head)) fail("stock", `grid columns: ${head.replace(/\s+/g, " ")}`);
+  const grid = page.locator("[data-testid=stock-grid-stores]");
+  for (const box of await grid.locator("input[type=checkbox]").all()) await box.uncheck();
+  await grid.locator("label", { hasText: "Riyadh Branch" }).locator("input").check();
+  await Promise.all([page.waitForURL(/s=/, { timeout: 15000 }), page.locator('[data-testid=stock-grid-form] button:text-is("Show")').click()]);
+  const head2 = await page.locator("[data-testid=stock-grid] thead").innerText();
+  const row2 = (await page.locator("[data-testid=stock-grid] tbody tr").filter({ hasText: "E2E-ROPE-1" }).first().innerText()).replace(/\s+/g, " ");
+  if (/Jeddah Branch/.test(head2) || !/\b7 7\b/.test(row2)) fail("stock", `grid: only Riyadh ticked → ${head2.replace(/\s+/g, " ")} | ${row2} (before: ${row})`);
+  else ok("stock by store: all stores side by side; ticking only Riyadh shows Riyadh 7 = total 7");
+  await page.click("[data-testid=stock-grid-all]");
+  await page.waitForURL(/all=1/, { timeout: 15000 }).catch(() => {});
+  if (!page.url().includes("all=1") || !(await page.locator("[data-testid=stock-grid] tbody tr").count())) fail("stock", "grid: all items on one page did not open");
+  else ok("stock by store: all items on one page (for the Excel export)");
+}
+// item activity: balance at the start, every move with the running balance, balance at the end
+await page.goto(BASE + "/stock/item?sku=E2E-ROPE-1&from=2000-01-01", { waitUntil: "networkidle" });
+await page.locator("#ia-loc").selectOption({ label: "Riyadh Branch" });
+await Promise.all([page.waitForURL(/loc=/, { timeout: 15000 }), page.locator('[data-testid=item-activity-form] button:text-is("Show")').click()]);
+{
+  const tot = (await page.locator("[data-testid=item-activity-totals]").innerText().catch(() => "")).replace(/\s+/g, " ");
+  const body = (await page.locator("[data-testid=item-activity]").innerText().catch(() => "")).replace(/\s+/g, " ");
+  if (!/Balance at the start 0/.test(tot) || !/Balance at the end 7\b/.test(tot) || !/Receipt/.test(body) || !/Write-off/.test(body)) fail("stock", `item activity: ${tot} | ${body.slice(0, 200)}`);
+  else ok("item activity (Riyadh): opening 0, every move with a running balance, closing 7");
+  await page.goto(BASE + `/stock/item?sku=E2E-ROPE-1&from=${new Date().toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`, { waitUntil: "networkidle" });
+}
+// stock log: dates and store filters
+await page.goto(BASE + "/stock-log?from=2000-01-01&to=2000-01-02", { waitUntil: "networkidle" });
+if ((await page.locator("table tbody tr").first().innerText()).match(/E2E/)) fail("stock log", "date filter shows moves outside the dates"); else ok("stock log: date filter");
 await page.goto(BASE + "/stock-log", { waitUntil: "networkidle" });
 const logTxt = await page.locator("table").first().innerText();
 for (const k of ["Receipt", "Transfer out", "Transfer in", "Write-off", "Count"]) if (!logTxt.includes(k)) fail("stock log", `missing ${k}`);

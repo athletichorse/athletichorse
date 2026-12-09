@@ -11,7 +11,7 @@ import { CustomerFields, customerError, type CustomerRow } from "@/components/Cu
 export const dynamic = "force-dynamic";
 
 /** Customer statement: on-account sales and refunds, payments received, running balance. */
-export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
+export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string; from?: string; to?: string }> }) {
   const me = await requirePermission("customers.view");
   const { t, locale } = await getDict();
   const { id } = await params;
@@ -30,8 +30,21 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   const levels = (lvRows ?? []).map((l) => ({ id: l.id, name: (locale === "ar" && l.name_ar) || l.name_en }));
   const levelName = levels.find((l) => l.id === details?.price_level_id)?.name;
   const X = t.pos.extra;
-  const lines = (st ?? []).reduce<{ at: string; kind: string; ref: string; invoice_id: string | null; amount: string; balance: number }[]>(
+  const all = (st ?? []).reduce<{ at: string; kind: string; ref: string; invoice_id: string | null; amount: string; balance: number }[]>(
     (acc, r) => [...acc, { ...r, balance: (acc.at(-1)?.balance ?? 0) + Number(r.amount) }], []);
+  // statement for a period (Riyadh dates): balance at the start, the period's lines, balance at the end
+  const isDay = (d?: string) => Boolean(d && /^\d{4}-\d{2}-\d{2}$/.test(d));
+  const from = isDay(sp.from) ? sp.from! : "", to = isDay(sp.to) ? sp.to! : "";
+  const day = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+  const before = from ? all.filter((r) => day(r.at) < from) : [];
+  const opening = before.at(-1)?.balance ?? 0;
+  const lines = all.filter((r) => (!from || day(r.at) >= from) && (!to || day(r.at) <= to));
+  const closing = lines.at(-1)?.balance ?? opening;
+  const debit = lines.reduce((a, r) => a + Math.max(0, Number(r.amount)), 0), credit = lines.reduce((a, r) => a + Math.max(0, -Number(r.amount)), 0);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+  const shift = (months: number) => { const d = new Date(`${today.slice(0, 7)}-01T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() - months); return d.toISOString().slice(0, 10); };
+  const S = t.customers.period;
+  const quick: [string, string, string][] = [[S.thisMonth, `${today.slice(0, 7)}-01`, today], [S.last3, shift(2), today], [S.thisYear, `${today.slice(0, 4)}-01-01`, today], [S.all, "", ""]];
   return (
     <>
       <PageHeader title={c.name || c.phone} subtitle={`#${c.customer_no} · ${c.phone}`} t={t} filename={`customer-${c.customer_no}`}>
@@ -60,16 +73,30 @@ export default async function CustomerPage({ params, searchParams }: { params: P
         </form>
       )}
       <section className="card mb-6 overflow-hidden p-0">
-        <h2 className="card-title px-5 pt-5">{t.customers.statement}</h2>
+        <h2 className="card-title px-5 pt-5">{t.customers.statement}{(from || to) && <span className="ms-2 text-sm font-normal text-gray-500" dir="ltr">{from || "…"} → {to || "…"}</span>}</h2>
+        <form className="no-print flex flex-wrap items-end gap-2 px-5 pb-3" action={`/customers/${id}`} data-testid="statement-period">
+          <div><label className="label" htmlFor="st-from">{S.from}</label><input id="st-from" type="date" name="from" defaultValue={from} className="input" dir="ltr" /></div>
+          <div><label className="label" htmlFor="st-to">{S.to}</label><input id="st-to" type="date" name="to" defaultValue={to} className="input" dir="ltr" /></div>
+          <button className="btn-primary">{S.show}</button>
+          <div className="flex flex-wrap gap-1">{quick.map(([l, f, tt]) => <Link key={l} href={f ? `/customers/${id}?from=${f}&to=${tt}` : `/customers/${id}`} className="badge-gray">{l}</Link>)}</div>
+        </form>
+        <div className="grid grid-cols-2 gap-2 px-5 pb-3 text-sm sm:grid-cols-4" data-testid="statement-totals">
+          <div><span className="text-gray-500">{S.opening}</span> <b dir="ltr">{opening.toFixed(2)}</b></div>
+          <div><span className="text-gray-500">{S.debit}</span> <b dir="ltr">{debit.toFixed(2)}</b></div>
+          <div><span className="text-gray-500">{S.credit}</span> <b dir="ltr" className="text-emerald-700">{credit.toFixed(2)}</b></div>
+          <div><span className="text-gray-500">{S.closing}</span> <b dir="ltr">{closing.toFixed(2)}</b></div>
+        </div>
         <div className="overflow-x-auto"><table className="table" data-export>
-          <thead><tr><th>{X.date}</th><th>{t.customers.entry}</th><th>{X.difference}</th><th>{X.balance}</th></tr></thead>
+          <thead><tr><th>{X.date}</th><th>{t.customers.entry}</th><th>{S.debit}</th><th>{S.credit}</th><th>{X.balance}</th></tr></thead>
           <tbody>
-            {lines.length === 0 && <tr><td colSpan={4} className="py-8 text-center text-gray-500">{X.none}</td></tr>}
+            {from && <tr><td className="cell-title text-xs" dir="ltr">{from}</td><td data-label={t.customers.entry} className="font-medium">{S.opening}</td><td data-label={S.debit}></td><td data-label={S.credit}></td><td data-label={X.balance} dir="ltr" className="font-semibold">{opening.toFixed(2)}</td></tr>}
+            {lines.length === 0 && <tr><td colSpan={5} className="py-8 text-center text-gray-500">{X.none}</td></tr>}
             {lines.map((r, i) => (
               <tr key={i}>
                 <td className="cell-title text-xs">{formatDateTime(new Date(r.at), locale)}</td>
                 <td data-label={t.customers.entry}>{r.kind === "payment" ? X.customerPayment : r.invoice_id ? <Link href={`/sales/${r.invoice_id}`} className="underline" dir="ltr">{r.ref}</Link> : r.ref}{r.kind === "payment" && r.ref ? ` · ${r.ref}` : ""}</td>
-                <td data-label={X.difference} dir="ltr" className={Number(r.amount) < 0 ? "text-emerald-700" : ""}>{Number(r.amount).toFixed(2)}</td>
+                <td data-label={S.debit} dir="ltr">{Number(r.amount) > 0 ? Number(r.amount).toFixed(2) : ""}</td>
+                <td data-label={S.credit} dir="ltr" className="text-emerald-700">{Number(r.amount) < 0 ? (-Number(r.amount)).toFixed(2) : ""}</td>
                 <td data-label={X.balance} dir="ltr" className="font-semibold">{r.balance.toFixed(2)}</td>
               </tr>
             ))}

@@ -292,6 +292,7 @@ const en: Dict = {
     brandNote: "Brand on imported items: Alhisan Alriyadi.",
   },
   stock: {
+    grid: { pick: "Stores to show and total", apply: "Show", showAll: "All items on one page (for Excel)", total: "Total" },
     moves: {
       subtitle: "Transfers between places, goods received, issues and counts. Stock changes as soon as a document is saved.",
       newTransfer: "New transfer", newRequest: "New transfer request", newReceipt: "New goods received", newIssue: "New issue", count: "Count",
@@ -401,6 +402,7 @@ const en: Dict = {
       approval_required: "This needs a manager's username and PIN.",
       approval_invalid: "Manager username or PIN is wrong, or that person can't approve.",
       approval_locked: "Too many wrong PINs. This manager's PIN is locked for 15 minutes.",
+      not_enough_here: "Not enough stock here (the no-negative-stock switch is on). Available:",
       not_enough_stock: "Not enough stock for this sale.",
       customer_required: "Enter the customer's mobile and name.",
     },
@@ -592,6 +594,7 @@ const en: Dict = {
     errors: { courier_required: "Choose the shipping company.", no_orders: "Tick at least one order.", bad_amount: "Check the amounts.", not_found: "An order was not found.", bad_date: "Check the date." },
   },
   customers: {
+    period: { from: "From", to: "To", show: "Show", thisMonth: "This month", last3: "Last 3 months", thisYear: "This year", all: "All", opening: "Balance at the start", closing: "Balance at the end", debit: "Debit (owes)", credit: "Credit (paid / returned)" },
     countryDefault: "Saudi Arabia",
     cr: "Commercial registration no. (10 digits)",
     nationalAddress: "National address",
@@ -878,6 +881,11 @@ const en: Dict = {
       title: "Item condition report", subtitle: "Damaged and partly faulty share of the stock in the store (by quantity on hand).",
       sound: "Sound", damagedPct: "Damaged %", partialPct: "Partial %", badPct: "Not sound %", total: "Total",
     },
+  },
+  itemActivity: {
+    title: "Item activity", subtitle: "One item's stock moves in a period: balance at the start, every in and out with the running balance, balance at the end.",
+    item: "Item (SKU or barcode)", from: "From", to: "To", store: "Store", show: "Show", notFound: "No item with this code.",
+    opening: "Balance at the start", closing: "Balance at the end", in: "In", out: "Out", balance: "Balance", when: "Date", type: "Type", doc: "Document", by: "By", none: "No moves in this period.", open: "Item activity",
   },
   sales: {
     title: "Sales",

@@ -20,7 +20,7 @@ export function OfflineStockSender() {
       try {
         const r = await flushStockQueue(browserStore(), async (d) => {
           try {
-            const res = await postStockDocAction(d.input);
+            const res = await postStockDocAction({ ...d.input, offline: true });
             return res.ok ? { ok: true, docNo: res.docNo } : { ok: false, error: res.error };
           } catch (e) { return { ok: false, error: "network", network: looksOffline(e) || true }; }
         });
