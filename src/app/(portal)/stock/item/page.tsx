@@ -42,12 +42,11 @@ export default async function ItemActivityPage({ searchParams }: { searchParams:
       opening = starts.reduce((a, r) => a + Number(r.data?.[0]?.qty_after ?? 0), 0);
       const { data: mv } = await db().from("stock_movement_list").select("id, created_at, kind, qty_change, location_id, ref_type, ref_id, doc_no, user_name")
         .eq("variant_id", v.variant_id).in("location_id", ids.length ? ids : [NONE]).gte("created_at", startIso).lte("created_at", endIso).order("id").limit(5000);
-      let bal = opening;
-      rows = (mv ?? []).map((m) => {
-        bal += Number(m.qty_change);
+      const running = (mv ?? []).map((m) => Number(m.qty_change)).reduce<number[]>((acc, q) => [...acc, (acc.at(-1) ?? opening) + q], []);
+      rows = (mv ?? []).map((m, i) => {
         const k = String(m.kind);
         return {
-          id: Number(m.id), at: String(m.created_at), kind: (t.stock.kinds as Record<string, string>)[k] ?? k, qty: Number(m.qty_change), bal: Math.round(bal * 1000) / 1000, where: lname(String(m.location_id)),
+          id: Number(m.id), at: String(m.created_at), kind: (t.stock.kinds as Record<string, string>)[k] ?? k, qty: Number(m.qty_change), bal: Math.round(running[i] * 1000) / 1000, where: lname(String(m.location_id)),
           doc: m.doc_no ? docNumber(k === "transfer_out" || k === "transfer_in" ? "transfer" : k, m.doc_no) : String(m.ref_type ?? ""),
           href: m.ref_type === "invoice" || m.ref_type === "credit_note" ? `/sales/${m.ref_id}` : undefined, by: String(m.user_name ?? "—"),
         };
