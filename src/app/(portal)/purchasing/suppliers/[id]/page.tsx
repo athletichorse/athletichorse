@@ -14,6 +14,7 @@ export const dynamic = "force-dynamic";
 /** One supplier: details, statement (goods received, payments, balance), orders, and paying them. */
 export default async function SupplierPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   const me = await requirePermission("purchasing.view");
+  await requirePermission("purchasing.tab_suppliers");
   const { t } = await getDict();
   const P = t.purchasing;
   const { id } = await params;

@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 /** Suppliers: who we buy from, and what we owe each one. */
 export default async function SuppliersPage({ searchParams }: { searchParams: Promise<{ err?: string; q?: string }> }) {
   const me = await requirePermission("purchasing.view");
+  await requirePermission("purchasing.tab_suppliers");
   const { t } = await getDict();
   const P = t.purchasing;
   const sp = await searchParams;

@@ -1,6 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { buildInventoryInput, buildPriceUpdates, gid, quoteClientIdForOrder, verifyWebhook } from "@/lib/shopify-admin";
+import { buildInventoryInput, buildPriceUpdates, gid, websitePrice, quoteClientIdForOrder, verifyWebhook } from "@/lib/shopify-admin";
 
 describe("portal → website", () => {
   it("prices: one update per product; sale shows the list price crossed out", () => {
@@ -13,6 +13,17 @@ describe("portal → website", () => {
       { productId: "gid://shopify/Product/1", variants: [{ id: "gid://shopify/ProductVariant/11", price: "90.00", compareAtPrice: "100.00" }, { id: "gid://shopify/ProductVariant/12", price: "100.00", compareAtPrice: null }] },
       { productId: "gid://shopify/Product/2", variants: [{ id: "gid://shopify/ProductVariant/21", price: "5.50", compareAtPrice: null }] },
     ]);
+  });
+  it("prices: never send a price under the minimum (a typing mistake like 1 instead of 100)", () => {
+    expect(websitePrice("1")).toBeNull();
+    expect(websitePrice("4.99")).toBeNull();
+    expect(websitePrice("5")).toBe("5.00");
+    expect(websitePrice("abc")).toBeNull();
+    const u = buildPriceUpdates([
+      { shopify_product_id: 3, shopify_variant_id: 31, price: "1", list_price: "250" },
+      { shopify_product_id: 3, shopify_variant_id: 32, price: "250", list_price: "250" },
+    ]);
+    expect(u).toEqual([{ productId: "gid://shopify/Product/3", variants: [{ id: "gid://shopify/ProductVariant/32", price: "250.00", compareAtPrice: null }] }]);
   });
   it("stock: absolute quantities at the website location, never below zero", () => {
     expect(buildInventoryInput([{ inventoryItemId: "7", qty: 4.9 }, { inventoryItemId: "gid://shopify/InventoryItem/8", qty: -2 }], "55")).toEqual({

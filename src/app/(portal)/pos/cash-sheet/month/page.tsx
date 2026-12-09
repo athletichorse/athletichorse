@@ -42,7 +42,7 @@ export default async function CashSheetMonthPage({ searchParams }: { searchParam
     expected.set(d, e);
   }
   const rows = days.map((d) => {
-    const ty = (typed ?? []).find((x) => x.day === d);
+    const ty = (typed ?? []).find((x) => String(x.day).slice(0, 10) === d);
     const ex = expected.get(d);
     const tot = ty ? KINDS.reduce((a, k) => a + Number(ty[k]), 0) : null;
     const etot = ex ? KINDS.reduce((a, k) => a + ex[k], 0) : null;

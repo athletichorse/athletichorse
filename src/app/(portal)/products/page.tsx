@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- product photos come from the website's CDN, already resized */
+import { ItemFinderButton } from "@/components/ItemFinderButton";
 import { ScanIntoForm } from "@/components/ScanIntoForm";
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
@@ -120,6 +121,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           <input name="q" defaultValue={sp.q ?? ""} placeholder={t.products.search} className="input min-w-0 flex-1" />
           <ScanIntoForm label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} />
         </form>
+        <ItemFinderButton t={t} locale={locale} locationId={null} browse linkBase="/products?q=" />
         {tab("all", t.products.all)}
         {tab("missing", t.products.missingSku)}
         {tab("portal", t.products.portalOnly)}

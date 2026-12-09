@@ -9,7 +9,7 @@ import { audit } from "@/lib/audit";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONEY = /^\d{1,9}(\.\d{1,2})?$/;
 const MONTH = /^\d{4}-\d{2}-01$/;
-const STATUSES = ["present", "late", "absent", "unexcused", "leave", "off"] as const;
+const STATUSES = ["present", "late", "absent", "unexcused", "leave", "off", "half_day", "sick"] as const;
 type Res = { ok: true } | { ok: false; error: string };
 const sqlErr = (m: string) => (m.match(/(payroll_locked|commission_locked|already_paid|not_approved|not_found|bad_month|The shift is not open)/)?.[1] ?? m);
 
@@ -25,10 +25,14 @@ export async function saveEmployeeAction(form: FormData) {
   const rateRaw = String(form.get("commission_rate") ?? "0").trim().replace(/\s/g, "");
   const rate = /^\d+\/\d+$/.test(rateRaw) ? Number(rateRaw.split("/")[0]) / Number(rateRaw.split("/")[1]) : rateRaw.endsWith("%") ? Number(rateRaw.slice(0, -1)) / 100 : Number(rateRaw || "0");
   if (salary === null || hours === null || Number(hours) <= 0 || reg === null || food === null || !Number.isFinite(rate) || rate < 0 || rate >= 1) return back("bad_value");
+  const time = (k: string) => { const v = String(form.get(k) ?? "").trim(); return /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null; };
+  const restRaw = String(form.get("rest_day") ?? ""), rest = /^[0-6]$/.test(restRaw) ? Number(restRaw) : null;
+  const leave = num("annual_leave_days", /^\d{1,3}(\.5)?$/) ?? "21";
   const { error } = await db().from("employees").upsert({
     profile_id: id, monthly_salary: salary, daily_hours: hours, commission_rate: Math.round(rate * 1_000_000) / 1_000_000,
     commission_scope: form.get("commission_scope") === "all" ? "all" : "own", regularity_bonus: reg, food_allowance: food,
-    is_salesperson: form.get("is_salesperson") === "on", bank_account: String(form.get("bank_account") ?? "").slice(0, 60), active: form.get("active") !== "off", updated_at: new Date().toISOString(),
+    is_salesperson: form.get("is_salesperson") === "on", bank_account: String(form.get("bank_account") ?? "").slice(0, 60),
+    start_time: time("start_time"), end_time: time("end_time"), rest_day: rest, annual_leave_days: leave, active: form.get("active") !== "off", updated_at: new Date().toISOString(),
   });
   if (error) return back(error.message);
   await audit(s.id, "employee.update", "profile", id, { salary, rate });
@@ -142,4 +146,48 @@ export async function deletePayItemAction(form: FormData) {
   await audit(s.id, table === "advances" ? "advance.delete" : "pay.adjustment_delete", "profile", was.profile_id, { amount: String(was.amount), note: was.note });
   revalidatePath("/staff/advances");
   back();
+}
+
+export type DailyRow = { profileId: string; status: string; checkIn: string; checkOut: string; overtime: string };
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const AWAY = ["absent", "unexcused", "leave", "off", "sick"];
+
+/** Daily attendance: one day, everyone. Away marks keep no times; a check-in time marks the person at work. */
+export async function saveDailyAttendanceAction(day: string, rows: DailyRow[]): Promise<Res> {
+  const s = await assertPermission("staff.salespeople");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { ok: false, error: "bad_value" };
+  const all = [...STATUSES] as string[];
+  const out = [];
+  for (const r of (Array.isArray(rows) ? rows : []).slice(0, 500)) {
+    if (!UUID.test(r.profileId) || !all.includes(r.status)) continue;
+    const away = AWAY.includes(r.status);
+    const cin = !away && TIME.test(r.checkIn) ? r.checkIn : null, cout = !away && TIME.test(r.checkOut) ? r.checkOut : null;
+    if (!/^\d{1,2}(\.\d{1,2})?$/.test(String(r.overtime || "0"))) return { ok: false, error: "bad_value" };
+    out.push({ profile_id: r.profileId, day, status: r.status, check_in: cin, check_out: cout, overtime_hours: away ? "0" : r.overtime || "0", updated_by: s.id, updated_at: new Date().toISOString() });
+  }
+  if (out.length) {
+    const { error } = await db().from("attendance").upsert(out);
+    if (error) return { ok: false, error: error.message };
+  }
+  await audit(s.id, "attendance.day", "attendance", null, { day, people: out.length });
+  revalidatePath("/staff/attendance");
+  revalidatePath("/staff/attendance/day");
+  return { ok: true };
+}
+
+/** Official holidays: add or remove a day. */
+export async function holidayAction(form: FormData) {
+  const s = await assertPermission("staff.payroll_edit");
+  const day = String(form.get("day") ?? ""), name = String(form.get("name") ?? "").trim().slice(0, 80);
+  const back = (q: string) => redirect(`/staff/attendance/day?day=${encodeURIComponent(day)}&${q}`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return back("err=bad_value");
+  if (form.get("remove") === "1") await db().from("holidays").delete().eq("day", day);
+  else {
+    if (!name) return back("err=bad_value");
+    const { error } = await db().from("holidays").upsert({ day, name, created_by: s.id });
+    if (error) return back("err=bad_value");
+  }
+  await audit(s.id, form.get("remove") === "1" ? "holiday.remove" : "holiday.add", "holiday", day, { name });
+  revalidatePath("/staff/attendance/day");
+  back("ok=1");
 }

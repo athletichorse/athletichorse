@@ -15,6 +15,7 @@ const TONE: Record<PoStatus, string> = { draft: "badge-gray", ordered: "badge-bl
 /** Purchases: every purchase order, by status, with what is still to arrive. */
 export default async function PurchasesPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; ok?: string; err?: string }> }) {
   const me = await requirePermission("purchasing.view");
+  await requirePermission("purchasing.tab_orders");
   const { t, locale } = await getDict();
   const P = t.purchasing;
   const sp = await searchParams;

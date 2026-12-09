@@ -36,6 +36,11 @@ describe("till staff menu", () => {
       expect(nav.flatMap((x) => x.tabs.map((y) => y.href))).not.toContain("/locations");
     }
   });
+  it("till staff given website orders also see a short menu with only website orders and follow-up", () => {
+    const nav = buildSections(en, resolvePermissions("cashier_pos", [], [{ permission: "sales.website_orders", allowed: true }]), "cashier_pos");
+    expect(nav.map((x) => x.key)).toEqual(["pos", "stock", "sales"]);
+    expect(nav.find((x) => x.key === "sales")!.tabs.map((y) => y.href)).toEqual(["/sales/orders", "/sales/collections"]);
+  });
   it("the owner sees the 8 sections in order, every page belongs to one", () => {
     const owner = buildSections(en, resolvePermissions("owner", [], []), "owner");
     expect(owner.map((x) => x.key)).toEqual(["pos", "stock", "purchasing", "sales", "marketing", "products", "customers", "staff"]);

@@ -5,7 +5,7 @@ import type { Dict } from "@/i18n";
 import { saveAttendanceAction } from "@/app/actions/payroll";
 
 type Cell = { status: string; overtime: string };
-const CODES: Record<string, string> = { present: "✓", late: "L", absent: "A", unexcused: "U", leave: "V", off: "–" };
+const CODES: Record<string, string> = { present: "✓", late: "L", half_day: "½", absent: "A", unexcused: "U", leave: "V", sick: "S", off: "–" };
 
 /** People × days. Click a cell to cycle status, or pick from the list; overtime hours below. */
 export function AttendanceSheet({ t, month, days, people, initial }: { t: Dict; month: string; days: number; people: { id: string; name: string }[]; initial: { profileId: string; day: string; status: string; overtime: string }[] }) {

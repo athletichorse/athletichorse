@@ -52,6 +52,9 @@ export const PERMISSION_KEYS = [
   "purchasing.expenses", // recurring expenses (rent, internet…) and paying them
   "purchasing.approve_price", // approve an order whose prices are higher than the items' current cost
   "purchasing.edit_posted", // correct the price of goods already received
+  "purchasing.tab_orders", // Purchases tabs, each can be closed on its own (start open for whoever has purchasing.view)
+  "purchasing.tab_china",
+  "purchasing.tab_suppliers",
   // Stock / المخازن
   "stock.view",
   "stock.transfer",
@@ -142,8 +145,8 @@ export const ROLE_DEFAULTS: Record<Role, readonly PermissionKey[]> = {
   manager: ALL.filter(
     (k) => k !== "permissions.edit" && k !== "settings.edit" && k !== "staff.payroll_edit" && k !== "staff.payroll_pay" && k !== "purchasing.edit_posted" && !(APPROVAL_ALL as string[]).includes(k),
   ),
-  accountant: ["sales.view", "sales.view_all_branches", "sales.website_orders", "sales.b2b", "purchasing.view", "purchasing.pay", "purchasing.expenses", "reports.view", "products.view", "products.view_cost", "customers.view", "stock.view", "stock.log", "stock.all_locations", "audit.view", "staff.payroll", "staff.payroll_edit", "staff.payroll_pay", "pos.past_shifts", "pos.cash_sheet_month"],
-  warehouse: ["purchasing.view", "purchasing.receive", "stock.view", "stock.transfer", "stock.receive", "stock.count", "stock.log", "stock.write_off", "stock.requests", "stock.all_locations", "stock.condition", "products.view", "products.labels", "approval.stock_receive", "approval.write_off"],
+  accountant: ["sales.view", "sales.view_all_branches", "sales.website_orders", "sales.b2b", "purchasing.view", "purchasing.tab_orders", "purchasing.tab_china", "purchasing.tab_suppliers", "purchasing.pay", "purchasing.expenses", "reports.view", "products.view", "products.view_cost", "customers.view", "stock.view", "stock.log", "stock.all_locations", "audit.view", "staff.payroll", "staff.payroll_edit", "staff.payroll_pay", "pos.past_shifts", "pos.cash_sheet_month"],
+  warehouse: ["purchasing.view", "purchasing.tab_orders", "purchasing.tab_china", "purchasing.tab_suppliers", "purchasing.receive", "stock.view", "stock.transfer", "stock.receive", "stock.count", "stock.log", "stock.write_off", "stock.requests", "stock.all_locations", "stock.condition", "products.view", "products.labels", "approval.stock_receive", "approval.write_off"],
   cashier: [...cashierBase, "sales.view", ...APPROVAL_ALL],
   pos: [...deskBase, ...APPROVAL_ALL],
   cashier_pos: [...new Set<PermissionKey>([...cashierBase, ...deskBase, "sales.view", ...APPROVAL_ALL])],

@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 /** One China order: change it until something is received; then open its purchase order to receive. */
 export default async function ChinaOrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string }> }) {
   const me = await requirePermission("purchasing.view");
+  await requirePermission("purchasing.tab_china");
   const { t, locale } = await getDict();
   const C = t.cn;
   const { id } = await params;

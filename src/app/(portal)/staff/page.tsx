@@ -1,3 +1,4 @@
+import { looseArabic } from "@/lib/loose-text";
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
@@ -8,7 +9,7 @@ import { createStaffAction, updateStaffAction } from "@/app/actions/staff";
 
 type Row = { id: string; username: string; full_name: string; role: string; branch_id: string | null; locale: string; phone: string | null; active: boolean };
 
-export default async function StaffPage({ searchParams }: { searchParams: Promise<{ err?: string; ok?: string }> }) {
+export default async function StaffPage({ searchParams }: { searchParams: Promise<{ err?: string; ok?: string; q?: string; branch?: string; status?: string; role?: string }> }) {
   const me = await requirePermission("staff.view");
   const { t, locale } = await getDict();
   const sp = await searchParams;
@@ -19,7 +20,16 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     db().from("profiles").select("id, all_locations"),
     db().from("staff_locations").select("user_id, location_id"),
   ]);
-  const rows = (staff ?? []) as Row[];
+  // filters: name or username (Arabic letters matched loosely), branch (or none), active / off, role
+  const loose = looseArabic;
+  const q = loose(sp.q ?? "");
+  const allRows = (staff ?? []) as Row[];
+  const rows = allRows.filter((r) =>
+    (!q || loose(r.full_name).includes(q) || r.username.toLowerCase().includes(q)) &&
+    (!sp.branch || (sp.branch === "none" ? !r.branch_id : r.branch_id === sp.branch)) &&
+    (!sp.status || (sp.status === "off" ? !r.active : r.active)) &&
+    (!sp.role || r.role === sp.role));
+  const filtered = Boolean(q || sp.branch || sp.status || sp.role);
   const isAll = (r: Row) => r.role === "owner" || Boolean(allFlags?.find((f) => f.id === r.id)?.all_locations);
   const extraIds = (r: Row) => (links ?? []).filter((l) => l.user_id === r.id).map((l) => l.location_id);
   const locSummary = (r: Row) => {
@@ -112,6 +122,15 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       {sp.err && <p className="alert-err">{sp.err === "phone" ? t.staff.badPhone : sp.err}</p>}
       {sp.ok && <p className="alert-ok">{t.saved}</p>}
 
+      <form className="card no-print mb-4 flex flex-wrap items-end gap-3" action="/staff" data-testid="staff-filters">
+        <div className="min-w-40 flex-1"><label className="label" htmlFor="sf-q">{t.staff.filter.q}</label><input id="sf-q" name="q" defaultValue={sp.q ?? ""} className="input" /></div>
+        <div><label className="label" htmlFor="sf-branch">{t.staff.branch}</label><select id="sf-branch" name="branch" defaultValue={sp.branch ?? ""} className="input"><option value="">{t.staff.filter.any}</option><option value="none">{t.staff.noBranch}</option>{locs?.map((l) => <option key={l.id} value={l.id}>{locale === "ar" ? l.name_ar : l.name_en || l.name_ar}</option>)}</select></div>
+        <div><label className="label" htmlFor="sf-status">{t.home.status}</label><select id="sf-status" name="status" defaultValue={sp.status ?? ""} className="input"><option value="">{t.staff.filter.any}</option><option value="on">{t.staff.filter.on}</option><option value="off">{t.staff.filter.off}</option></select></div>
+        <div><label className="label" htmlFor="sf-role">{t.staff.role}</label><select id="sf-role" name="role" defaultValue={sp.role ?? ""} className="input"><option value="">{t.staff.filter.any}</option>{ROLES.map((r) => <option key={r} value={r}>{t.roles[r]}</option>)}</select></div>
+        <button className="btn-primary">{t.reports.show}</button>
+        <span className="pb-2.5 text-sm text-gray-500" data-testid="staff-count">{rows.length} / {allRows.length}</span>
+        {filtered && <Link href="/staff" className="pb-2.5 text-sm text-[var(--brand)] underline">{t.staff.filter.clear}</Link>}
+      </form>
       <div className="card mb-6 overflow-hidden p-0">
         <div className="overflow-x-auto">
           <table className="table" data-export>

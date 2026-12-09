@@ -45,3 +45,54 @@ export async function saveLevelAction(form: FormData) {
   revalidatePath("/products/levels");
   back("ok=1");
 }
+
+/** Work out a level's prices from a %: off the sale price, or on top of the cost. Empty prices only, unless "replace" is ticked. */
+export async function fillLevelByPercentAction(form: FormData) {
+  const staff = await assertPermission("products.edit");
+  const id = String(form.get("id") ?? "");
+  const basis = form.get("basis") === "cost" ? "cost" : "sale";
+  if (basis === "cost" && !staff.perms.has("products.view_cost")) return back("err=bad_request");
+  const pct = Number(String(form.get("percent") ?? "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace("٫", "."));
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !Number.isFinite(pct) || pct < 0 || (basis === "sale" ? pct >= 100 : pct > 1000)) return back("err=percent");
+  const replace = form.get("replace") === "on";
+  const { data: level } = await db().from("price_levels").select("id, code").eq("id", id).maybeSingle();
+  if (!level) return back("err=bad_request");
+  const vars: { id: string; price: number | string | null; cost: number | string | null; wholesale_price: number | string | null }[] = [];
+  for (let from = 0; from < 200_000; from += 1000) {
+    const { data } = await db().from("product_variants").select("id, price, cost, wholesale_price").order("id").range(from, from + 999);
+    vars.push(...((data ?? []) as typeof vars));
+    if (!data || data.length < 1000) break;
+  }
+  const have = new Set<string>();
+  if (level.code !== "wholesale" && !replace) {
+    for (let from = 0; from < 200_000; from += 1000) {
+      const { data } = await db().from("variant_level_prices").select("variant_id").eq("level_id", id).range(from, from + 999);
+      for (const r of data ?? []) have.add(r.variant_id);
+      if (!data || data.length < 1000) break;
+    }
+  }
+  const out: { variant_id: string; price: number }[] = [];
+  for (const v of vars) {
+    const base = Number(basis === "cost" ? v.cost : v.price);
+    if (!Number.isFinite(base) || base <= 0) continue;
+    if (!replace && (level.code === "wholesale" ? v.wholesale_price !== null : have.has(v.id))) continue;
+    out.push({ variant_id: v.id, price: levelPrice(base, basis, pct) });
+  }
+  if (level.code === "wholesale") {
+    for (const r of out) await db().from("product_variants").update({ wholesale_price: r.price }).eq("id", r.variant_id);
+  } else {
+    for (let i = 0; i < out.length; i += 500) {
+      const { error } = await db().from("variant_level_prices").upsert(out.slice(i, i + 500).map((r) => ({ ...r, level_id: id, updated_at: new Date().toISOString() })));
+      if (error) return back(`err=${encodeURIComponent(error.message)}`);
+    }
+  }
+  await audit(staff.id, "price_level.fill", "price_level", id, { basis, percent: pct, replace, items: out.length });
+  revalidatePath("/products/levels");
+  back(`ok=1&filled=${out.length}`);
+}
+
+/** Level price from a %: sale × (1 − %) or cost × (1 + %), rounded to 2 decimals. */
+function levelPrice(base: number, basis: "sale" | "cost", pct: number): number {
+  const p = basis === "sale" ? base * (1 - pct / 100) : base * (1 + pct / 100);
+  return Math.round(p * 100) / 100;
+}

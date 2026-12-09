@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 /** China (container) orders: each with its container fill, status and total landed cost. */
 export default async function ChinaOrders() {
   const me = await requirePermission("purchasing.view");
+  await requirePermission("purchasing.tab_china");
   const { t } = await getDict();
   const C = t.cn;
   const [{ data: orders }, { data: sups }] = await Promise.all([

@@ -5,7 +5,7 @@ import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
 import { formatDateTime, riyadhDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
-import { byBranch, byCustomer, byDay, byItem, byMethod, bySalesperson, totals, type RInvoice, type RLine, type RPay } from "@/lib/report-calc";
+import { byBranch, byCustomer, byDay, byItem, byMethod, itemByBranch, bySalesperson, totals, type RInvoice, type RLine, type RPay } from "@/lib/report-calc";
 
 export const dynamic = "force-dynamic";
 const f2 = (n: number) => n.toFixed(2);
@@ -123,6 +123,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <div className="space-y-4">
         {card(R.byDay, table([R.day, ...H], byDay(invs).map((r) => sum4(r, r.key)), "day"), "day")}
         {card(R.byBranch, table([R.branch, ...H], byBranch(invs).map((r) => sum4(r, lname(r.key))), "branch"), "branch")}
+        {locIds.length > 1 && (() => {
+          const cmp = itemByBranch(invs, lines);
+          return card(`${R.branchCompare} (${cmp.length})`, table([t.stock.item, "SKU", ...locIds.map(lname), R.qty], cmp.slice(0, 500).map((r) => [r.name, r.sku ?? "—", ...locIds.map((l) => r.per[l] ?? 0), r.total]), "cmp"), "branch-compare");
+        })()}
         {card(R.byMethod, table([R.method, R.gross], byMethod(invs, pays).map((r) => [mname(r.key), f2(r.amount)]), "method"), "method")}
         {card(R.bySalesperson, table([R.salesperson, ...H], bySalesperson(invs).map((r) => sum4(r, r.key ? who(r.key) : "—")), "sp"), "salesperson")}
         {card(R.byCustomer, table([R.customer, ...H], byCustomer(invs).slice(0, 100).map((r) => sum4(r, cname(r.key))), "cust"), "customer")}

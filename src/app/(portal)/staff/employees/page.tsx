@@ -38,6 +38,10 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
                 <div><label className="label">{P.scope}</label><select name="commission_scope" defaultValue={e?.commission_scope ?? "own"} className="input"><option value="own">{P.scopeOwn}</option><option value="all">{P.scopeAll}</option></select></div>
                 <div><label className="label">{P.regularity}</label><input name="regularity_bonus" defaultValue={e?.regularity_bonus ?? "0"} className="input" dir="ltr" inputMode="decimal" /></div>
                 <div><label className="label">{P.food}</label><input name="food_allowance" defaultValue={e?.food_allowance ?? "0"} className="input" dir="ltr" inputMode="decimal" /></div>
+                <div><label className="label">{P.att.start}</label><input type="time" name="start_time" defaultValue={e?.start_time?.slice(0, 5) ?? ""} className="input" dir="ltr" /></div>
+                <div><label className="label">{P.att.end}</label><input type="time" name="end_time" defaultValue={e?.end_time?.slice(0, 5) ?? ""} className="input" dir="ltr" /></div>
+                <div><label className="label">{P.att.restDay}</label><select name="rest_day" defaultValue={e?.rest_day ?? ""} className="input"><option value="">—</option>{P.att.days.map((d, i) => <option key={i} value={i}>{d}</option>)}</select></div>
+                <div><label className="label">{P.att.leaveDays}</label><input name="annual_leave_days" defaultValue={e?.annual_leave_days ?? "21"} className="input" dir="ltr" inputMode="decimal" /></div>
                 <div className="sm:col-span-2"><label className="label">{P.bank}</label><input name="bank_account" defaultValue={e?.bank_account ?? ""} className="input" dir="ltr" /></div>
               </div>
               <div className="mt-3 flex justify-end"><button className="btn-primary">{P.save}</button></div>

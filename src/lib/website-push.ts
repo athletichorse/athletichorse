@@ -35,7 +35,10 @@ export async function pushPrices(variantIds: string[] | null): Promise<{ ok: boo
   const sw = await webSwitches();
   if (!cfg || !sw.push_prices) return { ok: false, error: "off" };
   try {
-    const list = await rows(variantIds);
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+    const { data: holds } = await db().from("website_price_holds").select("variant_id").gte("until", today);
+    const held = new Set((holds ?? []).map((h) => h.variant_id));
+    const list = (await rows(variantIds)).filter((r) => !held.has(r.variant_id)); // website-only offers keep their price
     const errors: string[] = [];
     for (const u of buildPriceUpdates(list)) {
       const r = await adminGraphql<{ productVariantsBulkUpdate: { userErrors: { message: string }[] } }>(cfg, PRICE_MUTATION, u);
