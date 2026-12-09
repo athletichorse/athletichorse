@@ -199,6 +199,20 @@
                 if v_up == 'S' or v_up == 'M' or v_up == 'L' or v_up contains 'XL' or v_up contains 'SMALL' or v_up contains 'MEDIUM' or v_up contains 'LARGE' or value contains 'صغير' or value contains 'وسط' or value contains 'كبير'
                   assign has_size = true
                 endif
+                comment
+                  Kids' clothing sized by age (2–18), e.g. the Track swim robe 10–16: show the kids size guide too.
+                endcomment
+                assign v_num = value | plus: 0
+                assign v_str = v_num | append: ''
+                if v_str == value and v_num >= 2 and v_num <= 18
+                  assign kid_handles = product.collections | map: 'handle' | join: ','
+                  assign kid_title = product.title | downcase
+                  if kid_handles contains 'kids' or kid_title contains 'kid' or kid_title contains 'junior' or kid_title contains 'boys' or kid_title contains 'girls'
+                    unless kid_handles contains 'shoe' or kid_title contains 'shoe' or kid_title contains 'fins' or kid_title contains 'skate'
+                      assign has_size = true
+                    endunless
+                  endif
+                endif
               endfor
             endif
             assign option_i = forloop.index0
