@@ -1,4 +1,5 @@
 import { ItemFinderButton } from "@/components/ItemFinderButton";
+import { ScanIntoForm } from "@/components/ScanIntoForm";
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
@@ -94,6 +95,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           <input type="hidden" name="loc" value="all" />
           <div className="mb-3 flex flex-wrap gap-2">
             <input name="q" defaultValue={sp.q ?? ""} placeholder={t.stock.search} className="input min-w-0 flex-1" aria-label={t.stock.search} />
+            <ScanIntoForm label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} />
             <ItemFinderButton t={t} locale={locale} locationId={null} browse />
           </div>
           <div className="mb-2 text-sm font-medium text-gray-700">{t.stock.grid.pick}</div>
@@ -175,9 +177,10 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         {mine.map((l) => tab(l.id, locale === "ar" ? l.name_ar : l.name_en || l.name_ar))}
       </div>
       <div className="no-print mb-4 flex flex-wrap gap-2">
-        <form className="min-w-0 flex-1" action="/stock">
+        <form className="flex min-w-0 flex-1 gap-2" action="/stock">
           <input type="hidden" name="loc" value={loc} />
-          <input name="q" defaultValue={sp.q ?? ""} placeholder={t.stock.search} className="input" />
+          <input name="q" defaultValue={sp.q ?? ""} placeholder={t.stock.search} className="input min-w-0 flex-1" />
+          <ScanIntoForm label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} />
         </form>
         {/* search every item by columns, with its stock at this store */}
         <ItemFinderButton t={t} locale={locale} locationId={loc ?? null} browse />

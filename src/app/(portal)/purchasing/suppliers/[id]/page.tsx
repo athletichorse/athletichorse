@@ -69,7 +69,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                 <tr key={i}>
                   <td className="cell-title">{r.on_date}</td>
                   <td data-label={P.entry}>
-                    {r.kind === "receipt" ? P.receiptEntry : P.paymentEntry}
+                    {r.kind === "receipt" ? P.receiptEntry : r.kind === "return" ? P.ret.entry : P.paymentEntry}
                     {r.order_id && poNo.get(r.order_id) && <> · <Link href={`/purchasing/${r.order_id}`} className="underline" dir="ltr">PO-{poNo.get(r.order_id)}</Link></>}
                     {r.ref && <span className="text-gray-500" dir="ltr"> · {r.ref}</span>}
                   </td>

@@ -400,6 +400,31 @@ export async function findInvoiceForReturnAction(number: string): Promise<PosRes
   };
 }
 
+/** Past receipts at this branch for the return screen: by number, customer name or phone, and/or a day (last 90 days when no day). */
+export type PastReceipt = { number: string; issuedAt: string; customer: string | null; total: string };
+export async function searchReceiptsAction(input: { locationId: string; q?: string; day?: string }): Promise<PosResult<{ items: PastReceipt[] }>> {
+  const s = await requireStaff();
+  if (!has(s, "pos.return")) return { ok: false, error: "forbidden" };
+  if (!(await posLocationOk(s, input.locationId))) return { ok: false, error: "location_not_allowed" };
+  const q = String(input.q ?? "").trim().slice(0, 60).replace(/[%,()*]/g, "");
+  let sel = db().from("invoices").select("number, issued_at, gross_total, customer_id").eq("location_id", input.locationId).eq("kind", "invoice");
+  if (input.day && /^\d{4}-\d{2}-\d{2}$/.test(input.day)) {
+    const from = new Date(`${input.day}T00:00:00Z`); from.setUTCHours(from.getUTCHours() - 3); // shop day in KSA time
+    sel = sel.gte("issued_at", from.toISOString()).lt("issued_at", new Date(from.getTime() + 864e5).toISOString());
+  } else sel = sel.gte("issued_at", new Date(Date.now() - 90 * 864e5).toISOString());
+  if (q) {
+    const { data: cs } = await db().from("customers").select("id").or(`name.ilike.%${q}%,phone.ilike.%${q}%`).limit(50);
+    const ids = (cs ?? []).map((c) => c.id);
+    sel = ids.length ? sel.or(`number.ilike.%${q}%,customer_id.in.(${ids.join(",")})`) : sel.ilike("number", `%${q}%`);
+  }
+  const { data, error } = await sel.order("issued_at", { ascending: false }).limit(25);
+  if (error) return { ok: false, error: sqlError(error.message) };
+  const cids = [...new Set((data ?? []).map((x) => x.customer_id).filter(Boolean))] as string[];
+  const names = new Map<string, string>();
+  if (cids.length) for (const c of (await db().from("customers").select("id, name").in("id", cids)).data ?? []) names.set(c.id, c.name);
+  return { ok: true, items: (data ?? []).map((x) => ({ number: x.number, issuedAt: x.issued_at, customer: x.customer_id ? names.get(x.customer_id) ?? null : null, total: String(x.gross_total) })) };
+}
+
 export type ReturnInput = {
   clientId: string; locationId: string; shiftId: string; originalInvoiceId?: string; customerId?: string; reason: string;
   lines: { lineNo?: number; variantId?: string; qty: string }[]; refundMethod: string; approverUsername?: string; approverPin?: string;

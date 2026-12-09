@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScanIntoForm } from "@/components/ScanIntoForm";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
@@ -60,7 +61,7 @@ export default async function ItemActivityPage({ searchParams }: { searchParams:
     <>
       <PageHeader title={A.title} subtitle={A.subtitle} t={t} filename={`item-activity-${sku || "item"}`} />
       <form className="card no-print mb-4 flex flex-wrap items-end gap-3" action="/stock/item" data-testid="item-activity-form">
-        <div className="min-w-40 flex-1"><label className="label" htmlFor="ia-sku">{A.item}</label><input id="ia-sku" name="sku" defaultValue={sku} placeholder="SKU / barcode" className="input" dir="ltr" required /></div>
+        <div className="min-w-40 flex-1"><label className="label" htmlFor="ia-sku">{A.item}</label><div className="flex gap-2"><input id="ia-sku" name="sku" defaultValue={sku} placeholder="SKU / barcode" className="input min-w-0 flex-1" dir="ltr" required /><ScanIntoForm name="sku" label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} /></div></div>
         <div><label className="label" htmlFor="ia-from">{A.from}</label><input id="ia-from" type="date" name="from" defaultValue={from} className="input" dir="ltr" /></div>
         <div><label className="label" htmlFor="ia-to">{A.to}</label><input id="ia-to" type="date" name="to" defaultValue={to} className="input" dir="ltr" /></div>
         <div><label className="label" htmlFor="ia-loc">{A.store}</label><select id="ia-loc" name="loc" defaultValue={loc} className="input"><option value="">{t.stock.allLocations}</option>{view.map((l) => <option key={l.id} value={l.id}>{lname(l.id)}</option>)}</select></div>

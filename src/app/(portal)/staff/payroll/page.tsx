@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
     <>
       <PageHeader title={`${t.pay.tabs.payroll} · ${month.slice(0, 7)}`} subtitle={undefined} t={t} filename={`payroll-${month.slice(0, 7)}`} />
       <form className="no-print mb-4 flex gap-2" action="/staff/payroll"><input type="month" name="month" defaultValue={month.slice(0, 7)} className="input w-auto" dir="ltr" /><button className="btn-ghost">{t.reports.show}</button></form>
-      <PaySheet t={t} sheet="payroll" month={month} status={status} rows={rows} cols={PAYROLL_COLS(t.pay)} canEdit={me.perms.has("staff.payroll_edit")} />
+      <PaySheet t={t} sheet="payroll" month={month} status={status} rows={rows} cols={PAYROLL_COLS(t.pay)} canEdit={me.perms.has("staff.payroll_edit")} canPay={me.perms.has("staff.payroll_pay")} />
     </>
   );
 }

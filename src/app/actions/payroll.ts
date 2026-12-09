@@ -52,7 +52,7 @@ export async function saveAttendanceAction(rows: { profileId: string; day: strin
 }
 
 export async function addAdvanceAction(form: FormData) {
-  const s = await assertPermission("staff.payroll_edit");
+  const s = await assertPermission("staff.payroll_pay");
   const back = (e?: string) => redirect(`/staff/advances${e ? `?err=${encodeURIComponent(e)}` : "?ok=1"}`);
   const who = String(form.get("profile_id") ?? ""), amount = String(form.get("amount") ?? "").trim(), inst = String(form.get("installment") ?? "").trim();
   if (!UUID.test(who) || !MONEY.test(amount) || !MONEY.test(inst) || Number(amount) <= 0 || Number(inst) <= 0) return back("bad_value");
@@ -64,7 +64,7 @@ export async function addAdvanceAction(form: FormData) {
 }
 
 export async function addAdjustmentAction(form: FormData) {
-  const s = await assertPermission("staff.payroll_edit");
+  const s = await assertPermission("staff.payroll_pay");
   const back = (e?: string) => redirect(`/staff/advances${e ? `?err=${encodeURIComponent(e)}` : "?ok=1"}`);
   const who = String(form.get("profile_id") ?? ""), amount = String(form.get("amount") ?? "").trim(), month = `${String(form.get("month") ?? "")}-01`;
   const kind = form.get("kind") === "deduction" ? "deduction" : "bonus";
@@ -99,7 +99,7 @@ export async function setSheetStatusAction(sheet: "payroll" | "commission", mont
 /** Pay one line from the drawer (your open shift) or the bank. */
 export async function payLineAction(sheet: "payroll" | "commission", month: string, profileId: string, via: "drawer" | "bank"): Promise<Res> {
   const s = await requireStaff();
-  if (!s.perms.has("staff.payroll_edit")) return { ok: false, error: "forbidden" };
+  if (!s.perms.has("staff.payroll_pay")) return { ok: false, error: "forbidden" };
   if (!MONTH.test(month) || !UUID.test(profileId)) return { ok: false, error: "bad_request" };
   let shiftId: string | null = null;
   if (via === "drawer") {
@@ -111,4 +111,35 @@ export async function payLineAction(sheet: "payroll" | "commission", month: stri
   if (error) return { ok: false, error: sqlErr(error.message) };
   revalidatePath(`/staff/${sheet}`);
   return { ok: true };
+}
+
+/** Change an advance in place (amount, monthly instalment, note). */
+export async function updateAdvanceAction(form: FormData) {
+  const s = await assertPermission("staff.payroll_pay");
+  const back = (e?: string) => redirect(`/staff/advances${e ? `?err=${encodeURIComponent(e)}` : "?ok=1"}`);
+  const id = String(form.get("id") ?? ""), amount = String(form.get("amount") ?? "").trim(), inst = String(form.get("installment") ?? "").trim();
+  if (!UUID.test(id) || !MONEY.test(amount) || !MONEY.test(inst) || Number(amount) <= 0 || Number(inst) <= 0) return back("bad_value");
+  const { data: was } = await db().from("advances").select("profile_id, amount, installment, note").eq("id", id).maybeSingle();
+  if (!was) return back("not_found");
+  const note = String(form.get("note") ?? "").slice(0, 200);
+  const { error } = await db().from("advances").update({ amount, installment: inst, note }).eq("id", id);
+  if (error) return back(error.message);
+  await audit(s.id, "advance.update", "profile", was.profile_id, { from: { amount: String(was.amount), installment: String(was.installment), note: was.note }, to: { amount, installment: inst, note } });
+  revalidatePath("/staff/advances");
+  back();
+}
+
+/** Remove an advance, a bonus or a deduction entered by mistake. */
+export async function deletePayItemAction(form: FormData) {
+  const s = await assertPermission("staff.payroll_pay");
+  const back = (e?: string) => redirect(`/staff/advances${e ? `?err=${encodeURIComponent(e)}` : "?ok=1"}`);
+  const id = String(form.get("id") ?? ""), table = form.get("what") === "adjustment" ? "pay_adjustments" : "advances";
+  if (!UUID.test(id)) return back("bad_request");
+  const { data: was } = await db().from(table).select("*").eq("id", id).maybeSingle();
+  if (!was) return back("not_found");
+  const { error } = await db().from(table).delete().eq("id", id);
+  if (error) return back(error.message);
+  await audit(s.id, table === "advances" ? "advance.delete" : "pay.adjustment_delete", "profile", was.profile_id, { amount: String(was.amount), note: was.note });
+  revalidatePath("/staff/advances");
+  back();
 }

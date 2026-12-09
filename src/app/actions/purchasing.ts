@@ -7,12 +7,13 @@ import { db } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { SUPPLIER_METHODS, errCode, isCurrency, latin, num } from "@/lib/purchasing";
 import { FX_CURRENCIES, expectedSar, readRates } from "@/lib/fx";
+import { higherPrices } from "@/lib/purchase-price";
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const isId = (v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 const day = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "")) ? String(v) : null);
 const txt = (v: unknown, max: number) => String(v ?? "").trim().replace(/\s+/g, " ").slice(0, max);
-const PO_ERRORS = ["no_lines", "bad_supplier", "bad_rate", "bad_qty", "bad_cost", "bad_item", "locked", "too_many", "not_found", "bad_status"] as const;
+const PO_ERRORS = ["price_approval", "bad_line", "not_enough_stock", "no_lines", "bad_supplier", "bad_rate", "bad_qty", "bad_cost", "bad_item", "locked", "too_many", "not_found", "bad_status"] as const;
 
 async function staffWith(key: "purchasing.edit" | "purchasing.receive" | "purchasing.pay") {
   const s = await requireStaff();
@@ -147,7 +148,7 @@ export async function receivePurchaseAction(input: ReceiveInput): Promise<R<{ do
   const s = await staffWith("purchasing.receive");
   if (!s) return { ok: false, error: "forbidden" };
   if (!isId(input.clientId) || !isId(input.orderId)) return { ok: false, error: "not_found" };
-  const { data: o } = await db().from("purchase_orders").select("id, po_no, location_id").eq("id", input.orderId).maybeSingle();
+  const { data: o } = await db().from("purchase_orders").select("id, po_no, location_id, price_ok_at").eq("id", input.orderId).maybeSingle();
   if (!o) return { ok: false, error: "not_found" };
   if (!canUseLocation(s, o.location_id)) return { ok: false, error: "forbidden" };
   const lines = [];
@@ -159,6 +160,8 @@ export async function receivePurchaseAction(input: ReceiveInput): Promise<R<{ do
     lines.push({ line_no: l.lineNo, qty });
   }
   if (!lines.length) return { ok: false, error: "no_lines" };
+  const hi = await higherPrices(o.id);
+  if (hi.length && !o.price_ok_at && !s.perms.has("purchasing.approve_price")) return { ok: false, error: "price_approval" };
   const { data, error } = await db().rpc("receive_purchase", {
     p: { client_id: input.clientId, order_id: o.id, bill_no: txt(input.billNo, 60), received_on: day(input.receivedOn), user_id: s.id, lines },
   });
@@ -168,6 +171,67 @@ export async function receivePurchaseAction(input: ReceiveInput): Promise<R<{ do
   revalidatePath(`/purchasing/${o.id}`);
   revalidatePath("/purchasing");
   return { ok: true, docNo: String(r.doc_no ?? "") };
+}
+
+/** Approve the new (higher) prices on an order, so it can be received. */
+export async function approvePricesAction(form: FormData) {
+  const s = await requireStaff();
+  const id = String(form.get("id") ?? "");
+  if (!s.perms.has("purchasing.approve_price")) redirect(`/purchasing/${id}?err=forbidden`);
+  if (!isId(id)) redirect("/purchasing");
+  const hi = await higherPrices(id);
+  await db().from("purchase_orders").update({ price_ok_by: s.id, price_ok_at: new Date().toISOString() }).eq("id", id);
+  await audit(s.id, "purchase.approve_prices", "purchase_order", id, { lines: hi.map((x) => ({ line: x.lineNo, cost: x.costSar, new: x.newSar })) });
+  revalidatePath(`/purchasing/${id}`);
+  redirect(`/purchasing/${id}?ok=1`);
+}
+
+/** Correct the unit price of a line already received (supplier balance and item cost follow). */
+export async function fixPurchasePriceAction(form: FormData) {
+  const s = await requireStaff();
+  const id = String(form.get("id") ?? "");
+  if (!isId(id)) redirect("/purchasing");
+  if (!s.perms.has("purchasing.edit_posted")) redirect(`/purchasing/${id}?err=forbidden`);
+  const lineNo = Number(form.get("line_no")), cost = num(form.get("unit_cost"), 4, true);
+  if (!Number.isInteger(lineNo) || cost === null) redirect(`/purchasing/${id}?err=bad_cost`);
+  const { data, error } = await db().rpc("fix_purchase_price", { p: { order_id: id, line_no: lineNo, unit_cost: cost, user_id: s.id } });
+  if (error) redirect(`/purchasing/${id}?err=${errCode(error.message, PO_ERRORS)}`);
+  const r = data as { changed: boolean; old?: number; new?: number };
+  if (r.changed) await audit(s.id, "purchase.fix_price", "purchase_order", id, { line: lineNo, from: r.old, to: r.new });
+  revalidatePath(`/purchasing/${id}`);
+  revalidatePath("/purchasing");
+  redirect(`/purchasing/${id}?ok=1`);
+}
+
+export type ReturnInput = { clientId: string; orderId: string; reason: string; returnedOn: string; lines: { lineNo: number; qty: string }[] };
+
+/** Send received goods back to the supplier: stock leaves the store and the supplier's balance goes down. */
+export async function returnPurchaseAction(input: ReturnInput): Promise<R<{ returnNo: string; docNo: string }>> {
+  const s = await staffWith("purchasing.receive");
+  if (!s) return { ok: false, error: "forbidden" };
+  if (!isId(input.clientId) || !isId(input.orderId)) return { ok: false, error: "not_found" };
+  const { data: o } = await db().from("purchase_orders").select("id, po_no, location_id, supplier_id").eq("id", input.orderId).maybeSingle();
+  if (!o) return { ok: false, error: "not_found" };
+  if (!canUseLocation(s, o.location_id)) return { ok: false, error: "forbidden" };
+  const lines = [];
+  for (const l of input.lines ?? []) {
+    const q = latin(l.qty);
+    if (!q || Number(q) === 0) continue;
+    const qty = num(q, 3);
+    if (!qty || !Number.isInteger(l.lineNo)) return { ok: false, error: "bad_qty" };
+    lines.push({ line_no: l.lineNo, qty });
+  }
+  if (!lines.length) return { ok: false, error: "no_lines" };
+  const { data, error } = await db().rpc("return_purchase", {
+    p: { client_id: input.clientId, order_id: o.id, reason: txt(input.reason, 300), returned_on: day(input.returnedOn), user_id: s.id, lines },
+  });
+  if (error || !data) return { ok: false, error: errCode(error?.message, PO_ERRORS) };
+  const r = data as { return_no?: number; doc_no?: string; amount?: number; duplicate: boolean };
+  if (!r.duplicate) await audit(s.id, "purchase.return", "purchase_order", o.id, { po_no: o.po_no, return_no: r.return_no, lines: lines.length, amount: r.amount });
+  revalidatePath(`/purchasing/${o.id}`);
+  revalidatePath(`/purchasing/suppliers/${o.supplier_id}`);
+  revalidatePath("/purchasing");
+  return { ok: true, returnNo: String(r.return_no ?? ""), docNo: String(r.doc_no ?? "") };
 }
 
 export type PackInfo = { units_per_carton: number | null; carton_cbm: number | null; china_price: number | null; china_currency: string; bin: string | null; expected_sar: number | null };

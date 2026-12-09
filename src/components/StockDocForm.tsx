@@ -192,8 +192,8 @@ export function StockDocForm({ t, locale, kind, locations, destinations, default
       {approval && (
         <section className="card grid gap-4 border-amber-200 bg-amber-50 sm:grid-cols-2">
           <h2 className="card-title sm:col-span-2">{t.approval.title}</h2>
-          <div><label className="label">{t.approval.username}</label><input className="input" dir="ltr" autoCapitalize="none" value={mgr.u} onChange={(e) => setMgr({ ...mgr, u: e.target.value })} /></div>
-          <div><label className="label">{t.approval.pin}</label><input className="input" dir="ltr" type="password" inputMode="numeric" value={mgr.p} onChange={(e) => setMgr({ ...mgr, p: e.target.value })} /></div>
+          <div><label className="label">{t.approval.username}</label><input className="input" dir="ltr" autoCapitalize="none" autoComplete="off" name="approver-name" data-lpignore="true" data-1p-ignore="true" value={mgr.u} onChange={(e) => setMgr({ ...mgr, u: e.target.value })} /></div>
+          <div><label className="label">{t.approval.pin}</label><input className="input" dir="ltr" type="password" inputMode="numeric" autoComplete="one-time-code" name="approver-pin" data-lpignore="true" data-1p-ignore="true" value={mgr.p} onChange={(e) => setMgr({ ...mgr, p: e.target.value })} /></div>
         </section>
       )}
 

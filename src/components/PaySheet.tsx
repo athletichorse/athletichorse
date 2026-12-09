@@ -9,7 +9,7 @@ export type SheetCol = { key: string; label: string; money?: boolean };
 export type SheetRow = { profileId: string; name: string; values: Record<string, string | number>; amount: string; paidVia: string | null };
 
 /** Payroll / commission month sheet: calculate (draft) → approve → pay per person; resizable columns. */
-export function PaySheet({ t, sheet, month, status, cols, rows, canEdit }: { t: Dict; sheet: "payroll" | "commission"; month: string; status: "draft" | "approved" | "paid" | null; cols: SheetCol[]; rows: SheetRow[]; canEdit: boolean }) {
+export function PaySheet({ t, sheet, month, status, cols, rows, canEdit, canPay = false }: { t: Dict; sheet: "payroll" | "commission"; month: string; status: "draft" | "approved" | "paid" | null; cols: SheetCol[]; rows: SheetRow[]; canEdit: boolean; canPay?: boolean }) {
   const P = t.pay;
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -46,7 +46,7 @@ export function PaySheet({ t, sheet, month, status, cols, rows, canEdit }: { t: 
                 {cols.map((c) => <td key={c.key} data-label={c.label} dir="ltr" className={c.key === "net" || c.key === "total" ? "font-semibold" : ""}>{c.money ? Number(r.values[c.key] ?? 0).toFixed(2) : r.values[c.key]}</td>)}
                 <td className="no-print whitespace-nowrap">
                   {r.paidVia ? <span className="badge-green">{P.paid} · {r.paidVia === "bank" ? P.payBank : P.payDrawer}</span>
-                    : canEdit && status !== "draft" && status !== null && (
+                    : canPay && status !== "draft" && status !== null && (
                       <span className="flex gap-1">
                         <button className="btn-ghost py-1" disabled={busy} onClick={() => run(() => payLineAction(sheet, month, r.profileId, "drawer"))}>{P.payDrawer}</button>
                         <button className="btn-ghost py-1" disabled={busy} onClick={() => run(() => payLineAction(sheet, month, r.profileId, "bank"))}>{P.payBank}</button>

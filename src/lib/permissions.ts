@@ -36,6 +36,8 @@ export const PERMISSION_KEYS = [
   "pos.skip_customer", // sell without the customer's mobile + name
   "pos.past_shifts", // closed shifts and their reports
   "pos.see_base_price", // the normal price under a customer's special / discounted price
+  "pos.cash_sheet_entry", // daily cash sheet: type the day's cash, card, wallets, transfers (blind)
+  "pos.cash_sheet_month", // daily cash sheet: the whole month with what the till expected, and the branch PINs
   // Sales / المبيعات
   "sales.view",
   "sales.view_all_branches",
@@ -48,6 +50,8 @@ export const PERMISSION_KEYS = [
   "purchasing.receive", // receive goods into a store
   "purchasing.pay", // supplier payments
   "purchasing.expenses", // recurring expenses (rent, internet…) and paying them
+  "purchasing.approve_price", // approve an order whose prices are higher than the items' current cost
+  "purchasing.edit_posted", // correct the price of goods already received
   // Stock / المخازن
   "stock.view",
   "stock.transfer",
@@ -79,6 +83,7 @@ export const PERMISSION_KEYS = [
   "staff.salespeople", // salespeople and daily attendance
   "staff.payroll",
   "staff.payroll_edit", // change, approve and reopen salaries
+  "staff.payroll_pay", // pay salaries and commission; add, change and remove advances, bonuses and deductions
   // Admin
   "permissions.edit",
   "locations.edit",
@@ -126,7 +131,7 @@ export const PERMISSION_GROUPS: Record<string, readonly PermissionKey[]> = {
 
 const ALL = PERMISSION_KEYS;
 const APPROVAL_ALL = [...APPROVAL_RULE_KEYS];
-const cashierBase: PermissionKey[] = ["pos.collect", "pos.quick_sale", "pos.shift", "pos.return", "pos.return_no_receipt", "pos.reprint", "customers.view", "customers.edit", "products.view", "stock.view", "stock.requests"];
+const cashierBase: PermissionKey[] = ["pos.cash_sheet_entry", "pos.collect", "pos.quick_sale", "pos.shift", "pos.return", "pos.return_no_receipt", "pos.reprint", "customers.view", "customers.edit", "products.view", "stock.view", "stock.requests"];
 const deskBase: PermissionKey[] = ["pos.desk", "customers.view", "customers.edit", "products.view", "stock.view", "stock.requests"];
 
 /** Till staff only see الكاشير and المخازن in the menu. */
@@ -135,9 +140,9 @@ export const TILL_ROLES: readonly Role[] = ["cashier", "pos", "cashier_pos"];
 export const ROLE_DEFAULTS: Record<Role, readonly PermissionKey[]> = {
   owner: ALL,
   manager: ALL.filter(
-    (k) => k !== "permissions.edit" && k !== "settings.edit" && k !== "staff.payroll_edit" && !(APPROVAL_ALL as string[]).includes(k),
+    (k) => k !== "permissions.edit" && k !== "settings.edit" && k !== "staff.payroll_edit" && k !== "staff.payroll_pay" && k !== "purchasing.edit_posted" && !(APPROVAL_ALL as string[]).includes(k),
   ),
-  accountant: ["sales.view", "sales.view_all_branches", "sales.website_orders", "sales.b2b", "purchasing.view", "purchasing.pay", "purchasing.expenses", "reports.view", "products.view", "products.view_cost", "customers.view", "stock.view", "stock.log", "stock.all_locations", "audit.view", "staff.payroll", "staff.payroll_edit", "pos.past_shifts"],
+  accountant: ["sales.view", "sales.view_all_branches", "sales.website_orders", "sales.b2b", "purchasing.view", "purchasing.pay", "purchasing.expenses", "reports.view", "products.view", "products.view_cost", "customers.view", "stock.view", "stock.log", "stock.all_locations", "audit.view", "staff.payroll", "staff.payroll_edit", "staff.payroll_pay", "pos.past_shifts", "pos.cash_sheet_month"],
   warehouse: ["purchasing.view", "purchasing.receive", "stock.view", "stock.transfer", "stock.receive", "stock.count", "stock.log", "stock.write_off", "stock.requests", "stock.all_locations", "stock.condition", "products.view", "products.labels", "approval.stock_receive", "approval.write_off"],
   cashier: [...cashierBase, "sales.view", ...APPROVAL_ALL],
   pos: [...deskBase, ...APPROVAL_ALL],

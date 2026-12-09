@@ -11,9 +11,9 @@ import { OfflineBar, printTempQuote, printTempReceipt, printTempReturn } from ".
 import { CameraScan } from "./CameraScan";
 import { ColumnSearch } from "./ColumnSearch";
 import { Icon, type IconName } from "../icons";
-import { searchVariantsAction, type VariantHit } from "@/app/actions/stock";
+import { searchVariantsAction, variantStockAction, type VariantHit } from "@/app/actions/stock";
 import {
-  cashMovementAction, closeShiftAction, findInvoiceForReturnAction, posLevelPricesAction, loadQuotationAction, openShiftAction,
+  cashMovementAction, closeShiftAction, findInvoiceForReturnAction, searchReceiptsAction, type PastReceipt, posLevelPricesAction, loadQuotationAction, openShiftAction,
   postReturnAction, postSaleAction, quickAddCustomerAction, quoteNoForTempAction, saveQuotationAction, searchCustomersAction, updateQuotationAction,
   cancelQuotationAction, shiftExpensesAction, type ShiftExpense, type DrawerKind, type InvoiceForReturn, type PosCustomer,
 } from "@/app/actions/pos";
@@ -251,10 +251,34 @@ function Approval({ t, mgr, setMgr }: { t: Dict; mgr: { u: string; p: string }; 
   return (
     <div className="grid gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 sm:col-span-2 sm:grid-cols-2">
       <div className="text-sm font-medium text-amber-900 sm:col-span-2">{t.approval.title}</div>
-      <input className="input" dir="ltr" autoCapitalize="none" placeholder={t.approval.username} value={mgr.u} onChange={(e) => setMgr({ ...mgr, u: e.target.value })} />
-      <input className="input" dir="ltr" type="password" inputMode="numeric" placeholder={t.approval.pin} value={mgr.p} onChange={(e) => setMgr({ ...mgr, p: e.target.value })} />
+      <input className="input" dir="ltr" autoCapitalize="none" autoComplete="off" name="approver-name" data-lpignore="true" data-1p-ignore="true" placeholder={t.approval.username} value={mgr.u} onChange={(e) => setMgr({ ...mgr, u: e.target.value })} />
+      <input className="input" dir="ltr" type="password" inputMode="numeric" autoComplete="one-time-code" name="approver-pin" data-lpignore="true" data-1p-ignore="true" placeholder={t.approval.pin} value={mgr.p} onChange={(e) => setMgr({ ...mgr, p: e.target.value })} />
     </div>
   );
+}
+
+/** Arrow keys move the focus through a row of buttons (↓/→ next, ↑/← back); ↑ on the first goes back to `back`. */
+function moveAmong(selector: string, back: string | null) {
+  return (e: React.KeyboardEvent<HTMLElement>) => {
+    const keys = ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"];
+    if (!keys.includes(e.key)) return;
+    const all = [...document.querySelectorAll<HTMLElement>(selector)];
+    const i = all.indexOf(e.currentTarget);
+    const rtl = document.documentElement.dir === "rtl";
+    const fwd = e.key === "ArrowDown" || e.key === (rtl ? "ArrowLeft" : "ArrowRight");
+    e.preventDefault();
+    if (!fwd && i === 0 && back) return document.querySelector<HTMLElement>(back)?.focus();
+    all[Math.min(all.length - 1, Math.max(0, i + (fwd ? 1 : -1)))]?.focus();
+  };
+}
+
+/** Held (parked) sales: kept on this device per branch until resumed. */
+type Held = { id: string; at: string; lines: Line[]; customer: PosCustomer | null; salesperson: string; total: string };
+function readHeld(key: string): Held[] {
+  try { const v = JSON.parse(localStorage.getItem(key) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+function writeHeld(key: string, list: Held[]) {
+  try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* storage full or blocked */ }
 }
 
 /** Customer by mobile, name or serial number; shows usual discount and balance. */
@@ -366,8 +390,23 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
   const [recDisc, setRecDisc] = useState("");
   const [slipNo, setSlipNo] = useState<string | null>(null); // a desk slip loaded from its QR (no connection)
   const [busy, setBusy] = useState(false);
+  const [held, setHeld] = useState<Held[] | null>(null); // the held (parked) sales list, when open
+  const [stockOf, setStockOf] = useState<{ variantId: string; rows: { name: string; qty: number }[] | null } | null>(null);
   const clientId = useRef(uuid());
   const locked = mode === "collect" || slipNo !== null;
+  const heldKey = `pos-held:${s.locationId}`;
+  function resume(h: Held) {
+    writeHeld(heldKey, readHeld(heldKey).filter((x) => x.id !== h.id));
+    setHeld(null);
+    setLines(h.lines); setSalesperson(h.salesperson);
+    if (h.customer) pickCustomer(h.customer);
+    setPayments([]);
+  }
+  async function showStock(variantId: string) {
+    if (stockOf?.variantId === variantId) return setStockOf(null);
+    setStockOf({ variantId, rows: null });
+    try { setStockOf({ variantId, rows: await variantStockAction(variantId, locale) }); } catch { setStockOf({ variantId, rows: [] }); }
+  }
 
   const totals = useMemo(() => {
     try {
@@ -380,6 +419,14 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
     } catch { return null; }
   }, [lines, p.vatRate]);
   const totalH = totals?.gross ?? 0n;
+  /** Park this sale on this device (with its customer and salesperson) and start a new one. */
+  function hold() {
+    const list = readHeld(heldKey);
+    list.unshift({ id: uuid(), at: new Date().toISOString(), lines, customer, salesperson, total: totals ? formatDecimal(totalH) : "" });
+    writeHeld(heldKey, list.slice(0, 30));
+    reset();
+    p.setMsg({ ok: true, text: t.pos.held.saved });
+  }
   const paidH = payments.reduce((a, x) => a + (safeH(x.amount) ?? 0n), 0n);
   const cashPartH = payments.filter((x) => p.methods.find((m) => m.code === x.method)?.kind === "cash").reduce((a, x) => a + (safeH(x.amount) ?? 0n), 0n);
   const changeH = cashGiven ? (safeH(cashGiven) ?? 0n) - cashPartH : 0n;
@@ -561,6 +608,12 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
     } else p.setMsg({ ok: false, text: err(r.error) });
   }
 
+  /** Enter in the amount or cash-given box pays (when the amounts add up). */
+  const payOnEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (!busy && lines.length && totals && !(payments.length > 0 && paidH !== totalH)) void submit();
+  };
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
       <section className="card space-y-3">
@@ -568,8 +621,11 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
           <div className="space-y-3">
             {mode === "desk" && <ItemSearch t={t} locale={locale} onPick={add} off={p.off} locationId={s.locationId} />}
             <div className="flex gap-2">
-              <input className="input" dir="ltr" inputMode="numeric" placeholder={mode === "desk" ? t.pos.extra.editQuote : t.pos.quoteNo} value={quoteNo} onChange={(e) => setQuoteNo(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.currentTarget.nextSibling as HTMLButtonElement)?.click(); } }} />
+              <input className="input" dir="ltr" inputMode="numeric" data-quote-box placeholder={mode === "desk" ? t.pos.extra.editQuote : t.pos.quoteNo} value={quoteNo} onChange={(e) => setQuoteNo(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") { e.preventDefault(); (e.currentTarget.nextSibling as HTMLButtonElement)?.click(); }
+                  if (e.key === "ArrowDown") { const first = document.querySelector<HTMLElement>("[data-waiting]"); if (first) { e.preventDefault(); first.focus(); } }
+                }} />
               <button className="btn-ghost whitespace-nowrap" onClick={async () => {
                 if (mode === "collect" && !/^\d+$/.test(quoteNo.trim())) { const v = quoteNo; setQuoteNo(""); return fromSlip(v); }
                 await loadQuote(Number(quoteNo));
@@ -591,13 +647,30 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
                 <div className="mb-1 font-medium text-gray-700">{t.pos.openQuotes}</div>
                 {p.quotes.length === 0 ? <p className="text-gray-500">{t.pos.noQuotes}</p> : (
                   <div className="flex flex-wrap gap-2">
-                    {p.quotes.map((q) => <button key={q.no} className="btn-ghost" onClick={() => setQuoteNo(String(q.no))}>#{q.no} · {q.total}</button>)}
+                    {p.quotes.map((q) => <button key={q.no} className="btn-ghost" data-waiting onClick={() => { setQuoteNo(String(q.no)); void loadQuote(q.no); }} onKeyDown={moveAmong("[data-waiting]", "[data-quote-box]")}>#{q.no} · {q.total}</button>)}
                   </div>
                 )}
               </div>
             )}
           </div>        ) : (
-          <ItemSearch t={t} locale={locale} onPick={add} off={p.off} locationId={s.locationId} onSlip={(x) => void fromSlip(x)} />
+          <div className="space-y-2">
+            <ItemSearch t={t} locale={locale} onPick={add} off={p.off} locationId={s.locationId} onSlip={(x) => void fromSlip(x)} />
+            <div className="flex flex-wrap gap-2">
+              {lines.length > 0 && <button type="button" className="btn-ghost" onClick={hold} data-testid="hold-sale">⏸ {t.pos.held.hold}</button>}
+              <button type="button" className="btn-ghost" onClick={() => setHeld(held ? null : readHeld(heldKey))} data-testid="held-open">{t.pos.held.list}</button>
+            </div>
+            {held && (
+              <div className="rounded-lg border border-[var(--line)]" data-testid="held-list">
+                {held.length === 0 ? <p className="p-3 text-sm text-gray-500">{t.pos.held.none}</p> : held.map((h) => (
+                  <div key={h.id} className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] px-3 py-2 text-sm last:border-0">
+                    <span className="min-w-0 flex-1">{formatDateTime(new Date(h.at), locale)} · {h.lines.length} {t.pos.held.items}{h.customer ? ` · ${h.customer.name}` : ""} · <b dir="ltr">{h.total}</b></span>
+                    <button type="button" className="btn-primary" onClick={() => resume(h)} disabled={lines.length > 0} data-testid="held-resume">{t.pos.held.resume}</button>
+                    <button type="button" className="text-xs text-red-600 underline" onClick={() => { const left = readHeld(heldKey).filter((x) => x.id !== h.id); writeHeld(heldKey, left); setHeld(left); }}>{t.stock.remove}</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
         {lines.length === 0 ? <p className="py-8 text-center text-sm text-gray-500">{t.pos.cartEmpty}</p> : (
           <table className="table">
@@ -607,7 +680,21 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
                 const set = (patch: Partial<Line>) => { setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x))); setPayments([]); };
                 return (
                   <tr key={l.variantId}>
-                    <td className="cell-title">{l.name}{(l.options || l.sku) && <div className="text-xs text-gray-500">{l.options} <span dir="ltr">{l.sku ?? ""}</span></div>}</td>
+                    <td className="cell-title">
+                      <div className="flex items-start gap-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {l.image && <img src={l.image} alt="" className="h-10 w-10 shrink-0 rounded border border-[var(--line)] bg-white object-contain" data-testid="cart-picture" />}
+                        <div className="min-w-0">
+                          {l.name}{(l.options || l.sku) && <div className="text-xs text-gray-500">{l.options} <span dir="ltr">{l.sku ?? ""}</span></div>}
+                          <button type="button" className="text-xs font-normal text-[var(--brand)] underline" onClick={() => void showStock(l.variantId)} data-testid="stock-elsewhere">{t.pos.held.stockAll}</button>
+                          {stockOf?.variantId === l.variantId && (
+                            <div className="mt-1 rounded border border-[var(--line)] bg-gray-50 px-2 py-1 text-xs font-normal" data-testid="stock-elsewhere-list">
+                              {stockOf.rows === null ? "…" : stockOf.rows.length === 0 ? t.pos.held.noStock : stockOf.rows.map((r) => <div key={r.name} className="flex justify-between gap-3"><span>{r.name}</span><b dir="ltr">{r.qty}</b></div>)}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </td>
                     <td data-label={t.pos.qty}><input data-qty={l.variantId} className="input w-20" dir="ltr" inputMode="decimal" value={l.qty} disabled={locked} onChange={(e) => set(l.usual ? { qty: e.target.value, discount: usualDiscount(l.price, e.target.value, customer?.discountPct) } : { qty: e.target.value })} /></td>
                     <td data-label={t.pos.price}>
                       <input className="input w-24" dir="ltr" inputMode="decimal" value={l.price} disabled={locked || !p.can.priceChange} onChange={(e) => set({ price: e.target.value })} />
@@ -679,16 +766,31 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
           <section className="card space-y-2">
             <div className="flex items-center justify-between"><span className="label mb-0">{t.pos.payments}</span>
               <button className="text-sm text-[var(--brand)] underline" onClick={() => setPayments([...pays, { method: p.methods.find((m) => m.kind !== "cash")?.code ?? pays[0].method, amount: "" }])}>{t.pos.addPayment}</button></div>
+            <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={t.pos.payments} data-testid="pay-methods">
+              {p.methods.map((m) => (
+                <button key={m.code} type="button" role="radio" aria-checked={pays[0].method === m.code} data-paymethod
+                  className={`rounded-full px-3 py-1.5 text-sm font-medium ${pays[0].method === m.code ? "bg-[var(--brand)] text-white" : "border border-[var(--line)] bg-white text-gray-700"}`}
+                  onClick={() => setPayments(pays.map((y, j) => (j === 0 ? { ...y, method: m.code } : y)))}
+                  onKeyDown={(e) => {
+                    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return moveAmong("[data-paymethod]", null)(e);
+                    e.preventDefault();
+                    const all = [...document.querySelectorAll<HTMLButtonElement>("[data-paymethod]")];
+                    const i = all.indexOf(e.currentTarget), fwd = (e.key === "ArrowRight") === (document.documentElement.dir !== "rtl");
+                    const next = all[(i + (fwd ? 1 : -1) + all.length) % all.length];
+                    next.focus(); next.click();
+                  }}>{m.name}</button>
+              ))}
+            </div>
             {pays.map((x, i) => (
               <div key={i} className="flex gap-2">
                 <select className="input" value={x.method} onChange={(e) => setPayments(pays.map((y, j) => (j === i ? { ...y, method: e.target.value } : y)))}>
                   {p.methods.map((m) => <option key={m.code} value={m.code}>{m.name}</option>)}
                 </select>
-                <input className="input w-28" dir="ltr" inputMode="decimal" value={x.amount} onChange={(e) => setPayments(pays.map((y, j) => (j === i ? { ...y, amount: e.target.value } : y)))} />
+                <input className="input w-28" dir="ltr" inputMode="decimal" value={x.amount} onChange={(e) => setPayments(pays.map((y, j) => (j === i ? { ...y, amount: e.target.value } : y)))} onKeyDown={payOnEnter} />
               </div>
             ))}
             {pays.some((x) => p.methods.find((m) => m.code === x.method)?.kind === "cash") && (
-              <div><label className="label">{t.pos.cashGiven}</label><input className="input" dir="ltr" inputMode="decimal" value={cashGiven} onChange={(e) => setCashGiven(e.target.value)} /></div>
+              <div><label className="label">{t.pos.cashGiven}</label><input className="input" dir="ltr" inputMode="decimal" value={cashGiven} onChange={(e) => setCashGiven(e.target.value)} onKeyDown={payOnEnter} data-testid="cash-given" /></div>
             )}
             {payments.length > 0 && paidH !== totalH && <p className="text-sm text-red-600">{t.pos.remaining}: {formatSAR(totalH - paidH, locale)}</p>}
             {cashGiven && changeH >= 0n && <p className="text-lg font-semibold text-emerald-700">{t.pos.change}: {formatSAR(changeH, locale)}</p>}
@@ -717,7 +819,16 @@ function ReturnView(p: Props & { off: OfflineTill; setMsg: (m: { ok: boolean; te
   const [reason, setReason] = useState("");
   const [mgr, setMgr] = useState({ u: "", p: "" });
   const [busy, setBusy] = useState(false);
+  const [past, setPast] = useState<{ q: string; day: string; items: PastReceipt[] | null } | null>(null); // past receipts search
   const clientId = useRef(uuid());
+
+  async function searchPast() {
+    if (!past) return;
+    try {
+      const r = await searchReceiptsAction({ locationId: s.locationId, q: past.q, day: past.day });
+      if (r.ok) setPast({ ...past, items: r.items }); else p.setMsg({ ok: false, text: err(r.error) });
+    } catch (e) { p.setMsg({ ok: false, text: looksOffline(e) ? o.receiptNotOnDevice : String(e) }); }
+  }
 
   const reset = () => { setInv(null); setQty({}); setItems([]); setNumber(""); setReason(""); setMgr({ u: "", p: "" }); clientId.current = uuid(); };
   const o = t.pos.offline;
@@ -774,7 +885,8 @@ function ReturnView(p: Props & { off: OfflineTill; setMsg: (m: { ok: boolean; te
   }
 
   /** Find the receipt: on the server, or (no internet) in the copy kept on this device. */
-  async function find() {
+  async function find() { return findNo(number); }
+  async function findNo(number: string) {
     const local = () => {
       const x = off.findInvoiceLocal(number);
       if (!x) return p.setMsg({ ok: false, text: o.receiptNotOnDevice });
@@ -797,7 +909,31 @@ function ReturnView(p: Props & { off: OfflineTill; setMsg: (m: { ok: boolean; te
             <input className="input" dir="ltr" placeholder={t.pos.invoiceNo} value={number} onChange={(e) => setNumber(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") (e.currentTarget.nextElementSibling as HTMLButtonElement)?.click(); }} />
             <button className="btn-ghost" onClick={() => void find()}>{t.pos.find}</button>
+            <CameraScan label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} onCode={(c) => { setNumber(c); void findNo(c); }} />
+            <button className="btn-ghost whitespace-nowrap" data-testid="past-open" onClick={() => setPast(past ? null : { q: "", day: "", items: null })}>{t.pos.past.open}</button>
           </div>
+          {past && (
+            <div className="space-y-2 rounded-lg border border-[var(--line)] p-3" data-testid="past-receipts">
+              <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void searchPast(); }}>
+                <input className="input min-w-0 flex-1" placeholder={t.pos.past.search} value={past.q} onChange={(e) => setPast({ ...past, q: e.target.value })} />
+                <input className="input w-40" type="date" dir="ltr" aria-label={t.pos.past.day} value={past.day} onChange={(e) => setPast({ ...past, day: e.target.value })} />
+                <button className="btn-ghost" type="submit">{t.pos.find}</button>
+              </form>
+              {past.items && (past.items.length === 0 ? <p className="text-sm text-gray-500">{t.pos.past.none}</p> : (
+                <ul className="divide-y divide-[var(--line)] text-sm" data-testid="past-list">
+                  {past.items.map((x) => (
+                    <li key={x.number}>
+                      <button className="flex w-full flex-wrap justify-between gap-2 py-2 text-start hover:bg-gray-50" onClick={() => { setNumber(x.number); setPast(null); void findNo(x.number); }}>
+                        <span dir="ltr" className="font-medium">{x.number}</span>
+                        <span className="text-gray-500">{new Date(x.issuedAt).toLocaleString(locale === "ar" ? "ar-SA" : "en-GB", { dateStyle: "short", timeStyle: "short" })}</span>
+                        <span>{x.customer ?? "—"}</span><span dir="ltr">{x.total}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ))}
+            </div>
+          )}
           {inv && (
             <table className="table">
               <thead><tr><th>{t.stock.item}</th><th>{t.pos.returnable}</th><th>{t.pos.returnQty}</th></tr></thead>

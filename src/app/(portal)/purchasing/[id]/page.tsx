@@ -6,7 +6,9 @@ import { db } from "@/lib/supabase/admin";
 import { PageHeader } from "@/components/PageHeader";
 import { PendingButton } from "@/components/PendingButton";
 import { ReceivePurchase } from "@/components/ReceivePurchase";
-import { setPurchaseStatusAction } from "@/app/actions/purchasing";
+import { ReturnPurchase } from "@/components/ReturnPurchase";
+import { approvePricesAction, fixPurchasePriceAction, setPurchaseStatusAction } from "@/app/actions/purchasing";
+import { higherPrices } from "@/lib/purchase-price";
 import type { PoStatus } from "@/lib/purchasing";
 import { cartons, fill } from "@/lib/logistics";
 
@@ -22,14 +24,15 @@ export default async function PurchasePage({ params, searchParams }: { params: P
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { data: o } = await db().from("purchase_orders").select("*").eq("id", id).maybeSingle();
   if (!o) notFound();
-  const [{ data: ls }, { data: sup }, { data: loc }, { data: rcs }] = await Promise.all([
+  const [{ data: ls }, { data: sup }, { data: loc }, { data: rcs }, { data: rets }] = await Promise.all([
     db().from("purchase_order_lines").select("line_no, variant_id, qty, unit_cost, received_qty").eq("order_id", id).order("line_no"),
     db().from("suppliers").select("id, name, factory").eq("id", o.supplier_id).maybeSingle(),
     db().from("locations").select("name_en, name_ar").eq("id", o.location_id).maybeSingle(),
     db().from("purchase_receipts").select("id, bill_no, received_on, amount, amount_sar, stock_doc_id, created_at").eq("order_id", id).order("created_at"),
+    db().from("purchase_returns").select("id, return_no, returned_on, reason, amount, amount_sar, stock_doc_id").eq("order_id", id).order("created_at"),
   ]);
   const ids = (ls ?? []).map((l) => l.variant_id);
-  const docIds = (rcs ?? []).map((r) => r.stock_doc_id).filter(Boolean) as string[];
+  const docIds = [...(rcs ?? []), ...(rets ?? [])].map((r) => r.stock_doc_id).filter(Boolean) as string[];
   const [{ data: vs }, { data: docs }] = await Promise.all([
     ids.length ? db().from("variant_search").select("variant_id, product_id, sku, option1, option2, option3, name_en, name_ar").in("variant_id", ids) : Promise.resolve({ data: [] as { variant_id: string; product_id: string; sku: string | null; option1: string | null; option2: string | null; option3: string | null; name_en: string; name_ar: string }[] }),
     docIds.length ? db().from("stock_docs").select("id, doc_no").in("id", docIds) : Promise.resolve({ data: [] as { id: string; doc_no: number }[] }),
@@ -48,6 +51,14 @@ export default async function PurchasePage({ params, searchParams }: { params: P
   const canEdit = me.perms.has("purchasing.edit") && ["draft", "ordered"].includes(status) && !hasReceipts && !china;
   const canReceive = me.perms.has("purchasing.receive") && ["draft", "ordered", "shipped", "partial"].includes(status) && (me.locations === "all" || me.locations.includes(o.location_id));
   const left = (ls ?? []).map((l) => ({ lineNo: l.line_no, name: nameOf(l.variant_id), sku: v(l.variant_id)?.sku ?? null, left: Number(l.qty) - Number(l.received_qty) })).filter((l) => l.left > 0);
+  const hi = canReceive || me.perms.has("purchasing.approve_price") ? await higherPrices(o.id) : [];
+  const needsOk = hi.length > 0 && !o.price_ok_at;
+  const canFix = me.perms.has("purchasing.edit_posted") && !china;
+  const retIds = (rets ?? []).map((r) => r.id);
+  const { data: retLines } = retIds.length ? await db().from("purchase_return_lines").select("line_no, qty").in("return_id", retIds) : { data: [] as { line_no: number; qty: number }[] };
+  const backQty = (lineNo: number) => (retLines ?? []).filter((x) => x.line_no === lineNo).reduce((a, x) => a + Number(x.qty), 0);
+  const canReturn = me.perms.has("purchasing.receive") && (me.locations === "all" || me.locations.includes(o.location_id));
+  const returnable = (ls ?? []).map((l) => ({ lineNo: l.line_no, name: nameOf(l.variant_id), sku: v(l.variant_id)?.sku ?? null, can: Number(l.received_qty) - backQty(l.line_no) })).filter((l) => l.can > 0);
   const err = sp.err ? (P.errors as Record<string, string>)[sp.err] ?? sp.err : null;
   const row = (label: string, value: React.ReactNode) => (
     <div className="flex justify-between gap-3 border-b border-[var(--line)] py-1.5 text-sm last:border-0"><span className="text-gray-500">{label}</span><span className="text-end font-medium">{value}</span></div>
@@ -100,7 +111,17 @@ export default async function PurchasePage({ params, searchParams }: { params: P
                 <td data-label="SKU" dir="ltr" className="font-mono text-xs">{v(l.variant_id)?.sku ?? "—"}</td>
                 <td data-label={P.qty} dir="ltr">{Number(l.qty)}</td>
                 <td data-label={P.received} dir="ltr">{Number(l.received_qty)}</td>
-                <td data-label={P.unitCost} dir="ltr">{Number(l.unit_cost).toFixed(2)}</td>
+                <td data-label={P.unitCost} dir="ltr">{Number(l.unit_cost).toFixed(2)}
+                  {canFix && Number(l.received_qty) > 0 && (
+                    <details className="no-print" data-testid="fix-price"><summary className="cursor-pointer text-xs text-[var(--brand)]">{P.price.fix}</summary>
+                      <form action={fixPurchasePriceAction} className="mt-1 flex gap-1">
+                        <input type="hidden" name="id" value={o.id} /><input type="hidden" name="line_no" value={l.line_no} />
+                        <input name="unit_cost" defaultValue={Number(l.unit_cost)} className="input w-24 py-1" dir="ltr" inputMode="decimal" aria-label={`${P.price.fix} ${v(l.variant_id)?.sku ?? ""}`} />
+                        <button className="btn-ghost py-1">{P.save}</button>
+                      </form>
+                    </details>
+                  )}
+                </td>
                 <td data-label={P.lineTotal} dir="ltr" className="font-semibold">{(Number(l.qty) * Number(l.unit_cost)).toFixed(2)}</td>
                 <td data-label={P.cartonsTotal} dir="ltr">{lineCbm[(ls ?? []).indexOf(l)].cartons ?? "—"}</td>
                 <td data-label="CBM" dir="ltr">{lineCbm[(ls ?? []).indexOf(l)].cbm ?? "—"}</td>
@@ -110,7 +131,41 @@ export default async function PurchasePage({ params, searchParams }: { params: P
         </table></div>
       </section>
       <p className="mb-4 text-sm" data-testid="po-cbm-total">{P.cartonsTotal}: <b dir="ltr">{totCartons}</b> · {P.cbmTotal}: <b dir="ltr">{totCbm} CBM</b>{totCbm > 0 && <> · {fill(totCbm).map((c) => `${P.containers[c.key]} ${c.pct}%`).join(" · ")}</>}</p>
+      {needsOk && (
+        <section className="alert-err no-print mb-4" data-testid="price-approval">
+          <p className="font-semibold">{P.price.title}</p>
+          <ul className="my-2 list-disc ps-5 text-sm">{hi.map((x) => <li key={x.lineNo}>{nameOf(x.variantId)}: <span dir="ltr">{x.costSar.toFixed(2)} → {x.newSar.toFixed(2)} SAR</span></li>)}</ul>
+          {me.perms.has("purchasing.approve_price")
+            ? <form action={approvePricesAction}><input type="hidden" name="id" value={o.id} /><PendingButton label={P.price.approve} pendingLabel={P.saving} /></form>
+            : <p className="text-sm">{P.price.wait}</p>}
+        </section>
+      )}
+      {hi.length > 0 && o.price_ok_at && <p className="alert-ok no-print mb-4 text-sm" data-testid="price-approved">{P.price.approved}</p>}
       {canReceive && left.length > 0 && <div className="no-print mb-4"><ReceivePurchase t={t} orderId={o.id} lines={left} /></div>}
+      {canReturn && returnable.length > 0 && <div className="no-print mb-4"><ReturnPurchase t={t} orderId={o.id} lines={returnable} /></div>}
+      {(rets ?? []).length > 0 && (
+        <section className="card mb-4 overflow-hidden p-0">
+          <h2 className="card-title px-5 pt-5">{P.ret.list}</h2>
+          <div className="overflow-x-auto"><table className="table table-compact" data-testid="po-returns">
+            <thead><tr><th>#</th><th>{P.ret.on}</th><th>{P.ret.reason}</th><th>{P.stockDoc}</th><th>{P.amount}</th><th>{P.amountSar}</th></tr></thead>
+            <tbody>
+              {(rets ?? []).map((r) => {
+                const d = docs?.find((x) => x.id === r.stock_doc_id);
+                return (
+                  <tr key={r.id}>
+                    <td className="cell-title" dir="ltr">R-{r.return_no}</td>
+                    <td data-label={P.ret.on}>{r.returned_on}</td>
+                    <td data-label={P.ret.reason}>{r.reason || "—"}</td>
+                    <td data-label={P.stockDoc}>{d ? <Link href={`/stock/docs/${d.id}`} className="underline" dir="ltr">{d.doc_no}</Link> : "—"}</td>
+                    <td data-label={P.amount} dir="ltr">{Number(r.amount).toFixed(2)} {o.currency}</td>
+                    <td data-label={P.amountSar} dir="ltr">{Number(r.amount_sar).toFixed(2)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table></div>
+        </section>
+      )}
       <section className="card overflow-hidden p-0">
         <h2 className="card-title px-5 pt-5">{P.receipts}</h2>
         {!hasReceipts ? <p className="px-5 pb-5 text-sm text-gray-500">{P.noReceipts}</p> : (
