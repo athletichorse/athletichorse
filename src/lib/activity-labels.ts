@@ -15,6 +15,7 @@ export const ACTIVITY_LABELS: Record<string, { en: string; ar: string }> = {
   "customer.create": { en: "Customer added", ar: "إضافة عميل" },
   "customer.update": { en: "Customer changed", ar: "تعديل عميل" },
   "employee.update": { en: "Employee details changed", ar: "تعديل بيانات موظف" },
+  "evaluation.save": { en: "Staff evaluation saved", ar: "حفظ تقييم الموظفين" },
   "expense.one_off": { en: "One-off expense", ar: "مصروف لمرة واحدة" },
   "expense.paid": { en: "Expense paid", ar: "دفع مصروف" },
   "expense.recurring_create": { en: "Recurring expense added", ar: "إضافة مصروف متكرر" },

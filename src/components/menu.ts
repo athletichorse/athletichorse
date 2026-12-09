@@ -96,11 +96,12 @@ export function buildSections(t: Dict, perms: Perms, role?: Role): Section[] {
     },
     {
       key: "staff", label: t.menu.staff, href: "/staff", icon: "staff", match: ["/staff", "/permissions", "/audit"],
-      show: !till && any(perms, "staff.view", "staff.payroll", "staff.salespeople", "permissions.edit", "audit.view"),
+      show: !till && any(perms, "staff.view", "staff.payroll", "staff.salespeople", "staff.evaluations", "staff.evaluation_targets", "permissions.edit", "audit.view"),
       tabs: [
         ...(perms.has("staff.view") ? [{ label: T.staff, href: "/staff" }] : []),
         ...(perms.has("staff.payroll_edit") ? [{ label: T.employees, href: "/staff/employees" }] : []),
         ...(perms.has("staff.salespeople") ? [{ label: T.attendance, href: "/staff/attendance" }, { label: t.breaks.title, href: "/staff/breaks" }] : []),
+        ...(any(perms, "staff.evaluations", "staff.evaluation_targets") ? [{ label: t.evaluations.title, href: "/staff/evaluations" }] : []),
         ...(perms.has("staff.payroll") ? [{ label: T.payroll, href: "/staff/payroll" }, { label: T.commission, href: "/staff/commission" }, { label: T.advances, href: "/staff/advances" }] : []),
         ...(perms.has("permissions.edit") ? [{ label: t.nav.permissions, href: "/permissions" }] : []),
         ...(perms.has("audit.view") ? [{ label: t.menu.audit, href: "/audit" }] : []),

@@ -86,6 +86,8 @@ export const PERMISSION_KEYS = [
   "staff.salespeople", // salespeople and daily attendance
   "staff.payroll",
   "staff.payroll_edit", // change, approve and reopen salaries
+  "staff.evaluations", // rate staff of their branches each month
+  "staff.evaluation_targets", // set each person's monthly sales target
   "staff.payroll_pay", // pay salaries and commission; add, change and remove advances, bonuses and deductions
   // Admin
   "permissions.edit",
@@ -143,7 +145,7 @@ export const TILL_ROLES: readonly Role[] = ["cashier", "pos", "cashier_pos"];
 export const ROLE_DEFAULTS: Record<Role, readonly PermissionKey[]> = {
   owner: ALL,
   manager: ALL.filter(
-    (k) => k !== "permissions.edit" && k !== "settings.edit" && k !== "staff.payroll_edit" && k !== "staff.payroll_pay" && k !== "purchasing.edit_posted" && !(APPROVAL_ALL as string[]).includes(k),
+    (k) => k !== "permissions.edit" && k !== "settings.edit" && k !== "staff.payroll_edit" && k !== "staff.payroll_pay" && k !== "staff.evaluation_targets" && k !== "purchasing.edit_posted" && !(APPROVAL_ALL as string[]).includes(k),
   ),
   accountant: ["sales.view", "sales.view_all_branches", "sales.website_orders", "sales.b2b", "purchasing.view", "purchasing.tab_orders", "purchasing.tab_china", "purchasing.tab_suppliers", "purchasing.pay", "purchasing.expenses", "reports.view", "products.view", "products.view_cost", "customers.view", "stock.view", "stock.log", "stock.all_locations", "audit.view", "staff.payroll", "staff.payroll_edit", "staff.payroll_pay", "pos.past_shifts", "pos.cash_sheet_month"],
   warehouse: ["purchasing.view", "purchasing.tab_orders", "purchasing.tab_china", "purchasing.tab_suppliers", "purchasing.receive", "stock.view", "stock.transfer", "stock.receive", "stock.count", "stock.log", "stock.write_off", "stock.requests", "stock.all_locations", "stock.condition", "products.view", "products.labels", "approval.stock_receive", "approval.write_off"],

@@ -45,7 +45,7 @@ async function checkPage(page, path, label) {
 }
 
 const browser = await chromium.launch();
-const ROUTES = ["/", "/products", "/products/new", "/products/groups", "/products/levels", "/staff", "/locations", "/company", "/company/backup", "/permissions", "/upload", "/pos", "/stock", "/stock/new?kind=receipt", "/stock/new?kind=transfer", "/stock/new?kind=count", "/sales", "/sales/reports", "/sales/reports/sales", "/sales/reports/analysis", "/sales/reports/invoices", "/sales/reports/treasury", "/sales/reports/b2b", "/sales/reports/purchases", "/sales/orders", "/sales/collections", "/sales/b2b", "/sales/b2b/new", "/purchasing", "/purchasing/new", "/purchasing/suppliers", "/purchasing/china", "/purchasing/china/new", "/purchasing/expenses", "/purchasing/expenses/plan", "/sales/reports/finance", "/marketing", "/marketing/campaigns", "/sales?tab=returns", "/sales?tab=website", "/sales?tab=quotes", "/pos/shifts", "/pos/day", "/pos/cash-sheet", "/pos/cash-sheet/month", "/pos/expense-types", "/stock/docs", "/stock/count", "/stock/requests", "/stock/requests/quick", "/stock/shortages", "/stock/condition", "/stock/condition/report", "/stock/defects", "/products/labels", "/products/web-offers", "/staff/employees", "/staff/attendance", "/staff/attendance/day", "/staff/breaks", "/staff/payroll", "/staff/commission", "/staff/advances", "/audit/hours", "/audit/devices", "/customers", "/stock-log", "/audit"];
+const ROUTES = ["/", "/products", "/products/new", "/products/groups", "/products/levels", "/staff", "/locations", "/company", "/company/backup", "/permissions", "/upload", "/pos", "/stock", "/stock/new?kind=receipt", "/stock/new?kind=transfer", "/stock/new?kind=count", "/sales", "/sales/reports", "/sales/reports/sales", "/sales/reports/analysis", "/sales/reports/invoices", "/sales/reports/treasury", "/sales/reports/b2b", "/sales/reports/purchases", "/sales/orders", "/sales/collections", "/sales/b2b", "/sales/b2b/new", "/purchasing", "/purchasing/new", "/purchasing/suppliers", "/purchasing/china", "/purchasing/china/new", "/purchasing/expenses", "/purchasing/expenses/plan", "/sales/reports/finance", "/marketing", "/marketing/campaigns", "/sales?tab=returns", "/sales?tab=website", "/sales?tab=quotes", "/pos/shifts", "/pos/day", "/pos/cash-sheet", "/pos/cash-sheet/month", "/pos/expense-types", "/stock/docs", "/stock/count", "/stock/requests", "/stock/requests/quick", "/stock/shortages", "/stock/condition", "/stock/condition/report", "/stock/defects", "/products/labels", "/products/web-offers", "/staff/employees", "/staff/attendance", "/staff/attendance/day", "/staff/breaks", "/staff/evaluations", "/staff/payroll", "/staff/commission", "/staff/advances", "/audit/hours", "/audit/devices", "/customers", "/stock-log", "/audit"];
 
 // ---------------------------------------------------------------- 1. setup + flows (desktop, English)
 console.log("\n== Setup and main flows (desktop, English)");
@@ -1339,6 +1339,25 @@ await page.goto(BASE + "/sales/reports/sales?from=2020-01-01", { waitUntil: "net
 await page.goto(BASE + "/audit", { waitUntil: "networkidle" });
 if (!/Sale at the till|Customer added|Item added/.test(await page.locator("table").first().innerText())) fail("audit", "activity log: actions not named in words");
 else ok("activity log: every action has a plain name (codes kept small underneath)");
+
+// staff evaluation: owner sets a target and a rating → a score (70% numbers + 30% rating)
+where = "evaluations";
+await page.goto(BASE + "/staff/evaluations", { waitUntil: "networkidle" });
+{
+  const ev = page.locator("[data-testid=evaluations]");
+  const first = ev.locator("tbody tr[data-person]").first();
+  if (!(await first.count())) fail("evaluations", "no staff listed for the branch");
+  else {
+    await first.locator('input[name^="t:"]').fill("100");
+    await first.locator('input[name^="r:"]').fill("80");
+    const who = await first.getAttribute("data-person");
+    await Promise.all([page.waitForURL(/ok=1|err=/, { timeout: 20000 }), ev.locator("[data-testid=eval-save]").click()]);
+    const row = page.locator(`[data-testid=evaluations] tbody tr[data-person="${who}"]`);
+    const total = Number(await row.locator("[data-testid=eval-total]").innerText().catch(() => "NaN"));
+    if (!page.url().includes("ok=1") || !(total >= 24 && total <= 100)) fail("evaluations", `save → ${page.url()} total ${total}`);
+    else ok(`staff evaluation: target + rating → score ${total} (70% numbers + 30% rating)`);
+  }
+}
 
 // staff page filters: by name/username and role, with a count and a clear link
 await page.goto(BASE + "/staff?q=cashier1", { waitUntil: "networkidle" });

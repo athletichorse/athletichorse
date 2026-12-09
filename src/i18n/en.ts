@@ -891,6 +891,11 @@ const en: Dict = {
     minPrice: "Safety: a price under {n} SAR is never sent to the website (it is almost surely a typing mistake).",
     errors: { until: "Choose a last day (today or later).", codes: "Type at least one item code.", none: "None of these codes is an item." },
   },
+  evaluations: {
+    title: "Staff evaluation", hint: "Each month: 70% from sales against the owner's target + 30% from the manager's rating out of 100.",
+    month: "Month", show: "Show", person: "Staff member", sales: "Sales (net)", target: "Target", numbers: "Numbers", rating: "Rating /100", total: "Score", note: "Note",
+    none: "No staff in this branch.", badNumber: "Type numbers only (rating 0 to 100).",
+  },
   breaks: {
     title: "Daily breaks", hint: "Who is out on a break, the time left, and who came back late.", slot: "Break place", free: "Free",
     person: "Employee", todayCount: "Breaks today", start: "Start break", back: "Back", nobody: "Nobody at work here today.",
@@ -1235,6 +1240,8 @@ const en: Dict = {
       "staff.salespeople": "Salespeople and attendance",
       "staff.payroll": "Salaries",
       "staff.payroll_edit": "Edit salaries",
+      "staff.evaluations": "Rate staff each month (own branches)",
+      "staff.evaluation_targets": "Set staff monthly sales targets",
       "staff.payroll_pay": "Pay salaries (and advances, bonuses, deductions)",
       "approval.approve": "Can approve with PIN",
       "approval.discount": "Till needs a manager PIN (discounts, price changes, cash in, on account)",
