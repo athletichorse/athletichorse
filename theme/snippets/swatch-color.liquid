@@ -14,6 +14,8 @@
   {%- when 'light pink', 'وردي فاتح' -%}#f6c1d2
   {%- when 'bronze', 'برونزي' -%}#a86b32
   {%- when 'black grey', 'black gray', 'أسود رمادي' -%}linear-gradient(135deg, #111 50%, #9a9a9a 50%)
+  {%- when 'boys – black & grey', 'black & grey', 'أولاد – أسود ورمادي', 'أسود ورمادي' -%}linear-gradient(135deg, #111111 50%, #6b6f75 50%)
+  {%- when 'girls – navy & pink', 'navy & pink', 'بنات – كحلي ووردي', 'كحلي ووردي' -%}linear-gradient(135deg, #1c2b4a 50%, #e8336f 50%)
   {%- when 'baby blue & black', 'أزرق فاتح وأسود', 'أزرق سماوي وأسود' -%}linear-gradient(135deg, #7fb8e6 50%, #111 50%)
   {%- when 'red blur', 'أحمر مموه' -%}radial-gradient(circle, #e0403b 30%, #f39a96 100%)
   {%- when 'blue', 'أزرق' -%}#2f6fd1
@@ -35,4 +37,16 @@
   {%- when 'silver', 'فضي' -%}#c4c4c4
   {%- when 'multicolor', 'multi', 'multi color', 'متعدد الألوان', 'ملون' -%}linear-gradient(135deg, #e0403b 0%, #f0c419 33%, #2f6fd1 66%, #2f7d3c 100%)
   {%- else -%}
+    {%- comment -%} Two-tone values like "Red & White", "Boys – Red & White" or "أحمر وأبيض": split circle from the two colours. {%- endcomment -%}
+    {%- assign base = v | split: ' – ' | last | split: ' - ' | last | strip -%}
+    {%- assign parts = '' | split: '' -%}
+    {%- if base contains ' & ' -%}{%- assign parts = base | split: ' & ' -%}
+    {%- elsif base contains ' and ' -%}{%- assign parts = base | split: ' and ' -%}
+    {%- elsif base contains ' و' -%}{%- assign parts = base | split: ' و' -%}{%- endif -%}
+    {%- if parts.size == 2 -%}
+      {%- capture c1 -%}{%- render 'swatch-color', value: parts[0] -%}{%- endcapture -%}
+      {%- capture c2 -%}{%- render 'swatch-color', value: parts[1] -%}{%- endcapture -%}
+      {%- assign c1 = c1 | strip -%}{%- assign c2 = c2 | strip -%}
+      {%- if c1 != blank and c2 != blank and c1 contains '#' and c2 contains '#' -%}linear-gradient(135deg, {{ c1 }} 50%, {{ c2 }} 50%){%- endif -%}
+    {%- endif -%}
 {%- endcase -%}
