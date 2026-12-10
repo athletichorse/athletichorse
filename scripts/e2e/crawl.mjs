@@ -1436,6 +1436,24 @@ await page.goto(BASE + "/staff/employees", { waitUntil: "networkidle" });
   else ok("official holiday added: shown on the day (no absence counted on it)");
   await page.locator('[data-testid=holidays] button').first().click();
 }
+// staff sheet: upload a CSV → every change old → new, unknown names listed → save
+await page.goto(BASE + "/staff/employees", { waitUntil: "networkidle" });
+{
+  await page.click("[data-testid=staff-sheet-open]");
+  await page.locator("[data-testid=staff-sheet-file]").setInputFiles({ name: "staff.csv", mimeType: "text/csv", buffer: Buffer.from("اسم المستخدم,الحساب البنكي,رصيد الإجازات\ncashier1,SA0380000000608010167519,25\nnobody-e2e,X,1\n") });
+  await page.click("[data-testid=staff-sheet-check]");
+  await page.waitForSelector("[data-testid=staff-sheet-plan]", { timeout: 20000 }).catch(() => {});
+  const planTxt = await page.locator("[data-testid=staff-sheet-plan]").innerText().catch(() => "");
+  if (!/SA0380000000608010167519/.test(planTxt) || !/→/.test(planTxt) || !/Not found/i.test(planTxt)) fail("staff sheet", `check: ${planTxt.slice(0, 300)}`);
+  else ok("staff sheet: check shows each change old → new and the names not found");
+  await page.click("[data-testid=staff-sheet-save]");
+  await page.waitForSelector("[data-testid=staff-sheet-msg]", { timeout: 20000 }).catch(() => {});
+  const said = await page.locator("[data-testid=staff-sheet-msg]").innerText().catch(() => "");
+  await page.reload({ waitUntil: "networkidle" });
+  const banks = await page.locator("input[name=bank_account]").evaluateAll((els) => els.map((e) => e.value));
+  if (!/Saved 1/i.test(said) || !banks.includes("SA0380000000608010167519")) fail("staff sheet", `save: ${said} | ${banks.join(",")}`);
+  else ok("staff sheet: saved — the person's settings now show the new values");
+}
 
 // sales list
 await page.goto(BASE + "/sales", { waitUntil: "networkidle" });

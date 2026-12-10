@@ -63,6 +63,7 @@ export const ACTIVITY_LABELS: Record<string, { en: string; ar: string }> = {
   "supplier.create": { en: "Supplier added", ar: "إضافة مورد" },
   "supplier.items_link": { en: "Items linked to a supplier", ar: "ربط أصناف بمورد" },
   "supplier.item_link": { en: "Item supplier changed", ar: "تعديل مورد صنف" },
+  "employee.sheet": { en: "Staff sheet uploaded", ar: "رفع شيت الموظفين" },
   "product.photo_add": { en: "Item photo added", ar: "إضافة صورة صنف" },
   "product.photo_delete": { en: "Item photo removed", ar: "حذف صورة صنف" },
   "product.photo_copy": { en: "Item photo copied to matching codes", ar: "نسخ صورة صنف للأكواد المشابهة" },

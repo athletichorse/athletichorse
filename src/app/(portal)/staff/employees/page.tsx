@@ -3,12 +3,13 @@ import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
 import { PageHeader } from "@/components/PageHeader";
 import { saveEmployeeAction } from "@/app/actions/payroll";
+import { StaffSheet } from "@/components/StaffSheet";
 
 export const dynamic = "force-dynamic";
 
 /** Pay settings per staff member: salary, hours, commission (6/1000 or 1%), regularity bonus, food allowance. */
 export default async function EmployeesPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
-  await requirePermission("staff.payroll_edit");
+  const me = await requirePermission("staff.payroll_edit");
   const { t } = await getDict();
   const P = t.pay;
   const sp = await searchParams;
@@ -22,6 +23,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
       <PageHeader title={P.tabs.employees} t={t} filename="pay-settings" />
       {err && <p className="alert-err">{err}</p>}
       {sp.ok && <p className="alert-ok">{P.saved}</p>}
+      {me.perms.has("staff.sheet_upload") && <div className="mb-4"><StaffSheet t={t} /></div>}
       <div className="space-y-3">
         {(people ?? []).map((p) => {
           const e = emps?.find((x) => x.profile_id === p.id);

@@ -106,6 +106,7 @@ export const PERMISSION_KEYS = [
   "staff.holidays", // add and remove official holidays
   "staff.breaks", // start and end staff breaks
   "staff.break_settings", // how many on a break at once, and for how long
+  "staff.sheet_upload", // upload a staff sheet (Excel/CSV) to update pay and work times for many people
   "staff.payroll",
   "staff.payroll_edit", // change, approve and reopen salaries
   "staff.evaluations", // rate staff of their branches each month
@@ -193,6 +194,7 @@ const FOLLOWS: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
   "staff.holidays": ["staff.payroll_edit"],
   "staff.breaks": ["staff.salespeople"],
   "staff.break_settings": ["staff.payroll_edit"],
+  "staff.sheet_upload": ["staff.payroll_edit"],
   "login.remember_me": [...PERMISSION_KEYS],
 };
 const withFollowers = (keys: readonly PermissionKey[]): PermissionKey[] => {

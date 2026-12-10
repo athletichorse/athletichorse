@@ -449,6 +449,12 @@ const en: Dict = {
     pattern: "Code pattern", replace: "Also replace photos items already have", copy: "Copy photo", copied: "Photo copied to {n} items.",
     badPattern: "Write a pattern with letters or numbers, for example ABC-*.", noPhoto: "Add a photo to this item first.",
   },
+  staffSheet: {
+    button: "Upload staff sheet", title: "Upload staff sheet", hint: "Excel or CSV, one row per person. Columns: username or name, salary, daily hours, commission (6/1000 or 0.6%), regularity bonus, food allowance, start time, end time, weekly rest day, annual leave days, bank account. Empty cells are left as they are.",
+    badFile: "This file could not be read. Use .xlsx or .csv.", file: "Choose the file", column: "Column", skip: "— not used —", check: "Check", save: "Save {n} people", nothing: "Nothing to change.",
+    person: "Person", changes: "Changes", notFound: "Not found (check the username or name)", bad: "Wrong value in", saved: "Saved {n} people.", same: "No change", cancel: "Cancel",
+    fields: { username: "Username", name: "Name", salary: "Salary", hours: "Daily hours", commission: "Commission", regularity: "Regularity bonus", food: "Food allowance", start: "Start time", end: "End time", rest_day: "Weekly rest day", leave: "Annual leave days", bank: "Bank account" },
+  },
   supplierItems: {
     title: "This supplier's items", item: "Item", main: "Main supplier", makeMain: "Make main", remove: "Remove", none: "No items linked yet.",
     pasteCodes: "Paste item codes (one per line or with spaces)", link: "Link these codes", search: "Search items by name or code", find: "Find",
@@ -1265,6 +1271,7 @@ const en: Dict = {
       "staff.holidays": "Add and remove official holidays",
       "staff.breaks": "Staff breaks: start and end",
       "staff.break_settings": "Break settings (places and minutes)",
+      "staff.sheet_upload": "Upload a staff sheet (pay and work times)",
       "login.remember_me": "Stay signed in after closing the browser",
       "marketing.view": "See the marketing plan",
       "marketing.edit": "Marketing budget and campaigns",
