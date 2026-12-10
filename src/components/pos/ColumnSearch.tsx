@@ -31,8 +31,8 @@ function compare(n: number, op: FinderOp, v: string): boolean {
  * contains / equals; numbers: = > ≥ < ≤). Shows the first 100 and how many match. Tap a row to add;
  * with "ask the quantity" on, a quantity box comes first.
  */
-export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, browse = false, linkBase }: {
-  t: Dict; locale: Locale; locationId: string | null; onPick?: (h: VariantHit, qty?: string) => void; onClose: () => void; off?: OfflineTill; linkBase?: string;
+export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, browse = false, linkBase, multi = true }: {
+  t: Dict; locale: Locale; locationId: string | null; onPick?: (h: VariantHit, qty?: string) => void; onClose: () => void; off?: OfflineTill; linkBase?: string; multi?: boolean;
   /** look-up only (stock by store): no "add", no quantity box, items with no stock shown too */
   browse?: boolean;
 }) {
@@ -126,7 +126,7 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
         </div>
       )}
 
-      {!browse && ticked.size > 0 && (
+      {!browse && multi && ticked.size > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="btn-primary" onClick={addTicked} data-testid="finder-add-ticked">{C.addTicked.replace("{n}", String(ticked.size))}</button>
           <button type="button" className="btn-ghost" onClick={() => setTicked(new Map())}>{C.clearTicked}</button>
@@ -136,12 +136,12 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
       {res && res.rows.length > 0 && (
         <div className="max-h-[28rem] overflow-y-auto">
           <table className="table">
-            <thead><tr>{!browse && <th className="w-8"><input type="checkbox" aria-label={C.tickAll} className="h-4 w-4 accent-[var(--brand)]" data-testid="finder-tick-all"
+            <thead><tr>{!browse && multi && <th className="w-8"><input type="checkbox" aria-label={C.tickAll} className="h-4 w-4 accent-[var(--brand)]" data-testid="finder-tick-all"
               checked={res.rows.length > 0 && res.rows.every((h) => ticked.has(h.variantId))} onChange={(e) => { const on = e.target.checked; setTicked((m) => { const n = new Map(m); for (const h of res.rows) { if (on) n.set(h.variantId, h); else n.delete(h.variantId); } return n; }); }} /></th>}{cols.map((k) => <th key={k}>{label(k)}</th>)}{!browse && <th></th>}</tr></thead>
             <tbody>
               {res.rows.map((h) => (
                 <tr key={h.variantId} className={browse ? "" : "cursor-pointer hover:bg-gray-50"} onClick={() => choose(h)}>
-                  {!browse && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`${C.tick} ${h.sku ?? h.name}`} className="h-4 w-4 accent-[var(--brand)]" checked={ticked.has(h.variantId)} onChange={(e) => tick(h, e.target.checked)} data-testid="finder-tick" /></td>}
+                  {!browse && multi && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`${C.tick} ${h.sku ?? h.name}`} className="h-4 w-4 accent-[var(--brand)]" checked={ticked.has(h.variantId)} onChange={(e) => tick(h, e.target.checked)} data-testid="finder-tick" /></td>}
                   <td data-label={C.code} dir="ltr" className="font-mono text-xs">{linkBase && h.sku ? <a href={`${linkBase}${encodeURIComponent(h.sku)}`} className="text-[var(--brand)] underline">{h.sku}</a> : h.sku ?? "—"}</td>
                   <td data-label={C.name} className="cell-title font-medium">{h.name}</td>
                   <td data-label={C.options}>{h.options || "—"}</td>

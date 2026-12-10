@@ -34,7 +34,8 @@ export default async function CustomerPage({ params, searchParams }: { params: P
     (acc, r) => [...acc, { ...r, balance: (acc.at(-1)?.balance ?? 0) + Number(r.amount) }], []);
   // statement for a period (Riyadh dates): balance at the start, the period's lines, balance at the end
   const isDay = (d?: string) => Boolean(d && /^\d{4}-\d{2}-\d{2}$/.test(d));
-  const from = isDay(sp.from) ? sp.from! : "", to = isDay(sp.to) ? sp.to! : "";
+  const canPeriod = me.perms.has("customers.statement");
+  const from = canPeriod && isDay(sp.from) ? sp.from! : "", to = canPeriod && isDay(sp.to) ? sp.to! : "";
   const day = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   const before = from ? all.filter((r) => day(r.at) < from) : [];
   const opening = before.at(-1)?.balance ?? 0;
@@ -74,12 +75,12 @@ export default async function CustomerPage({ params, searchParams }: { params: P
       )}
       <section className="card mb-6 overflow-hidden p-0">
         <h2 className="card-title px-5 pt-5">{t.customers.statement}{(from || to) && <span className="ms-2 text-sm font-normal text-gray-500" dir="ltr">{from || "…"} → {to || "…"}</span>}</h2>
-        <form className="no-print flex flex-wrap items-end gap-2 px-5 pb-3" action={`/customers/${id}`} data-testid="statement-period">
+        {canPeriod && <form className="no-print flex flex-wrap items-end gap-2 px-5 pb-3" action={`/customers/${id}`} data-testid="statement-period">
           <div><label className="label" htmlFor="st-from">{S.from}</label><input id="st-from" type="date" name="from" defaultValue={from} className="input" dir="ltr" /></div>
           <div><label className="label" htmlFor="st-to">{S.to}</label><input id="st-to" type="date" name="to" defaultValue={to} className="input" dir="ltr" /></div>
           <button className="btn-primary">{S.show}</button>
           <div className="flex flex-wrap gap-1">{quick.map(([l, f, tt]) => <Link key={l} href={f ? `/customers/${id}?from=${f}&to=${tt}` : `/customers/${id}`} className="badge-gray">{l}</Link>)}</div>
-        </form>
+        </form>}
         <div className="grid grid-cols-2 gap-2 px-5 pb-3 text-sm sm:grid-cols-4" data-testid="statement-totals">
           <div><span className="text-gray-500">{S.opening}</span> <b dir="ltr">{opening.toFixed(2)}</b></div>
           <div><span className="text-gray-500">{S.debit}</span> <b dir="ltr">{debit.toFixed(2)}</b></div>

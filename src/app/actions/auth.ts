@@ -8,6 +8,7 @@ import { usernameToEmail } from "@/lib/auth";
 import { ensureDeviceKey, userAgent } from "@/lib/device";
 import { LOCALE_COOKIE } from "@/lib/locale";
 import { SESSION_ONLY_COOKIE } from "@/lib/session-cookie";
+import { isRole, resolvePermissions } from "@/lib/permissions";
 
 export type FormState = { error?: string; ok?: boolean } | undefined;
 
@@ -16,7 +17,8 @@ export async function loginAction(_: FormState, form: FormData): Promise<FormSta
   const password = String(form.get("password") ?? "");
   if (!username || !password) return { error: "invalid" };
 
-  const remember = form.get("remember") === "on";
+  // "Remember me" only for people allowed to stay signed in (switch on the permissions page)
+  const remember = form.get("remember") === "on" && (await mayStaySignedIn(username));
   const jar = await cookies();
   if (remember) jar.delete(SESSION_ONLY_COOKIE);
   else jar.set(SESSION_ONLY_COOKIE, "1", { path: "/", sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
@@ -43,4 +45,14 @@ export async function logoutAction() {
   const supa = await authClient();
   await supa.auth.signOut();
   redirect("/login");
+}
+
+async function mayStaySignedIn(username: string): Promise<boolean> {
+  const { data: p } = await db().from("profiles").select("id, role").eq("username", username).maybeSingle();
+  if (!p || !isRole(p.role)) return false;
+  const [{ data: rp }, { data: up }] = await Promise.all([
+    db().from("role_permissions").select("permission, allowed").eq("role", p.role),
+    db().from("user_permissions").select("permission, allowed").eq("user_id", p.id),
+  ]);
+  return resolvePermissions(p.role, rp ?? [], up ?? []).has("login.remember_me");
 }

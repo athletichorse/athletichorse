@@ -1,4 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- product photos come from the website's CDN, already resized */
+import { ProductSuppliers } from "@/components/ProductSuppliers";
+import { ProductPhotos } from "@/components/ProductPhotos";
 import { expectedSar, readRates } from "@/lib/fx";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,7 +15,7 @@ import { saveProductAction } from "@/app/actions/products";
 
 type Variant = { wholesale_price: string | null; reorder_level: string | null; sale_price: string | null; sale_from: string | null; sale_to: string | null; id: string; sku: string | null; option1: string | null; option2: string | null; option3: string | null; price: string; compare_at_price: string | null; cost: string | null; active: boolean; shopify_variant_id: number | null; shopify_sku: string | null; image_url: string | null };
 
-export default async function ProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string; ok?: string }> }) {
+export default async function ProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string; ok?: string; n?: string }> }) {
   const me = await requirePermission("products.view");
   const { t, locale } = await getDict();
   const { id } = await params;
@@ -26,7 +28,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const [{ data: p }, { data: vData }, { data: images }, { data: groups }, { data: storeUrl }, { data: fx }] = await Promise.all([
     db().from("products").select("*").eq("id", id).maybeSingle(),
     db().from("product_variants").select("id, sku, option1, option2, option3, price, compare_at_price, cost, active, shopify_variant_id, shopify_sku, image_url, wholesale_price, reorder_level, sale_price, sale_from, sale_to").eq("product_id", id).order("position"),
-    db().from("product_images").select("url, alt").eq("product_id", id).order("position"),
+    db().from("product_images").select("id, url, alt").eq("product_id", id).order("position"),
     db().from("product_groups").select("id, parent_id, name_en, name_ar").eq("active", true).order("name_en"),
     db().from("settings").select("value").eq("key", "shopify_store_url").maybeSingle(),
     db().from("settings").select("value").eq("key", "fx_rates").maybeSingle(),
@@ -47,7 +49,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const names = await supplierNames();
   const opts: string[] = Array.isArray(p.options) ? p.options : [];
   const optionLabel = (v: Variant) => [v.option1, v.option2, v.option3].filter(Boolean).join(" / ") || t.products.none;
-  const err = productError(t, sp.err);
+  const photoMsg = sp.ok === "photo_deleted" || sp.ok === "copied" || sp.err === "pattern" || sp.err === "no_photo";
+  const err = photoMsg ? null : productError(t, sp.err);
   const webUrl = fromWebsite && p.shopify_handle && typeof storeUrl?.value === "string" ? `${storeUrl.value}/products/${p.shopify_handle}` : null;
 
   return (
@@ -58,7 +61,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         {webUrl && <a href={webUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost no-print">{t.products.viewOnWebsite} ↗</a>}
       </PageHeader>
       {err && <p className="alert-err">{err}</p>}
-      {sp.ok && <p className="alert-ok">{t.saved}</p>}
+      {sp.ok && !photoMsg && <p className="alert-ok">{t.saved}</p>}
 
       <form action={saveProductAction} className="space-y-6">
         <input type="hidden" name="id" value={p.id} />
@@ -162,25 +165,15 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           )}
         </fieldset>
 
-        {(images ?? []).length > 0 && (
-          <section className="card">
-            <h2 className="card-title">{t.products.images}</h2>
-            <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-8">
-              {(images ?? []).map((im) => (
-                <a key={im.url} href={im.url} target="_blank" rel="noopener noreferrer">
-                  <img src={thumb(im.url, 240) ?? im.url} alt={im.alt} loading="lazy" className="aspect-square w-full rounded-lg border border-[var(--line)] object-cover" />
-                </a>
-              ))}
-            </div>
-          </section>
-        )}
-
         {canEdit && (
           <div className="no-print sticky bottom-4 flex justify-end">
             <button className="btn-primary shadow-lg">{t.products.saveAll}</button>
           </div>
         )}
       </form>
+      <ProductPhotos L={t.productPhotos} productId={id} images={(images ?? []).map((im) => ({ id: im.id, url: im.url, alt: im.alt, small: thumb(im.url, 240) ?? im.url }))}
+        canUpload={me.perms.has("products.photos")} canCopy={me.perms.has("products.photo_copy")} msg={{ ok: sp.ok, err: sp.err, n: sp.n }} />
+      <ProductSuppliers t={t} me={me} productId={id} />
     </>
   );
 }

@@ -13,7 +13,8 @@ const NONE = "00000000-0000-0000-0000-000000000000";
 
 /** Item activity (حركة صنف): balance at the start of the period, every stock change in order with the running balance, balance at the end. */
 export default async function ItemActivityPage({ searchParams }: { searchParams: Promise<{ sku?: string; from?: string; to?: string; loc?: string }> }) {
-  const me = await requirePermission("stock.view");
+  await requirePermission("stock.view");
+  const me = await requirePermission("stock.item_activity");
   const { t, locale } = await getDict();
   const A = t.itemActivity;
   const sp = await searchParams;
@@ -61,7 +62,7 @@ export default async function ItemActivityPage({ searchParams }: { searchParams:
     <>
       <PageHeader title={A.title} subtitle={A.subtitle} t={t} filename={`item-activity-${sku || "item"}`} />
       <form className="card no-print mb-4 flex flex-wrap items-end gap-3" action="/stock/item" data-testid="item-activity-form">
-        <div className="min-w-40 flex-1"><label className="label" htmlFor="ia-sku">{A.item}</label><div className="flex gap-2"><input id="ia-sku" name="sku" defaultValue={sku} placeholder="SKU / barcode" className="input min-w-0 flex-1" dir="ltr" required /><ScanIntoForm name="sku" label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} /></div></div>
+        <div className="min-w-40 flex-1"><label className="label" htmlFor="ia-sku">{A.item}</label><div className="flex gap-2"><input id="ia-sku" name="sku" defaultValue={sku} placeholder="SKU / barcode" className="input min-w-0 flex-1" dir="ltr" required />{me.perms.has("pos.camera_scan") && <ScanIntoForm name="sku" label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} />}</div></div>
         <div><label className="label" htmlFor="ia-from">{A.from}</label><input id="ia-from" type="date" name="from" defaultValue={from} className="input" dir="ltr" /></div>
         <div><label className="label" htmlFor="ia-to">{A.to}</label><input id="ia-to" type="date" name="to" defaultValue={to} className="input" dir="ltr" /></div>
         <div><label className="label" htmlFor="ia-loc">{A.store}</label><select id="ia-loc" name="loc" defaultValue={loc} className="input"><option value="">{t.stock.allLocations}</option>{view.map((l) => <option key={l.id} value={l.id}>{lname(l.id)}</option>)}</select></div>

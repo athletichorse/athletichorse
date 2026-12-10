@@ -45,7 +45,7 @@ async function checkPage(page, path, label) {
 }
 
 const browser = await chromium.launch();
-const ROUTES = ["/", "/products", "/products/new", "/products/groups", "/products/levels", "/staff", "/locations", "/company", "/company/backup", "/permissions", "/upload", "/pos", "/stock", "/stock/new?kind=receipt", "/stock/new?kind=transfer", "/stock/new?kind=count", "/sales", "/sales/reports", "/sales/reports/sales", "/sales/reports/analysis", "/sales/reports/invoices", "/sales/reports/treasury", "/sales/reports/b2b", "/sales/reports/purchases", "/sales/orders", "/sales/collections", "/sales/b2b", "/sales/b2b/new", "/purchasing", "/purchasing/new", "/purchasing/suppliers", "/purchasing/china", "/purchasing/china/new", "/purchasing/expenses", "/purchasing/expenses/plan", "/sales/reports/finance", "/marketing", "/marketing/campaigns", "/sales?tab=returns", "/sales?tab=website", "/sales?tab=quotes", "/pos/shifts", "/pos/day", "/pos/cash-sheet", "/pos/cash-sheet/month", "/pos/expense-types", "/stock/docs", "/stock/count", "/stock/requests", "/stock/requests/quick", "/stock/shortages", "/stock/condition", "/stock/condition/report", "/stock/defects", "/products/labels", "/products/web-offers", "/staff/employees", "/staff/attendance", "/staff/attendance/day", "/staff/breaks", "/staff/evaluations", "/staff/payroll", "/staff/commission", "/staff/advances", "/audit/hours", "/audit/devices", "/customers", "/stock-log", "/audit"];
+const ROUTES = ["/", "/products", "/products/new", "/products/groups", "/products/levels", "/staff", "/locations", "/company", "/company/backup", "/permissions", "/upload", "/pos", "/stock", "/stock/new?kind=receipt", "/stock/new?kind=transfer", "/stock/new?kind=count", "/sales", "/sales/reports", "/sales/reports/sales", "/sales/reports/analysis", "/sales/reports/invoices", "/sales/reports/treasury", "/sales/reports/b2b", "/sales/reports/purchases", "/sales/orders", "/sales/collections", "/sales/b2b", "/sales/b2b/new", "/purchasing", "/purchasing/new", "/purchasing/suppliers", "/purchasing/china", "/purchasing/china/new", "/purchasing/expenses", "/purchasing/expenses/plan", "/sales/reports/finance", "/marketing", "/marketing/campaigns", "/sales?tab=returns", "/sales?tab=website", "/sales?tab=quotes", "/pos/shifts", "/pos/day", "/pos/cash-sheet", "/pos/cash-sheet/month", "/pos/expense-types", "/stock/docs", "/stock/count", "/stock/requests", "/stock/requests/quick", "/stock/shortages", "/stock/condition", "/stock/condition/report", "/stock/defects", "/stock/map", "/products/labels", "/products/web-offers", "/staff/employees", "/staff/attendance", "/staff/attendance/day", "/staff/breaks", "/staff/evaluations", "/staff/payroll", "/staff/commission", "/staff/advances", "/audit/hours", "/audit/devices", "/customers", "/stock-log", "/audit"];
 
 // ---------------------------------------------------------------- 1. setup + flows (desktop, English)
 console.log("\n== Setup and main flows (desktop, English)");
@@ -740,6 +740,19 @@ await page.goto(BASE + "/sales/collections", { waitUntil: "networkidle" });
   if (st !== "collected") fail("collections", `order status after collection: ${st}`);
   else ok("collection saved: shown in history, the order is now 'Collected' on the follow-up page");
 }
+// WhatsApp buttons on the website order (open WhatsApp with the message ready; tracking once there is a waybill)
+{
+  await page.locator('[data-testid=orders-table] tr[data-order="#E2E1"] a[href^="/sales/orders/"]').first().click().catch(() => {});
+  await page.waitForURL(/\/sales\/orders\/[0-9a-f-]{36}/, { timeout: 15000 }).catch(() => {});
+  const wa = page.locator("[data-testid=whatsapp]");
+  const conf = await wa.locator("[data-testid=wa-confirm]").getAttribute("href").catch(() => null);
+  const trk = await wa.locator("[data-testid=wa-tracking]").getAttribute("href").catch(() => null);
+  const txt = await wa.innerText().catch(() => "");
+  if (!(await wa.count())) fail("whatsapp", `no WhatsApp box on ${page.url()}`);
+  else if (conf && !/^https:\/\/wa\.me\/\d{8,15}\?text=/.test(conf)) fail("whatsapp", `confirm link: ${conf}`);
+  else if (trk && !/AWB-E2E-77/.test(decodeURIComponent(trk))) fail("whatsapp", `tracking link: ${trk}`);
+  else ok(`website order: WhatsApp box (${conf ? "confirm" : "no phone"}${trk ? " + tracking with the waybill" : ""}) — ${txt.replace(/\s+/g, " ").slice(0, 60)}`);
+}
 
 // backups: monthly reminder on Home → download a full backup → the file has every table → reminder gone
 where = "backups";
@@ -1359,6 +1372,72 @@ await page.goto(BASE + "/staff/evaluations", { waitUntil: "networkidle" });
   }
 }
 
+// items linked to a supplier (paste codes: one found, one not) → supplier reorder → draft purchase order
+where = "supplier items";
+await page.goto(BASE + "/purchasing/suppliers", { waitUntil: "networkidle" });
+{
+  await page.evaluate(() => document.querySelector("details:has([data-testid=new-supplier])")?.setAttribute("open", ""));
+  await page.locator("#sup-name").fill("Link Test Supplier E2E");
+  await Promise.all([page.waitForURL(/\/purchasing\/suppliers\/[0-9a-f-]{36}\?/, { timeout: 20000 }), page.locator('form:has(#sup-name) button:text-is("Save")').click()]);
+  const supUrl = page.url().split("?")[0];
+  await page.locator("#li-codes").fill("E2E-ROPE-1\nNOPE-999");
+  await Promise.all([page.waitForURL(/ok=linked|err=/, { timeout: 20000 }), page.locator('[data-testid=link-codes] button').click()]);
+  const items = await page.locator("[data-testid=supplier-items]").innerText();
+  if (!page.url().includes("n=1") || !/NOPE-999/.test(items) || !(await page.locator("[data-testid=supplier-items] tr[data-item]").count())) fail("supplier items", `link by codes: ${page.url()} | ${items.slice(0, 200)}`);
+  else ok("supplier items: pasted codes linked (unknown code listed), the item is marked main supplier");
+  await page.goto(supUrl + "?all=1#reorder", { waitUntil: "networkidle" });
+  const q = page.locator("[data-testid=supplier-reorder] input[name^='q:']").first();
+  if (!(await q.count())) fail("supplier items", "reorder: no rows");
+  else {
+    await q.fill("2");
+    await Promise.all([page.waitForURL(/\/purchasing\/[0-9a-f-]{36}\?ok=1|err=/, { timeout: 20000 }), page.locator("[data-testid=reorder-create]").click()]);
+    if (!/\/purchasing\/[0-9a-f-]{36}/.test(page.url()) || !/E2E-ROPE-1/.test(await page.locator("main").innerText())) fail("supplier items", `reorder → ${page.url()}`);
+    else ok("supplier reorder: typed quantities become a draft purchase order for that store");
+  }
+  // the item's page shows its supplier
+  await page.goto(ropeUrl, { waitUntil: "networkidle" });
+  if (!/Link Test Supplier E2E/.test(await page.locator("[data-testid=product-suppliers]").innerText().catch(() => ""))) fail("supplier items", "item page does not list its supplier");
+  else ok("item page: lists its suppliers (main one marked)");
+  // item photos: upload from the phone/computer (made smaller first), then copy it to codes matching a pattern
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==", "base64");
+  await page.locator("[data-testid=photo-input]").setInputFiles({ name: "rope.png", mimeType: "image/png", buffer: png });
+  await page.waitForSelector("[data-testid=photos-msg]", { timeout: 30000 }).catch(() => {});
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-testid=photo] img")].some((i) => i.complete && i.naturalWidth > 0), null, { timeout: 20000 }).catch(() => {});
+  const shown = await page.locator("[data-testid=photo] img").evaluateAll((els) => els.filter((i) => i.naturalWidth > 0).length);
+  const pmsg = await page.locator("[data-testid=photos-msg]").innerText().catch(() => "");
+  if (!shown || !/added/i.test(pmsg)) fail("item photos", `upload: shown=${shown} msg=${pmsg}`);
+  else ok("item photos: a photo uploads (made smaller first) and shows on the item");
+  await page.locator("[data-testid=photo-pattern]").fill("E2E-*");
+  await Promise.all([page.waitForURL(/ok=copied|err=/, { timeout: 20000 }), page.locator("[data-testid=photo-copy-go]").click()]);
+  const cmsg = await page.locator("[data-testid=photos-msg]").innerText().catch(() => "");
+  if (!/ok=copied/.test(page.url()) || !/copied to \d+ items/i.test(cmsg)) fail("item photos", `copy by pattern: ${page.url()} | ${cmsg}`);
+  else ok(`item photos: copied to codes matching a pattern (${cmsg.trim()})`);
+  // warehouse map: build an aisle (3 bays × 2 levels, 100×50×40 cm), put an item on a place, find it
+  await page.goto(BASE + "/stock/map", { waitUntil: "networkidle" });
+  {
+    const add = page.locator("[data-testid=map-add-aisle]");
+    await add.locator("input[name=aisle]").fill("E2E");
+    await add.locator("input[name=bays]").fill("3");
+    await add.locator("input[name=levels]").fill("2");
+    await add.locator("input[name=length_cm]").fill("100");
+    await add.locator("input[name=width_cm]").fill("50");
+    await add.locator("input[name=height_cm]").fill("40");
+    await Promise.all([page.waitForURL(/ok=aisle|err=/, { timeout: 20000 }), add.locator("button.btn-primary").click()]);
+    const tot = (await page.locator("[data-testid=map-totals]").innerText()).replace(/\s+/g, " ");
+    if (!/: 6\b/.test(tot) || !/1\.2 CBM/.test(tot)) fail("warehouse map", `aisle: ${page.url()} | ${tot}`);
+    else ok("warehouse map: an aisle of 3 bays × 2 levels → 6 places, 1.2 CBM");
+    await page.locator('[data-place="E2E-02-1"]').click();
+    await page.waitForSelector("[data-testid=map-place]", { timeout: 15000 }).catch(() => {});
+    await page.locator("[data-testid=map-put] input[name=code]").fill("E2E-ROPE-1");
+    await Promise.all([page.waitForURL(/ok=item_on|err=/, { timeout: 20000 }), page.locator("[data-testid=map-put] button").click()]);
+    const items = await page.locator("[data-testid=map-items]").innerText().catch(() => "");
+    await page.goto(BASE + "/stock/map?q=E2E-ROPE-1", { waitUntil: "networkidle" });
+    const where = await page.locator("[data-testid=map-found]").innerText().catch(() => "");
+    if (!/E2E-ROPE-1/.test(items) || !/E2E-02-1/.test(where)) fail("warehouse map", `item: ${items.slice(0, 120)} | ${where}`);
+    else ok("warehouse map: item put on place E2E-02-1, and finding its code shows that place");
+  }
+}
+
 // staff page filters: by name/username and role, with a count and a clear link
 await page.goto(BASE + "/staff?q=cashier1", { waitUntil: "networkidle" });
 {
@@ -1393,6 +1472,24 @@ await page.goto(BASE + "/staff/employees", { waitUntil: "networkidle" });
   if (!/National Day e2e/.test(await page.locator("[data-testid=holiday-banner]").innerText().catch(() => ""))) fail("attendance", "official holiday not shown on its day");
   else ok("official holiday added: shown on the day (no absence counted on it)");
   await page.locator('[data-testid=holidays] button').first().click();
+}
+// staff sheet: upload a CSV → every change old → new, unknown names listed → save
+await page.goto(BASE + "/staff/employees", { waitUntil: "networkidle" });
+{
+  await page.click("[data-testid=staff-sheet-open]");
+  await page.locator("[data-testid=staff-sheet-file]").setInputFiles({ name: "staff.csv", mimeType: "text/csv", buffer: Buffer.from("اسم المستخدم,الحساب البنكي,رصيد الإجازات\ncashier1,SA0380000000608010167519,25\nnobody-e2e,X,1\n") });
+  await page.click("[data-testid=staff-sheet-check]");
+  await page.waitForSelector("[data-testid=staff-sheet-plan]", { timeout: 20000 }).catch(() => {});
+  const planTxt = await page.locator("[data-testid=staff-sheet-plan]").innerText().catch(() => "");
+  if (!/SA0380000000608010167519/.test(planTxt) || !/→/.test(planTxt) || !/Not found/i.test(planTxt)) fail("staff sheet", `check: ${planTxt.slice(0, 300)}`);
+  else ok("staff sheet: check shows each change old → new and the names not found");
+  await page.click("[data-testid=staff-sheet-save]");
+  await page.waitForSelector("[data-testid=staff-sheet-msg]", { timeout: 20000 }).catch(() => {});
+  const said = await page.locator("[data-testid=staff-sheet-msg]").innerText().catch(() => "");
+  await page.reload({ waitUntil: "networkidle" });
+  const banks = await page.locator("input[name=bank_account]").evaluateAll((els) => els.map((e) => e.value));
+  if (!/Saved 1/i.test(said) || !banks.includes("SA0380000000608010167519")) fail("staff sheet", `save: ${said} | ${banks.join(",")}`);
+  else ok("staff sheet: saved — the person's settings now show the new values");
 }
 
 // sales list
@@ -1445,6 +1542,22 @@ else ok("cashier is blocked from admin pages");
 await cp.goto(customerUrl, { waitUntil: "networkidle" });
 if (await cp.locator("form#edit").count()) fail("cashier", "cashier sees the customer edit form without the permission");
 else ok("customer edit form only for people given \"Edit customers\"");
+// every new feature has its own switch: turn "item activity" off for this cashier only → the page is closed to them
+{
+  await cp.goto(BASE + "/stock/item", { waitUntil: "networkidle" });
+  const before = cp.url();
+  await page.goto(BASE + "/permissions?tab=user", { waitUntil: "networkidle" });
+  await page.locator("a", { hasText: "Test Cashier" }).click();
+  await page.waitForURL(/user=/, { timeout: 15000 });
+  await page.selectOption('select[name="p:stock.item_activity"]', "0");
+  await Promise.all([page.waitForURL(/ok=1/, { waitUntil: "commit", timeout: 30000 }), page.click('button:text-is("Save")')]);
+  await cp.goto(BASE + "/stock/item");
+  await cp.waitForURL(/\/forbidden/, { timeout: 15000 }).catch(() => {});
+  if (before.includes("/forbidden") || !cp.url().includes("/forbidden")) fail("permissions", `switch per person: item activity ${before} → ${cp.url()}`);
+  else ok("each new feature has its own switch: item activity turned off for one cashier closes it for them only");
+  await page.selectOption('select[name="p:stock.item_activity"]', "");
+  await Promise.all([page.waitForURL(/ok=1/, { waitUntil: "commit", timeout: 30000 }), page.click('button:text-is("Save")')]);
+}
 await cctx.close();
 
 // ---------------------------------------------------------------- reports

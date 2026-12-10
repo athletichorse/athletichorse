@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 
 /** Daily attendance: one day, everyone, with times; official holidays; each person's leave left this year. */
 export default async function DailyAttendancePage({ searchParams }: { searchParams: Promise<{ day?: string; ok?: string; err?: string }> }) {
-  const me = await requirePermission("staff.salespeople");
+  await requirePermission("staff.salespeople");
+  const me = await requirePermission("staff.attendance_day");
   const { t } = await getDict();
   const P = t.pay;
   const A = P.att;
@@ -36,7 +37,7 @@ export default async function DailyAttendancePage({ searchParams }: { searchPara
     return { id: p.id, name: p.full_name, start: e.start_time, end: e.end_time, restDay: e.rest_day === weekday, leaveLeft: Number(e.annual_leave_days) - used,
       saved: s ? { status: s.status, checkIn: s.check_in, checkOut: s.check_out, overtime: String(Number(s.overtime_hours)) } : null };
   });
-  const canHol = me.perms.has("staff.payroll_edit");
+  const canHol = me.perms.has("staff.holidays");
   return (
     <>
       <PageHeader title={`${A.daily} · ${day}`} subtitle={A.dailyHint} t={t} filename={`attendance-${day}`}>

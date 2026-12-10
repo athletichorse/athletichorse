@@ -8,14 +8,15 @@ import { PendingButton } from "@/components/PendingButton";
 import { addSupplierPaymentAction, saveSupplierAction } from "@/app/actions/purchasing";
 import { SUPPLIER_METHODS, withRunning, type PoStatus } from "@/lib/purchasing";
 import { SupplierFields } from "../SupplierFields";
+import { SupplierItems } from "@/components/SupplierItems";
 
 export const dynamic = "force-dynamic";
 
 /** One supplier: details, statement (goods received, payments, balance), orders, and paying them. */
-export default async function SupplierPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
+export default async function SupplierPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string; loc?: string; iq?: string; all?: string; missing?: string; n?: string }> }) {
   const me = await requirePermission("purchasing.view");
   await requirePermission("purchasing.tab_suppliers");
-  const { t } = await getDict();
+  const { t, locale } = await getDict();
   const P = t.purchasing;
   const { id } = await params;
   const sp = await searchParams;
@@ -28,7 +29,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   ]);
   const poNo = new Map((orders ?? []).map((o) => [o.id, o.po_no]));
   const lines = withRunning((st ?? []).map((r) => ({ ...r, inCurrency: Number(r.amount), amount: Number(r.amount_sar) })));
-  const err = sp.err ? (P.errors as Record<string, string>)[sp.err] ?? sp.err : null;
+  const err = sp.err === "no_items" ? t.supplierItems.noItems : sp.err ? (P.errors as Record<string, string>)[sp.err] ?? sp.err : null;
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   return (
     <>
@@ -39,7 +40,8 @@ export default async function SupplierPage({ params, searchParams }: { params: P
         </div>
       </PageHeader>
       {err && <p className="alert-err mb-4">{err}</p>}
-      {sp.ok && <p className="alert-ok mb-4">{t.saved}</p>}
+      {sp.ok && sp.ok !== "linked" && <p className="alert-ok mb-4">{t.saved}</p>}
+      <SupplierItems t={t} locale={locale} me={me} supplierId={s.id} sp={sp} />
 
       {me.perms.has("purchasing.pay") && (
         <section className="card no-print mb-4">

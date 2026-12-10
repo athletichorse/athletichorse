@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** Daily attendance sheet for a month: one row per person, one column per day. */
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
-  await requirePermission("staff.salespeople");
+  const me = await requirePermission("staff.salespeople");
   const { t } = await getDict();
   const sp = await searchParams;
   const month = monthParam(sp.month, riyadhDate(new Date()));
@@ -27,7 +27,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader title={`${t.pay.tabs.attendance} · ${month.slice(0, 7)}`} subtitle={t.pay.attendanceHint} t={t} filename={`attendance-${month.slice(0, 7)}`}>
-        <Link href="/staff/attendance/day" className="btn-primary no-print" data-testid="daily-link">{t.pay.att.dailyLink}</Link>
+        {me.perms.has("staff.attendance_day") && <Link href="/staff/attendance/day" className="btn-primary no-print" data-testid="daily-link">{t.pay.att.dailyLink}</Link>}
       </PageHeader>
       <form className="no-print mb-4 flex gap-2" action="/staff/attendance"><input type="month" name="month" defaultValue={month.slice(0, 7)} className="input w-auto" dir="ltr" /><button className="btn-ghost">{t.reports.show}</button></form>
       {(people ?? []).length === 0 ? <p className="card text-sm text-gray-500">{t.pay.none}</p> : (

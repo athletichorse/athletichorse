@@ -39,7 +39,7 @@ type Props = {
   shift: { id: string; locationId: string; openedAt: string; openingCash: string } | null;
   methods: Method[]; people: { id: string; name: string }[]; vatRate: string;
   quotes: { no: number; total: string; at: string }[];
-  can: { shift: boolean; sell: boolean; desk: boolean; collect: boolean; ret: boolean; retNoReceipt: boolean; skipCustomer: boolean; discount: boolean; priceChange: boolean; cashOut: boolean; addCustomer: boolean; seeBasePrice?: boolean };
+  can: { shift: boolean; sell: boolean; desk: boolean; collect: boolean; ret: boolean; retNoReceipt: boolean; skipCustomer: boolean; discount: boolean; priceChange: boolean; cashOut: boolean; addCustomer: boolean; seeBasePrice?: boolean; hold?: boolean; stockElsewhere?: boolean; pastReceipts?: boolean; camera?: boolean; finderMulti?: boolean };
   approval: { discount: boolean; ret: boolean; cashOut: boolean };
 };
 
@@ -326,7 +326,7 @@ function CustomerPicker({ t, value, onPick, err, setMsg, disabled, off }: { t: D
   );
 }
 
-function ItemSearch({ t, locale, onPick, off, onSlip, locationId }: { t: Dict; locale: Locale; onPick: (h: VariantHit, qty?: string) => void; off?: OfflineTill; onSlip?: (text: string) => void; locationId?: string }) {
+function ItemSearch({ t, locale, onPick, off, onSlip, locationId, camera = true, multi = true }: { t: Dict; locale: Locale; onPick: (h: VariantHit, qty?: string) => void; off?: OfflineTill; onSlip?: (text: string) => void; locationId?: string; camera?: boolean; multi?: boolean }) {
   const [term, setTerm] = useState("");
   const [cols, setCols] = useState(false);
   const [hits, setHits] = useState<VariantHit[] | null>(null);
@@ -347,12 +347,12 @@ function ItemSearch({ t, locale, onPick, off, onSlip, locationId }: { t: Dict; l
       <div className="flex gap-2">
         <input ref={ref} autoFocus className="input" placeholder={t.pos.scan} value={term} onChange={(e) => setTerm(e.target.value)}
           onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); void run(term); }} />
-        <CameraScan label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} onCode={(c) => void run(c)} />
+        {camera && <CameraScan label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} onCode={(c) => void run(c)} />}
         <button type="button" className={`btn-ghost shrink-0 whitespace-nowrap ${cols ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} aria-expanded={cols} data-testid="column-search-open" onClick={() => setCols(!cols)}>
           ▦ <span className="hidden sm:inline">{t.pos.colSearch.open}</span>
         </button>
       </div>
-      {cols && <div className="mt-2"><ColumnSearch t={t} locale={locale} locationId={locationId ?? null} off={off} onClose={() => setCols(false)} onPick={(h, q) => onPick(h, q)} /></div>}
+      {cols && <div className="mt-2"><ColumnSearch t={t} locale={locale} locationId={locationId ?? null} off={off} multi={multi} onClose={() => setCols(false)} onPick={(h, q) => onPick(h, q)} /></div>}
       {hits && (
         <div className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-[var(--line)] bg-white shadow-lg">
           {hits.length === 0 && <div className="px-4 py-3 text-sm text-gray-500">{t.stock.notFound}</div>}
@@ -619,7 +619,7 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
       <section className="card space-y-3">
         {mode === "collect" || mode === "desk" ? (
           <div className="space-y-3">
-            {mode === "desk" && <ItemSearch t={t} locale={locale} onPick={add} off={p.off} locationId={s.locationId} />}
+            {mode === "desk" && <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} onPick={add} off={p.off} locationId={s.locationId} />}
             <div className="flex gap-2">
               <input className="input" dir="ltr" inputMode="numeric" data-quote-box placeholder={mode === "desk" ? t.pos.extra.editQuote : t.pos.quoteNo} value={quoteNo} onChange={(e) => setQuoteNo(e.target.value)}
                 onKeyDown={(e) => {
@@ -654,10 +654,10 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
             )}
           </div>        ) : (
           <div className="space-y-2">
-            <ItemSearch t={t} locale={locale} onPick={add} off={p.off} locationId={s.locationId} onSlip={(x) => void fromSlip(x)} />
+            <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} onPick={add} off={p.off} locationId={s.locationId} onSlip={(x) => void fromSlip(x)} />
             <div className="flex flex-wrap gap-2">
-              {lines.length > 0 && <button type="button" className="btn-ghost" onClick={hold} data-testid="hold-sale">⏸ {t.pos.held.hold}</button>}
-              <button type="button" className="btn-ghost" onClick={() => setHeld(held ? null : readHeld(heldKey))} data-testid="held-open">{t.pos.held.list}</button>
+              {p.can.hold && lines.length > 0 && <button type="button" className="btn-ghost" onClick={hold} data-testid="hold-sale">⏸ {t.pos.held.hold}</button>}
+              {p.can.hold && <button type="button" className="btn-ghost" onClick={() => setHeld(held ? null : readHeld(heldKey))} data-testid="held-open">{t.pos.held.list}</button>}
             </div>
             {held && (
               <div className="rounded-lg border border-[var(--line)]" data-testid="held-list">
@@ -686,7 +686,7 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
                         {l.image && <img src={l.image} alt="" className="h-10 w-10 shrink-0 rounded border border-[var(--line)] bg-white object-contain" data-testid="cart-picture" />}
                         <div className="min-w-0">
                           {l.name}{(l.options || l.sku) && <div className="text-xs text-gray-500">{l.options} <span dir="ltr">{l.sku ?? ""}</span></div>}
-                          <button type="button" className="text-xs font-normal text-[var(--brand)] underline" onClick={() => void showStock(l.variantId)} data-testid="stock-elsewhere">{t.pos.held.stockAll}</button>
+                          {p.can.stockElsewhere && <button type="button" className="text-xs font-normal text-[var(--brand)] underline" onClick={() => void showStock(l.variantId)} data-testid="stock-elsewhere">{t.pos.held.stockAll}</button>}
                           {stockOf?.variantId === l.variantId && (
                             <div className="mt-1 rounded border border-[var(--line)] bg-gray-50 px-2 py-1 text-xs font-normal" data-testid="stock-elsewhere-list">
                               {stockOf.rows === null ? "…" : stockOf.rows.length === 0 ? t.pos.held.noStock : stockOf.rows.map((r) => <div key={r.name} className="flex justify-between gap-3"><span>{r.name}</span><b dir="ltr">{r.qty}</b></div>)}
@@ -909,8 +909,8 @@ function ReturnView(p: Props & { off: OfflineTill; setMsg: (m: { ok: boolean; te
             <input className="input" dir="ltr" placeholder={t.pos.invoiceNo} value={number} onChange={(e) => setNumber(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") (e.currentTarget.nextElementSibling as HTMLButtonElement)?.click(); }} />
             <button className="btn-ghost" onClick={() => void find()}>{t.pos.find}</button>
-            <CameraScan label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} onCode={(c) => { setNumber(c); void findNo(c); }} />
-            <button className="btn-ghost whitespace-nowrap" data-testid="past-open" onClick={() => setPast(past ? null : { q: "", day: "", items: null })}>{t.pos.past.open}</button>
+            {p.can.camera && <CameraScan label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} onCode={(c) => { setNumber(c); void findNo(c); }} />}
+            {p.can.pastReceipts && <button className="btn-ghost whitespace-nowrap" data-testid="past-open" onClick={() => setPast(past ? null : { q: "", day: "", items: null })}>{t.pos.past.open}</button>}
           </div>
           {past && (
             <div className="space-y-2 rounded-lg border border-[var(--line)] p-3" data-testid="past-receipts">
@@ -951,7 +951,7 @@ function ReturnView(p: Props & { off: OfflineTill; setMsg: (m: { ok: boolean; te
         </>
       ) : (
         <>
-          <ItemSearch t={t} locale={locale} off={off} locationId={s.locationId} onPick={(h, q) => setItems((xs) => (xs.some((x) => x.variantId === h.variantId) ? xs : [...xs, { variantId: h.variantId, name: h.name, qty: q && Number(q) > 0 ? q : "1", price: h.price }]))} />
+          <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} off={off} locationId={s.locationId} onPick={(h, q) => setItems((xs) => (xs.some((x) => x.variantId === h.variantId) ? xs : [...xs, { variantId: h.variantId, name: h.name, qty: q && Number(q) > 0 ? q : "1", price: h.price }]))} />
           {items.map((i, k) => (
             <div key={i.variantId} className="flex items-center gap-2 text-sm">
               <span className="flex-1">{i.name} · {i.price}</span>

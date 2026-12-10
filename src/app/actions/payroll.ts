@@ -154,7 +154,8 @@ const AWAY = ["absent", "unexcused", "leave", "off", "sick"];
 
 /** Daily attendance: one day, everyone. Away marks keep no times; a check-in time marks the person at work. */
 export async function saveDailyAttendanceAction(day: string, rows: DailyRow[]): Promise<Res> {
-  const s = await assertPermission("staff.salespeople");
+  await assertPermission("staff.salespeople");
+  const s = await assertPermission("staff.attendance_day");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { ok: false, error: "bad_value" };
   const all = [...STATUSES] as string[];
   const out = [];
@@ -177,7 +178,7 @@ export async function saveDailyAttendanceAction(day: string, rows: DailyRow[]): 
 
 /** Official holidays: add or remove a day. */
 export async function holidayAction(form: FormData) {
-  const s = await assertPermission("staff.payroll_edit");
+  const s = await assertPermission("staff.holidays");
   const day = String(form.get("day") ?? ""), name = String(form.get("name") ?? "").trim().slice(0, 80);
   const back = (q: string) => redirect(`/staff/attendance/day?day=${encodeURIComponent(day)}&${q}`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return back("err=bad_value");

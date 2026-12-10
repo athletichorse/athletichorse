@@ -12,7 +12,7 @@ const back = (q: string) => redirect(`/products/web-offers?${q}`);
 
 /** Keep these items' website price (a website-only offer) until the day given. Codes (SKU = barcode): one per line or comma-separated. */
 export async function addWebHoldsAction(form: FormData) {
-  const s = await assertPermission("products.edit");
+  const s = await assertPermission("products.web_offers");
   const until = String(form.get("until") ?? "");
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until < today) return back("err=until");
@@ -32,7 +32,7 @@ export async function addWebHoldsAction(form: FormData) {
 
 /** End a hold now: the portal's price goes back to the website. */
 export async function endWebHoldAction(form: FormData) {
-  const s = await assertPermission("products.edit");
+  const s = await assertPermission("products.web_offers");
   const id = String(form.get("variant_id") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(id)) return back("err=codes");
   await db().from("website_price_holds").delete().eq("variant_id", id);

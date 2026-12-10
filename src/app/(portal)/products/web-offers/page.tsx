@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** Website-only offers: items whose website price the portal leaves alone until a day. */
 export default async function WebOffersPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; missing?: string }> }) {
-  await requirePermission("products.edit");
+  await requirePermission("products.web_offers");
   const { t, locale } = await getDict();
   const W = t.webOffers;
   const sp = await searchParams;
