@@ -44,7 +44,7 @@ export default async function ShortagesPage({ searchParams }: { searchParams: Pr
   const key = (r: R): string | number => sort === "name" ? name(r) : sort === "sku" ? r.sku ?? "" : sort === "qty" ? Number(r.qty) : sort === "reorder" ? Number(r.reorder_level ?? -1) : Number(r.price);
   hits.sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * dir; });
   // where else it is: every other store that has the item, so they know where to ask for a transfer
-  const PER = 200; // a page at a time: light on phones
+  const PER = 100; // a page at a time: light on phones
   const pages = Math.max(1, Math.ceil(hits.length / PER));
   const pg = Math.min(pages, Math.max(1, Math.floor(Number(sp.page)) || 1));
   const shown = hits.slice((pg - 1) * PER, pg * PER);
