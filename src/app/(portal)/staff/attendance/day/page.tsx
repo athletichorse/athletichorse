@@ -43,7 +43,7 @@ export default async function DailyAttendancePage({ searchParams }: { searchPara
         <Link href={`/staff/attendance?month=${day.slice(0, 7)}`} className="btn-ghost no-print">{A.monthSheet}</Link>
       </PageHeader>
       <form className="no-print mb-4 flex flex-wrap gap-2" action="/staff/attendance/day"><input type="date" name="day" defaultValue={day} className="input w-auto" dir="ltr" /><button className="btn-ghost">{t.reports.show}</button></form>
-      {hol && <p className="alert-ok mb-4" data-testid="holiday-banner">{A.holiday}: {hol.name}</p>}
+      {hol && <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900" data-testid="holiday-banner">{A.holiday}: {hol.name}</p>}
       {sp.err && <p className="alert-err mb-4">{(P.errors as Record<string, string>)[sp.err] ?? sp.err}</p>}
       {list.length === 0 ? <p className="card text-sm text-gray-500">{P.none}</p> : <DailyAttendance key={day} t={t} day={day} people={list} holiday={!!hol} graceMin={15} />}
       <section className="card no-print mt-4 space-y-3">
