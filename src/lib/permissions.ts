@@ -91,6 +91,8 @@ export const PERMISSION_KEYS = [
   "products.web_offers", // website price holds (offers set on the website)
   "products.level_percent", // work out a price level by % of sale price or cost
   "products.finder", // search items by columns on the Products page
+  "products.photos", // add / remove item photos from the phone or computer
+  "products.photo_copy", // copy one item's photo to all codes matching a pattern
   // Customers / العملاء
   "customers.view",
   "customers.edit", // add new customers (also at the till)
@@ -184,6 +186,8 @@ const FOLLOWS: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
   "products.web_offers": ["products.edit"],
   "products.level_percent": ["products.edit"],
   "products.finder": ["products.view"],
+  "products.photos": ["products.edit"],
+  "products.photo_copy": ["products.edit"],
   "customers.statement": ["customers.view"],
   "staff.attendance_day": ["staff.salespeople"],
   "staff.holidays": ["staff.payroll_edit"],

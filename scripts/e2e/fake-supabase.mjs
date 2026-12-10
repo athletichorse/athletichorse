@@ -6,6 +6,7 @@
  *   /rest/v1/<table>   (select/filters/order/range/count/single, insert/upsert/update/delete)
  *   /rest/v1/rpc/<fn>
  *   /auth/v1/token, /auth/v1/user, /auth/v1/logout, /auth/v1/admin/users[/id]
+ *   /storage/v1/bucket[/id], /storage/v1/object/<bucket>/<path>, /storage/v1/object/public/<bucket>/<path> (kept in memory)
  * Like the real project (RLS on, no policies), only the service-role key can read data.
  *
  * Usage: DATABASE_URL=postgres://… JWT_SECRET=… PORT=54321 node scripts/e2e/fake-supabase.mjs
@@ -340,12 +341,62 @@ async function authApi(req, url, body) {
 }
 
 // ---------------------------------------------------------------- server
+// ---------------------------------------------------------------- storage (in memory, enough for uploads and showing them)
+const buckets = new Set();
+const files = new Map(); // "bucket/path" → { type, data }
+function filePart(raw, contentType) {
+  const m = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(contentType || "");
+  if (!m) return { type: contentType || "application/octet-stream", data: raw };
+  const boundary = Buffer.from("--" + (m[1] || m[2]));
+  let start = 0;
+  while (true) {
+    const i = raw.indexOf(boundary, start);
+    if (i < 0) break;
+    const headEnd = raw.indexOf("\r\n\r\n", i);
+    const next = raw.indexOf(boundary, i + boundary.length);
+    if (headEnd < 0 || next < 0) break;
+    const head = raw.subarray(i, headEnd).toString();
+    const ct = /content-type:\s*([^\r\n]+)/i.exec(head);
+    if (ct && !/text\/plain/i.test(ct[1])) return { type: ct[1].trim(), data: raw.subarray(headEnd + 4, next - 2) };
+    start = next;
+  }
+  return { type: "application/octet-stream", data: raw };
+}
+function storageApi(req, url, raw) {
+  const p = url.pathname.replace(/^\/storage\/v1/, "");
+  if (p.startsWith("/bucket")) {
+    const id = decodeURIComponent(p.split("/")[2] || "");
+    if (req.method === "GET" && id) return buckets.has(id) ? { status: 200, body: { id, name: id, public: true } } : { status: 404, body: { statusCode: "404", error: "Bucket not found", message: "Bucket not found" } };
+    if (req.method === "POST") { const b = JSON.parse(raw.toString() || "{}"); buckets.add(b.id || b.name); return { status: 200, body: { name: b.id || b.name } }; }
+    return { status: 200, body: [...buckets].map((n) => ({ id: n, name: n })) };
+  }
+  const pub = /^\/object\/public\/(.+)$/.exec(p);
+  if (pub) {
+    const f = files.get(decodeURIComponent(pub[1]));
+    return f ? { status: 200, raw: f.data, headers: { "content-type": f.type } } : { status: 404, body: { message: "not found" } };
+  }
+  const obj = /^\/object\/(.+)$/.exec(p);
+  if (obj && (req.method === "POST" || req.method === "PUT")) {
+    const key = decodeURIComponent(obj[1]);
+    files.set(key, filePart(raw, req.headers["content-type"]));
+    return { status: 200, body: { Key: key, Id: crypto.randomUUID() } };
+  }
+  return { status: 404, body: { message: "not found" } };
+}
+
 const server = http.createServer((req, res) => {
-  let body = "";
-  req.on("data", (c) => (body += c));
+  const chunks = [];
+  req.on("data", (c) => chunks.push(c));
   req.on("end", async () => {
+    const raw = Buffer.concat(chunks);
+    const body = raw.toString();
     const url = new URL(req.url, "http://localhost");
     let out;
+    if (url.pathname.startsWith("/storage/v1/")) {
+      out = storageApi(req, url, raw);
+      if (out.raw) { res.writeHead(out.status, out.headers); res.end(out.raw); return; }
+      res.writeHead(out.status, { "content-type": "application/json" }); res.end(JSON.stringify(out.body)); return;
+    }
     try {
       if (url.pathname.startsWith("/rest/v1/")) out = await rest(req, url, body);
       else if (url.pathname.startsWith("/auth/v1/")) out = await authApi(req, url, body);

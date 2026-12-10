@@ -1385,6 +1385,20 @@ await page.goto(BASE + "/purchasing/suppliers", { waitUntil: "networkidle" });
   await page.goto(ropeUrl, { waitUntil: "networkidle" });
   if (!/Link Test Supplier E2E/.test(await page.locator("[data-testid=product-suppliers]").innerText().catch(() => ""))) fail("supplier items", "item page does not list its supplier");
   else ok("item page: lists its suppliers (main one marked)");
+  // item photos: upload from the phone/computer (made smaller first), then copy it to codes matching a pattern
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==", "base64");
+  await page.locator("[data-testid=photo-input]").setInputFiles({ name: "rope.png", mimeType: "image/png", buffer: png });
+  await page.waitForSelector("[data-testid=photos-msg]", { timeout: 30000 }).catch(() => {});
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-testid=photo] img")].some((i) => i.complete && i.naturalWidth > 0), null, { timeout: 20000 }).catch(() => {});
+  const shown = await page.locator("[data-testid=photo] img").evaluateAll((els) => els.filter((i) => i.naturalWidth > 0).length);
+  const pmsg = await page.locator("[data-testid=photos-msg]").innerText().catch(() => "");
+  if (!shown || !/added/i.test(pmsg)) fail("item photos", `upload: shown=${shown} msg=${pmsg}`);
+  else ok("item photos: a photo uploads (made smaller first) and shows on the item");
+  await page.locator("[data-testid=photo-pattern]").fill("E2E-*");
+  await Promise.all([page.waitForURL(/ok=copied|err=/, { timeout: 20000 }), page.locator("[data-testid=photo-copy-go]").click()]);
+  const cmsg = await page.locator("[data-testid=photos-msg]").innerText().catch(() => "");
+  if (!/ok=copied/.test(page.url()) || !/copied to \d+ items/i.test(cmsg)) fail("item photos", `copy by pattern: ${page.url()} | ${cmsg}`);
+  else ok(`item photos: copied to codes matching a pattern (${cmsg.trim()})`);
 }
 
 // staff page filters: by name/username and role, with a count and a clear link

@@ -442,6 +442,13 @@ const en: Dict = {
     pricesHint: "Empty = this level pays the normal price for this item.",
     duplicate: "A price level with this name already exists.",
   },
+  productPhotos: {
+    title: "Photos", add: "Add photos", adding: "Uploading {n} of {total}…", added: "Photos added.", failed: "A photo could not be uploaded. Try a smaller photo.",
+    remove: "Remove", removed: "Photo removed.", none: "No photos yet.", hint: "Take a photo with the phone camera or choose files. They are made smaller before upload.",
+    copyTitle: "Copy this photo to other codes", copyHint: "Use * for any letters and ? for one letter. Example: ABC-* copies the photo to every item whose code starts with ABC-.",
+    pattern: "Code pattern", replace: "Also replace photos items already have", copy: "Copy photo", copied: "Photo copied to {n} items.",
+    badPattern: "Write a pattern with letters or numbers, for example ABC-*.", noPhoto: "Add a photo to this item first.",
+  },
   supplierItems: {
     title: "This supplier's items", item: "Item", main: "Main supplier", makeMain: "Make main", remove: "Remove", none: "No items linked yet.",
     pasteCodes: "Paste item codes (one per line or with spaces)", link: "Link these codes", search: "Search items by name or code", find: "Find",
@@ -1251,6 +1258,8 @@ const en: Dict = {
       "products.web_offers": "Website offers (price holds)",
       "products.level_percent": "Work out level prices by %",
       "products.finder": "Search items by columns on the Products page",
+      "products.photos": "Add and remove item photos",
+      "products.photo_copy": "Copy an item photo to codes matching a pattern",
       "customers.statement": "Customer statement for any period",
       "staff.attendance_day": "Daily attendance (times, half days, sick)",
       "staff.holidays": "Add and remove official holidays",
