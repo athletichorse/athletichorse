@@ -1399,6 +1399,30 @@ await page.goto(BASE + "/purchasing/suppliers", { waitUntil: "networkidle" });
   const cmsg = await page.locator("[data-testid=photos-msg]").innerText().catch(() => "");
   if (!/ok=copied/.test(page.url()) || !/copied to \d+ items/i.test(cmsg)) fail("item photos", `copy by pattern: ${page.url()} | ${cmsg}`);
   else ok(`item photos: copied to codes matching a pattern (${cmsg.trim()})`);
+  // warehouse map: build an aisle (3 bays × 2 levels, 100×50×40 cm), put an item on a place, find it
+  await page.goto(BASE + "/stock/map", { waitUntil: "networkidle" });
+  {
+    const add = page.locator("[data-testid=map-add-aisle]");
+    await add.locator("input[name=aisle]").fill("E2E");
+    await add.locator("input[name=bays]").fill("3");
+    await add.locator("input[name=levels]").fill("2");
+    await add.locator("input[name=length_cm]").fill("100");
+    await add.locator("input[name=width_cm]").fill("50");
+    await add.locator("input[name=height_cm]").fill("40");
+    await Promise.all([page.waitForURL(/ok=aisle|err=/, { timeout: 20000 }), add.locator("button.btn-primary").click()]);
+    const tot = (await page.locator("[data-testid=map-totals]").innerText()).replace(/\s+/g, " ");
+    if (!/: 6\b/.test(tot) || !/1\.2 CBM/.test(tot)) fail("warehouse map", `aisle: ${page.url()} | ${tot}`);
+    else ok("warehouse map: an aisle of 3 bays × 2 levels → 6 places, 1.2 CBM");
+    await page.locator('[data-place="E2E-02-1"]').click();
+    await page.waitForSelector("[data-testid=map-place]", { timeout: 15000 }).catch(() => {});
+    await page.locator("[data-testid=map-put] input[name=code]").fill("E2E-ROPE-1");
+    await Promise.all([page.waitForURL(/ok=item_on|err=/, { timeout: 20000 }), page.locator("[data-testid=map-put] button").click()]);
+    const items = await page.locator("[data-testid=map-items]").innerText().catch(() => "");
+    await page.goto(BASE + "/stock/map?q=E2E-ROPE-1", { waitUntil: "networkidle" });
+    const where = await page.locator("[data-testid=map-found]").innerText().catch(() => "");
+    if (!/E2E-ROPE-1/.test(items) || !/E2E-02-1/.test(where)) fail("warehouse map", `item: ${items.slice(0, 120)} | ${where}`);
+    else ok("warehouse map: item put on place E2E-02-1, and finding its code shows that place");
+  }
 }
 
 // staff page filters: by name/username and role, with a count and a clear link

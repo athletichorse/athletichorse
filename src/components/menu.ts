@@ -41,6 +41,7 @@ export function buildSections(t: Dict, perms: Perms, role?: Role): Section[] {
         ...(perms.has("stock.item_activity") ? [{ label: t.itemActivity.open, href: "/stock/item" }] : []),
         ...(any(perms, "stock.condition", "stock.view") ? [{ label: t.cond.tab, href: "/stock/condition" }] : []),
         ...(perms.has("stock.defects") ? [{ label: t.cond.defectsTab, href: "/stock/defects" }] : []),
+        ...(perms.has("stock.map") ? [{ label: t.wmap.tab, href: "/stock/map" }] : []),
         ...(perms.has("stock.log") ? [{ label: t.menu.stockLog, href: "/stock-log" }] : []),
         ...(!till && perms.has("locations.edit") ? [{ label: t.stock.flow.tabs.warehouses, href: "/locations" }] : []),
       ],

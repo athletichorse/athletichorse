@@ -75,6 +75,9 @@ export const PERMISSION_KEYS = [
   "stock.all_locations", // see every location's stock (off: own branch)
   "stock.condition", // mark pieces sound / damaged / partly faulty
   "stock.defects", // decide for faulty pieces: return to supplier, repair, scrap (owner gets the alert)
+  "stock.map", // see the warehouse map (aisles, bays, shelves) and where each item is
+  "stock.map_items", // put items on places in the warehouse map / take them off
+  "stock.map_edit", // build the warehouse map: add aisles, change place sizes, remove places
   "stock.grid", // every store side by side in one table
   "stock.item_activity", // one item's movements with opening and running balance
   "stock.shortages_elsewhere", // shortages: which other stores have the item
@@ -183,6 +186,8 @@ const FOLLOWS: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
   "purchasing.reorder": ["purchasing.edit"],
   "stock.grid": ["stock.all_locations"],
   "stock.item_activity": ["stock.view"],
+  "stock.map": ["stock.receive"],
+  "stock.map_items": ["stock.receive"],
   "stock.shortages_elsewhere": ["stock.view"],
   "products.web_offers": ["products.edit"],
   "products.level_percent": ["products.edit"],
@@ -206,7 +211,7 @@ const withFollowers = (keys: readonly PermissionKey[]): PermissionKey[] => {
 const BASE_DEFAULTS: Record<Role, readonly PermissionKey[]> = {
   owner: ALL,
   manager: ALL.filter(
-    (k) => k !== "permissions.edit" && k !== "settings.edit" && k !== "staff.payroll_edit" && k !== "staff.payroll_pay" && k !== "staff.evaluation_targets" && k !== "purchasing.edit_posted" && !(k in FOLLOWS) && !(APPROVAL_ALL as string[]).includes(k),
+    (k) => k !== "permissions.edit" && k !== "settings.edit" && k !== "staff.payroll_edit" && k !== "staff.payroll_pay" && k !== "staff.evaluation_targets" && k !== "purchasing.edit_posted" && k !== "stock.map_edit" && !(k in FOLLOWS) && !(APPROVAL_ALL as string[]).includes(k),
   ),
   accountant: ["sales.view", "sales.view_all_branches", "sales.website_orders", "sales.b2b", "purchasing.view", "purchasing.tab_orders", "purchasing.tab_china", "purchasing.tab_suppliers", "purchasing.pay", "purchasing.expenses", "reports.view", "products.view", "products.view_cost", "customers.view", "stock.view", "stock.log", "stock.all_locations", "audit.view", "staff.payroll", "staff.payroll_edit", "staff.payroll_pay", "pos.past_shifts", "pos.cash_sheet_month"],
   warehouse: ["purchasing.view", "purchasing.tab_orders", "purchasing.tab_china", "purchasing.tab_suppliers", "purchasing.receive", "stock.view", "stock.transfer", "stock.receive", "stock.count", "stock.log", "stock.write_off", "stock.requests", "stock.all_locations", "stock.condition", "products.view", "products.labels", "approval.stock_receive", "approval.write_off"],
