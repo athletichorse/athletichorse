@@ -45,7 +45,7 @@ async function checkPage(page, path, label) {
 }
 
 const browser = await chromium.launch();
-const ROUTES = ["/", "/products", "/products/new", "/products/groups", "/products/levels", "/staff", "/locations", "/company", "/company/backup", "/permissions", "/upload", "/pos", "/stock", "/stock/new?kind=receipt", "/stock/new?kind=transfer", "/stock/new?kind=count", "/sales", "/sales/reports", "/sales/reports/sales", "/sales/reports/analysis", "/sales/reports/invoices", "/sales/reports/treasury", "/sales/reports/b2b", "/sales/reports/purchases", "/sales/orders", "/sales/collections", "/sales/b2b", "/sales/b2b/new", "/purchasing", "/purchasing/new", "/purchasing/suppliers", "/purchasing/china", "/purchasing/china/new", "/purchasing/expenses", "/purchasing/expenses/plan", "/sales/reports/finance", "/marketing", "/marketing/campaigns", "/sales?tab=returns", "/sales?tab=website", "/sales?tab=quotes", "/pos/shifts", "/pos/day", "/pos/cash-sheet", "/pos/cash-sheet/month", "/pos/expense-types", "/stock/docs", "/stock/count", "/stock/requests", "/stock/requests/quick", "/stock/shortages", "/stock/condition", "/stock/condition/report", "/stock/defects", "/products/labels", "/products/web-offers", "/staff/employees", "/staff/attendance", "/staff/attendance/day", "/staff/breaks", "/staff/evaluations", "/staff/payroll", "/staff/commission", "/staff/advances", "/audit/hours", "/audit/devices", "/customers", "/stock-log", "/audit"];
+const ROUTES = ["/", "/products", "/products/new", "/products/groups", "/products/levels", "/staff", "/locations", "/company", "/company/backup", "/permissions", "/upload", "/pos", "/stock", "/stock/new?kind=receipt", "/stock/new?kind=transfer", "/stock/new?kind=count", "/sales", "/sales/reports", "/sales/reports/sales", "/sales/reports/analysis", "/sales/reports/invoices", "/sales/reports/treasury", "/sales/reports/b2b", "/sales/reports/purchases", "/sales/orders", "/sales/collections", "/sales/b2b", "/sales/b2b/new", "/purchasing", "/purchasing/new", "/purchasing/suppliers", "/purchasing/china", "/purchasing/china/new", "/purchasing/expenses", "/purchasing/expenses/plan", "/sales/reports/finance", "/marketing", "/marketing/campaigns", "/sales?tab=returns", "/sales?tab=website", "/sales?tab=quotes", "/pos/shifts", "/pos/day", "/pos/cash-sheet", "/pos/cash-sheet/month", "/pos/expense-types", "/stock/docs", "/stock/count", "/stock/requests", "/stock/requests/quick", "/stock/shortages", "/stock/condition", "/stock/condition/report", "/stock/defects", "/stock/map", "/products/labels", "/products/web-offers", "/staff/employees", "/staff/attendance", "/staff/attendance/day", "/staff/breaks", "/staff/evaluations", "/staff/payroll", "/staff/commission", "/staff/advances", "/audit/hours", "/audit/devices", "/customers", "/stock-log", "/audit"];
 
 // ---------------------------------------------------------------- 1. setup + flows (desktop, English)
 console.log("\n== Setup and main flows (desktop, English)");
@@ -739,6 +739,19 @@ await page.goto(BASE + "/sales/collections", { waitUntil: "networkidle" });
   const st = await page.locator('[data-testid=orders-table] tr[data-order="#E2E1"] select[aria-label^="Order status"]').inputValue().catch(() => "");
   if (st !== "collected") fail("collections", `order status after collection: ${st}`);
   else ok("collection saved: shown in history, the order is now 'Collected' on the follow-up page");
+}
+// WhatsApp buttons on the website order (open WhatsApp with the message ready; tracking once there is a waybill)
+{
+  await page.locator('[data-testid=orders-table] tr[data-order="#E2E1"] a[href^="/sales/orders/"]').first().click().catch(() => {});
+  await page.waitForURL(/\/sales\/orders\/[0-9a-f-]{36}/, { timeout: 15000 }).catch(() => {});
+  const wa = page.locator("[data-testid=whatsapp]");
+  const conf = await wa.locator("[data-testid=wa-confirm]").getAttribute("href").catch(() => null);
+  const trk = await wa.locator("[data-testid=wa-tracking]").getAttribute("href").catch(() => null);
+  const txt = await wa.innerText().catch(() => "");
+  if (!(await wa.count())) fail("whatsapp", `no WhatsApp box on ${page.url()}`);
+  else if (conf && !/^https:\/\/wa\.me\/\d{8,15}\?text=/.test(conf)) fail("whatsapp", `confirm link: ${conf}`);
+  else if (trk && !/AWB-E2E-77/.test(decodeURIComponent(trk))) fail("whatsapp", `tracking link: ${trk}`);
+  else ok(`website order: WhatsApp box (${conf ? "confirm" : "no phone"}${trk ? " + tracking with the waybill" : ""}) — ${txt.replace(/\s+/g, " ").slice(0, 60)}`);
 }
 
 // backups: monthly reminder on Home → download a full backup → the file has every table → reminder gone

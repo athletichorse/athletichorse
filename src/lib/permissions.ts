@@ -48,6 +48,7 @@ export const PERMISSION_KEYS = [
   "sales.view_all_branches",
   "sales.website_orders",
   "sales.website_orders_edit", // ship / mark paid / cancel on the website itself
+  "sales.whatsapp", // WhatsApp buttons on a website order: confirm the order, send the tracking number
   "sales.b2b", // B2B (business) orders: create, move through the stages, payments
   "reports.branch_compare", // sales report: branches compared item by item
   // Purchasing / المشتريات
@@ -187,6 +188,7 @@ const FOLLOWS: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
   "stock.grid": ["stock.all_locations"],
   "stock.item_activity": ["stock.view"],
   "stock.map": ["stock.receive"],
+  "sales.whatsapp": ["sales.website_orders"],
   "stock.map_items": ["stock.receive"],
   "stock.shortages_elsewhere": ["stock.view"],
   "products.web_offers": ["products.edit"],

@@ -465,6 +465,11 @@ const en: Dict = {
     ok: { aisle: "Aisle added.", saved: "Saved.", removed: "Place removed.", item_on: "Item put on the place.", item_off: "Item taken off." },
     errors: { forbidden: "Not allowed.", bad: "Check the values: aisle (letters/numbers), bays 1–200, levels 1–20, sizes in cm.", aisle_exists: "This aisle already exists in this store.", not_empty: "Take the items off first.", no_item: "No item with this code." },
   },
+  whatsapp: {
+    title: "WhatsApp", confirm: "Confirm order on WhatsApp", tracking: "Send tracking on WhatsApp", noPhone: "No valid phone number on this order.", noWaybill: "Add the waybill number first to send tracking.",
+    confirmText: "Hello {name}, thank you for your order {order} ({total}). Please reply to confirm the order and the delivery address.",
+    trackingText: "Hello {name}, your order {order} is on its way with {courier}. Tracking number: {waybill}",
+  },
   supplierItems: {
     title: "This supplier's items", item: "Item", main: "Main supplier", makeMain: "Make main", remove: "Remove", none: "No items linked yet.",
     pasteCodes: "Paste item codes (one per line or with spaces)", link: "Link these codes", search: "Search items by name or code", find: "Find",
@@ -1248,6 +1253,7 @@ const en: Dict = {
       "pos.cash_sheet_month": "Daily cash sheet: see the month (and set its PIN)",
       "sales.website_orders": "Website orders",
       "sales.website_orders_edit": "Change orders on the website (ship, paid, cancel)",
+      "sales.whatsapp": "WhatsApp buttons on website orders (confirm, tracking)",
       "sales.b2b": "B2B orders",
       "purchasing.view": "See purchases and suppliers",
       "purchasing.edit": "Suppliers and purchase orders",

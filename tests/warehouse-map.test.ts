@@ -33,3 +33,18 @@ describe("warehouse map", () => {
     expect(ROLE_DEFAULTS.accountant).toContain("staff.sheet_upload");
   });
 });
+
+import { fillMessage, waLink, waPhone } from "@/lib/whatsapp";
+describe("whatsapp links", () => {
+  it("phones", () => {
+    expect(waPhone("0551234567")).toBe("966551234567");
+    expect(waPhone("+966 55 123 4567")).toBe("966551234567");
+    expect(waPhone("01012345678")).toBe("201012345678");
+    expect(waPhone("٠٥٥١٢٣٤٥٦٧")).toBe("966551234567");
+    expect(waPhone("123")).toBe(null);
+  });
+  it("link and message", () => {
+    expect(waLink("0551234567", "a b")).toBe("https://wa.me/966551234567?text=a%20b");
+    expect(fillMessage("Hi {name}, order {order}", { name: "Sara", order: "#12" })).toBe("Hi Sara, order #12");
+  });
+});

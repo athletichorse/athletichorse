@@ -7,6 +7,7 @@ import { db } from "@/lib/supabase/admin";
 import { formatDateTime } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { codAmount, type FollowStatus } from "@/lib/order-follow";
+import { fillMessage, waLink } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,23 @@ export default async function WebOrderPage({ params }: { params: Promise<{ id: s
           }}
         />
       )}
+      {me.perms.has("sales.whatsapp") && (() => {
+        const W = t.whatsapp;
+        const vars = { name: String(o.customer_name ?? "").split(" ")[0], order: o.name, total: `${m(o.total)} ${o.currency ?? ""}`, courier: f?.courier ?? "", waybill: f?.waybill ?? "" };
+        const confirm = waLink(o.phone, fillMessage(W.confirmText, vars));
+        const track = f?.waybill ? waLink(o.phone, fillMessage(W.trackingText, vars)) : null;
+        return (
+          <section className="card no-print mb-4 flex flex-wrap items-center gap-2" data-testid="whatsapp">
+            <h2 className="me-2 font-semibold">{W.title}</h2>
+            {!confirm ? <span className="text-sm text-[var(--muted)]">{W.noPhone}</span> : (
+              <>
+                <a href={confirm} target="_blank" rel="noopener noreferrer" className="btn-ghost" data-testid="wa-confirm">{W.confirm}</a>
+                {track ? <a href={track} target="_blank" rel="noopener noreferrer" className="btn-ghost" data-testid="wa-tracking">{W.tracking}</a> : <span className="text-xs text-[var(--muted)]">{W.noWaybill}</span>}
+              </>
+            )}
+          </section>
+        );
+      })()}
       <div className="mb-4 grid gap-4 md:grid-cols-3">
         <section className="card">
           <h2 className="card-title">{D.customer}</h2>
