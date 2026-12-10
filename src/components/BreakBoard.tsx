@@ -11,19 +11,21 @@ export type BreakPerson = { id: string; name: string; open: { id: string; starte
 export function BreakBoard({ t, loc, slots, minutes, people, canSet }: { t: Dict; loc: string; slots: number; minutes: number; people: BreakPerson[]; canSet: boolean }) {
   const B = t.breaks;
   const router = useRouter();
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState<number | null>(null); // set after the page loads, so the server and the browser draw the same thing
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const [cfg, setCfg] = useState({ slots: String(slots), minutes: String(minutes) });
-  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
+  useEffect(() => { const first = setTimeout(() => setNow(Date.now()), 0); const i = setInterval(() => setNow(Date.now()), 1000); return () => { clearTimeout(first); clearInterval(i); }; }, []);
   const out = people.filter((p) => p.open);
-  const run = async (fn: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
-    setBusy(true); setMsg(null);
+  const run = async (fn: () => Promise<{ ok: true } | { ok: false; error: string }>, savedMsg = false) => {
+    setBusy(true); setMsg(null); setSaved(false);
     const r = await fn().catch(() => ({ ok: false as const, error: "network" }));
     setBusy(false);
-    if (!r.ok) setMsg((B.errors as Record<string, string>)[r.error] ?? r.error); else router.refresh();
+    if (!r.ok) setMsg((B.errors as Record<string, string>)[r.error] ?? r.error); else { if (savedMsg) setSaved(true); router.refresh(); }
   };
   const left = (p: BreakPerson) => {
+    if (now === null) return { late: false, text: "…" };
     const s = Math.round((new Date(p.open!.startedAt).getTime() + p.open!.allowed * 60000 - now) / 1000);
     const a = Math.abs(s);
     return { late: s < 0, text: `${s < 0 ? "−" : ""}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}` };
@@ -60,10 +62,11 @@ export function BreakBoard({ t, loc, slots, minutes, people, canSet }: { t: Dict
         </tbody>
       </table></div></section>
       {canSet && (
-        <form className="card no-print flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void run(() => breakSettingsAction(loc, Number(cfg.slots), Number(cfg.minutes))); }}>
+        <form className="card no-print flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void run(() => breakSettingsAction(loc, Number(cfg.slots), Number(cfg.minutes)), true); }}>
           <div><label className="label" htmlFor="br-slots">{B.slots}</label><input id="br-slots" className="input w-24" dir="ltr" inputMode="numeric" value={cfg.slots} onChange={(e) => setCfg({ ...cfg, slots: e.target.value })} /></div>
           <div><label className="label" htmlFor="br-min">{B.minutes}</label><input id="br-min" className="input w-24" dir="ltr" inputMode="numeric" value={cfg.minutes} onChange={(e) => setCfg({ ...cfg, minutes: e.target.value })} /></div>
           <button className="btn-ghost" disabled={busy}>{B.saveSettings}</button>
+          {saved && <p className="alert-ok basis-full" role="status">{t.saved}</p>}
         </form>
       )}
     </div>

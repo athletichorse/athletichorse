@@ -61,6 +61,9 @@ export default async function DailyAttendancePage({ searchParams }: { searchPara
             <PendingButton label={A.addHoliday} pendingLabel="…" />
           </form>
         )}
+        {canHol && sp.ok && (
+          <p className="alert-ok mt-3" role="status">{t.saved}{hol ? ` · ${A.holiday}: ${hol.name}` : ""}</p>
+        )}
       </section>
     </>
   );
