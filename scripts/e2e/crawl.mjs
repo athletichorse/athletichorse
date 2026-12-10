@@ -1359,6 +1359,34 @@ await page.goto(BASE + "/staff/evaluations", { waitUntil: "networkidle" });
   }
 }
 
+// items linked to a supplier (paste codes: one found, one not) → supplier reorder → draft purchase order
+where = "supplier items";
+await page.goto(BASE + "/purchasing/suppliers", { waitUntil: "networkidle" });
+{
+  await page.evaluate(() => document.querySelector("details:has([data-testid=new-supplier])")?.setAttribute("open", ""));
+  await page.locator("#sup-name").fill("Link Test Supplier E2E");
+  await Promise.all([page.waitForURL(/\/purchasing\/suppliers\/[0-9a-f-]{36}\?/, { timeout: 20000 }), page.locator('form:has(#sup-name) button:text-is("Save")').click()]);
+  const supUrl = page.url().split("?")[0];
+  await page.locator("#li-codes").fill("E2E-ROPE-1\nNOPE-999");
+  await Promise.all([page.waitForURL(/ok=linked|err=/, { timeout: 20000 }), page.locator('[data-testid=link-codes] button').click()]);
+  const items = await page.locator("[data-testid=supplier-items]").innerText();
+  if (!page.url().includes("n=1") || !/NOPE-999/.test(items) || !(await page.locator("[data-testid=supplier-items] tr[data-item]").count())) fail("supplier items", `link by codes: ${page.url()} | ${items.slice(0, 200)}`);
+  else ok("supplier items: pasted codes linked (unknown code listed), the item is marked main supplier");
+  await page.goto(supUrl + "?all=1#reorder", { waitUntil: "networkidle" });
+  const q = page.locator("[data-testid=supplier-reorder] input[name^='q:']").first();
+  if (!(await q.count())) fail("supplier items", "reorder: no rows");
+  else {
+    await q.fill("2");
+    await Promise.all([page.waitForURL(/\/purchasing\/[0-9a-f-]{36}\?ok=1|err=/, { timeout: 20000 }), page.locator("[data-testid=reorder-create]").click()]);
+    if (!/\/purchasing\/[0-9a-f-]{36}/.test(page.url()) || !/E2E-ROPE-1/.test(await page.locator("main").innerText())) fail("supplier items", `reorder → ${page.url()}`);
+    else ok("supplier reorder: typed quantities become a draft purchase order for that store");
+  }
+  // the item's page shows its supplier
+  await page.goto(ropeUrl, { waitUntil: "networkidle" });
+  if (!/Link Test Supplier E2E/.test(await page.locator("[data-testid=product-suppliers]").innerText().catch(() => ""))) fail("supplier items", "item page does not list its supplier");
+  else ok("item page: lists its suppliers (main one marked)");
+}
+
 // staff page filters: by name/username and role, with a count and a clear link
 await page.goto(BASE + "/staff?q=cashier1", { waitUntil: "networkidle" });
 {

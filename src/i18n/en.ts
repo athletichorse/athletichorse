@@ -442,6 +442,14 @@ const en: Dict = {
     pricesHint: "Empty = this level pays the normal price for this item.",
     duplicate: "A price level with this name already exists.",
   },
+  supplierItems: {
+    title: "This supplier's items", item: "Item", main: "Main supplier", makeMain: "Make main", remove: "Remove", none: "No items linked yet.",
+    pasteCodes: "Paste item codes (one per line or with spaces)", link: "Link these codes", search: "Search items by name or code", find: "Find",
+    noneFound: "No items found.", added: "Added", linkTicked: "Link the ticked items", linked: "{n} items linked.", missing: "Codes not found",
+    noItems: "No items found to link.", reorder: "Supplier reorder", reorderHint: "Items of this supplier that are short in the store (at or under the reorder level, or out of stock). Change the quantities, then make a draft purchase order at the last price paid.",
+    showAll: "Show all items", onlyShort: "Only items to reorder", have: "In stock", reorderLevel: "Reorder level", order: "Order", nothingShort: "Nothing to reorder in this store.", createPo: "Make a draft purchase order",
+    product: "Suppliers of this item", addSupplier: "Add a supplier", choose: "Choose a supplier",
+  },
   purchasing: {
     fxTitle: "Exchange rates to SAR", fxHint: "Used for the expected purchase price (China price × rate). Update them when the rate changes.",
     cartons: "cartons", cartonsTotal: "Cartons", cbmTotal: "Total size", containers: { "20ft": "20 ft container (28 CBM)", "40ft": "40 ft container (58 CBM)", "40hq": "40 ft high cube (68 CBM)" }, missingPack: "{n} item(s) have no pieces-per-carton or CBM yet: add them on the product page.",
@@ -1228,6 +1236,8 @@ const en: Dict = {
       "purchasing.tab_orders": "Purchases tab: purchase orders",
       "purchasing.tab_china": "Purchases tab: China orders",
       "purchasing.tab_suppliers": "Purchases tab: suppliers",
+      "purchasing.item_links": "Link items to suppliers",
+      "purchasing.reorder": "Supplier reorder (draft purchase order)",
       "pos.hold": "Hold a sale and come back to it",
       "pos.stock_elsewhere": "Till: see the item's stock in every store",
       "pos.past_receipts": "Returns: search old receipts",

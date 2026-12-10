@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- product photos come from the website's CDN, already resized */
+import { ProductSuppliers } from "@/components/ProductSuppliers";
 import { expectedSar, readRates } from "@/lib/fx";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -181,6 +182,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           </div>
         )}
       </form>
+      <ProductSuppliers t={t} me={me} productId={id} />
     </>
   );
 }

@@ -59,6 +59,8 @@ export const PERMISSION_KEYS = [
   "purchasing.approve_price", // approve an order whose prices are higher than the items' current cost
   "purchasing.edit_posted", // correct the price of goods already received
   "purchasing.return", // return received goods to the supplier
+  "purchasing.item_links", // link items to their suppliers (main supplier)
+  "purchasing.reorder", // supplier reorder: a draft purchase order from what is short
   "purchasing.tab_orders", // Purchases tabs, each can be closed on its own (start open for whoever has purchasing.view)
   "purchasing.tab_china",
   "purchasing.tab_suppliers",
@@ -174,6 +176,8 @@ const FOLLOWS: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
   "pos.finder_multi": ["pos.quick_sale", "pos.desk"],
   "reports.branch_compare": ["reports.view"],
   "purchasing.return": ["purchasing.receive"],
+  "purchasing.item_links": ["purchasing.edit"],
+  "purchasing.reorder": ["purchasing.edit"],
   "stock.grid": ["stock.all_locations"],
   "stock.item_activity": ["stock.view"],
   "stock.shortages_elsewhere": ["stock.view"],
