@@ -18,7 +18,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const { data: allLocs } = await db().from("locations").select("id, code, name_en, name_ar, kind").eq("active", true).order("code");
   const own = (allLocs ?? []).filter((l) => me.locations === "all" || me.locations.includes(l.id));
   const mine = viewableLocations(allLocs ?? [], me); // look at: own, or all with "stock of all branches"
-  const seeAll = me.locations === "all" || me.perms.has("stock.all_locations");
+  const seeAll = (me.locations === "all" || me.perms.has("stock.all_locations")) && me.perms.has("stock.grid");
   const loc = mine.find((l) => l.id === sp.loc) ? sp.loc! : seeAll ? "all" : mine[0]?.id ?? "none";
   const { count: incoming } = await db().from("stock_docs").select("id", { count: "exact", head: true }).eq("status", "in_transit")
     .in("to_location_id", own.map((l) => l.id).concat(["00000000-0000-0000-0000-000000000000"]));
@@ -95,7 +95,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           <input type="hidden" name="loc" value="all" />
           <div className="mb-3 flex flex-wrap gap-2">
             <input name="q" defaultValue={sp.q ?? ""} placeholder={t.stock.search} className="input min-w-0 flex-1" aria-label={t.stock.search} />
-            <ScanIntoForm label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} />
+            {me.perms.has("pos.camera_scan") && <ScanIntoForm label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} />}
             <ItemFinderButton t={t} locale={locale} locationId={null} browse />
           </div>
           <div className="mb-2 text-sm font-medium text-gray-700">{t.stock.grid.pick}</div>
@@ -121,7 +121,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                       <Link href={`/products/${g.product_id}`} className="font-medium text-gray-900 hover:text-[var(--brand)]">{locale === "ar" && g.name_ar ? g.name_ar : g.name_en}</Link>
                       {g.opts && <div className="text-xs text-gray-500">{g.opts}</div>}
                     </td>
-                    <td data-label="SKU" className="font-mono text-xs" dir="ltr">{g.sku ? <Link href={`/stock/item?sku=${encodeURIComponent(g.sku)}`} className="hover:underline">{g.sku}</Link> : "—"}</td>
+                    <td data-label="SKU" className="font-mono text-xs" dir="ltr">{g.sku && me.perms.has("stock.item_activity") ? <Link href={`/stock/item?sku=${encodeURIComponent(g.sku)}`} className="hover:underline">{g.sku}</Link> : g.sku ?? "—"}</td>
                     {cols.map((l) => {
                       const v = g.by[l.id] ?? 0, { dmg, par } = cond(g.variant_id, l.id), b = dmg + par;
                       return (
@@ -180,7 +180,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         <form className="flex min-w-0 flex-1 gap-2" action="/stock">
           <input type="hidden" name="loc" value={loc} />
           <input name="q" defaultValue={sp.q ?? ""} placeholder={t.stock.search} className="input min-w-0 flex-1" />
-          <ScanIntoForm label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} />
+          {me.perms.has("pos.camera_scan") && <ScanIntoForm label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} />}
         </form>
         {/* search every item by columns, with its stock at this store */}
         <ItemFinderButton t={t} locale={locale} locationId={loc ?? null} browse />
@@ -198,7 +198,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                     <Link href={`/products/${r.product_id}`} className="font-medium text-gray-900 hover:text-[var(--brand)]">{locale === "ar" && r.name_ar ? r.name_ar : r.name_en}</Link>
                     {[r.option1, r.option2, r.option3].filter(Boolean).length > 0 && <div className="text-xs text-gray-500">{[r.option1, r.option2, r.option3].filter(Boolean).join(" / ")}</div>}
                   </td>
-                  <td data-label="SKU" className="font-mono text-xs" dir="ltr">{r.sku ? <Link href={`/stock/item?sku=${encodeURIComponent(r.sku)}`} className="hover:underline">{r.sku}</Link> : "—"}</td>
+                  <td data-label="SKU" className="font-mono text-xs" dir="ltr">{r.sku && me.perms.has("stock.item_activity") ? <Link href={`/stock/item?sku=${encodeURIComponent(r.sku)}`} className="hover:underline">{r.sku}</Link> : r.sku ?? "—"}</td>
                   {loc === "all" && <td data-label={t.stock.location}>{lname(r.location_id)}</td>}
                   {(() => {
                     const c = condOf(r), dmg = Number(c?.damaged ?? 0), par = Number(c?.partial ?? 0);

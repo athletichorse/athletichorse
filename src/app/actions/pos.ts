@@ -404,7 +404,7 @@ export async function findInvoiceForReturnAction(number: string): Promise<PosRes
 export type PastReceipt = { number: string; issuedAt: string; customer: string | null; total: string };
 export async function searchReceiptsAction(input: { locationId: string; q?: string; day?: string }): Promise<PosResult<{ items: PastReceipt[] }>> {
   const s = await requireStaff();
-  if (!has(s, "pos.return")) return { ok: false, error: "forbidden" };
+  if (!has(s, "pos.return") || !has(s, "pos.past_receipts")) return { ok: false, error: "forbidden" };
   if (!(await posLocationOk(s, input.locationId))) return { ok: false, error: "location_not_allowed" };
   const q = String(input.q ?? "").trim().slice(0, 60).replace(/[%,()*]/g, "");
   let sel = db().from("invoices").select("number, issued_at, gross_total, customer_id").eq("location_id", input.locationId).eq("kind", "invoice");

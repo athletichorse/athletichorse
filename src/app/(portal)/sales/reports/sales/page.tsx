@@ -123,7 +123,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <div className="space-y-4">
         {card(R.byDay, table([R.day, ...H], byDay(invs).map((r) => sum4(r, r.key)), "day"), "day")}
         {card(R.byBranch, table([R.branch, ...H], byBranch(invs).map((r) => sum4(r, lname(r.key))), "branch"), "branch")}
-        {locIds.length > 1 && (() => {
+        {locIds.length > 1 && me.perms.has("reports.branch_compare") && (() => {
           const cmp = itemByBranch(invs, lines);
           return card(`${R.branchCompare} (${cmp.length})`, table([t.stock.item, "SKU", ...locIds.map(lname), R.qty], cmp.slice(0, 500).map((r) => [r.name, r.sku ?? "—", ...locIds.map((l) => r.per[l] ?? 0), r.total]), "cmp"), "branch-compare");
         })()}

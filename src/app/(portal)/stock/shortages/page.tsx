@@ -50,7 +50,8 @@ export default async function ShortagesPage({ searchParams }: { searchParams: Pr
   const shown = hits.slice((pg - 1) * PER, pg * PER);
   const lname = new Map((locs ?? []).map((l) => [l.id, (locale === "ar" ? l.name_ar : l.name_en) || l.name_ar || l.name_en]));
   const elsewhere = new Map<string, { name: string; qty: number }[]>();
-  for (let k = 0; k < shown.length; k += 200) {
+  const showElsewhere = me.perms.has("stock.shortages_elsewhere");
+  for (let k = 0; showElsewhere && k < shown.length; k += 200) {
     const { data } = await db().from("stock_levels").select("variant_id, location_id, qty").in("variant_id", shown.slice(k, k + 200).map((r) => r.variant_id)).neq("location_id", loc ?? "").gt("qty", 0);
     for (const x of data ?? []) if (lname.has(x.location_id)) (elsewhere.get(x.variant_id) ?? elsewhere.set(x.variant_id, []).get(x.variant_id)!).push({ name: lname.get(x.location_id)!, qty: Number(x.qty) });
   }
@@ -72,9 +73,9 @@ export default async function ShortagesPage({ searchParams }: { searchParams: Pr
       <TableColumnFilter t={t}>
       <div className="card overflow-hidden p-0"><div className="overflow-x-auto">
         <table className="table" data-export>
-          <thead><tr>{th("name", t.stock.item)}{th("sku", "SKU")}{th("price", F.price)}{th("qty", t.stock.onHand)}{th("reorder", t.products.extras.reorder)}<th>{F.elsewhere}</th></tr></thead>
+          <thead><tr>{th("name", t.stock.item)}{th("sku", "SKU")}{th("price", F.price)}{th("qty", t.stock.onHand)}{th("reorder", t.products.extras.reorder)}{showElsewhere && <th>{F.elsewhere}</th>}</tr></thead>
           <tbody>
-            {hits.length === 0 && <tr><td colSpan={6} className="py-10 text-center text-gray-500">{F.none}</td></tr>}
+            {hits.length === 0 && <tr><td colSpan={showElsewhere ? 6 : 5} className="py-10 text-center text-gray-500">{F.none}</td></tr>}
             {shown.map((r) => (
               <tr key={r.variant_id}>
                 <td className="cell-title"><Link href={`/products/${r.product_id}`} className="hover:text-[var(--brand)]">{name(r)}</Link></td>
@@ -82,7 +83,7 @@ export default async function ShortagesPage({ searchParams }: { searchParams: Pr
                 <td data-label={F.price} dir="ltr">{Number(r.price).toFixed(2)}</td>
                 <td data-label={t.stock.onHand} className={`font-semibold ${Number(r.qty) < 0 ? "text-red-600" : ""}`}>{Number(r.qty)}</td>
                 <td data-label={t.products.extras.reorder}>{r.reorder_level === null ? "—" : Number(r.reorder_level)}</td>
-                <td data-label={F.elsewhere} className="text-xs" data-testid="shortage-elsewhere">{(elsewhere.get(r.variant_id) ?? []).sort((a, b) => b.qty - a.qty).map((x) => `${x.name}: ${x.qty}`).join(" · ") || "—"}</td>
+                {showElsewhere && <td data-label={F.elsewhere} className="text-xs" data-testid="shortage-elsewhere">{(elsewhere.get(r.variant_id) ?? []).sort((a, b) => b.qty - a.qty).map((x) => `${x.name}: ${x.qty}`).join(" · ") || "—"}</td>}
               </tr>
             ))}
           </tbody>

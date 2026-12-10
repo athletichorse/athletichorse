@@ -55,7 +55,7 @@ export default async function PriceLevelsPage({ searchParams }: { searchParams: 
         </div>
         <p className="px-5 py-3 text-sm text-gray-600">{t.customers.title}: {onLevel ?? 0}</p>
       </div>
-      {(levels ?? []).length > 0 && (
+      {(levels ?? []).length > 0 && me.perms.has("products.level_percent") && (
         <form action={fillLevelByPercentAction} className="card no-print mb-6 grid max-w-3xl gap-4 sm:grid-cols-4" data-testid="level-percent">
           <h2 className="card-title sm:col-span-4">{L.pct.title}</h2>
           <p className="hint sm:col-span-4">{L.pct.hint}</p>

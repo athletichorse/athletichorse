@@ -1445,6 +1445,22 @@ else ok("cashier is blocked from admin pages");
 await cp.goto(customerUrl, { waitUntil: "networkidle" });
 if (await cp.locator("form#edit").count()) fail("cashier", "cashier sees the customer edit form without the permission");
 else ok("customer edit form only for people given \"Edit customers\"");
+// every new feature has its own switch: turn "item activity" off for this cashier only → the page is closed to them
+{
+  await cp.goto(BASE + "/stock/item", { waitUntil: "networkidle" });
+  const before = cp.url();
+  await page.goto(BASE + "/permissions?tab=user", { waitUntil: "networkidle" });
+  await page.locator("a", { hasText: "Test Cashier" }).click();
+  await page.waitForURL(/user=/, { timeout: 15000 });
+  await page.selectOption('select[name="p:stock.item_activity"]', "0");
+  await Promise.all([page.waitForURL(/ok=1/, { waitUntil: "commit", timeout: 30000 }), page.click('button:text-is("Save")')]);
+  await cp.goto(BASE + "/stock/item");
+  await cp.waitForURL(/\/forbidden/, { timeout: 15000 }).catch(() => {});
+  if (before.includes("/forbidden") || !cp.url().includes("/forbidden")) fail("permissions", `switch per person: item activity ${before} → ${cp.url()}`);
+  else ok("each new feature has its own switch: item activity turned off for one cashier closes it for them only");
+  await page.selectOption('select[name="p:stock.item_activity"]', "");
+  await Promise.all([page.waitForURL(/ok=1/, { waitUntil: "commit", timeout: 30000 }), page.click('button:text-is("Save")')]);
+}
 await cctx.close();
 
 // ---------------------------------------------------------------- reports

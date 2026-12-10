@@ -15,7 +15,7 @@ const day = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "")) ? Strin
 const txt = (v: unknown, max: number) => String(v ?? "").trim().replace(/\s+/g, " ").slice(0, max);
 const PO_ERRORS = ["price_approval", "bad_line", "not_enough_stock", "no_lines", "bad_supplier", "bad_rate", "bad_qty", "bad_cost", "bad_item", "locked", "too_many", "not_found", "bad_status"] as const;
 
-async function staffWith(key: "purchasing.edit" | "purchasing.receive" | "purchasing.pay") {
+async function staffWith(key: "purchasing.edit" | "purchasing.receive" | "purchasing.pay" | "purchasing.return") {
   const s = await requireStaff();
   return s.perms.has(key) && s.perms.has("purchasing.view") ? s : null;
 }
@@ -207,7 +207,7 @@ export type ReturnInput = { clientId: string; orderId: string; reason: string; r
 
 /** Send received goods back to the supplier: stock leaves the store and the supplier's balance goes down. */
 export async function returnPurchaseAction(input: ReturnInput): Promise<R<{ returnNo: string; docNo: string }>> {
-  const s = await staffWith("purchasing.receive");
+  const s = await staffWith("purchasing.return");
   if (!s) return { ok: false, error: "forbidden" };
   if (!isId(input.clientId) || !isId(input.orderId)) return { ok: false, error: "not_found" };
   const { data: o } = await db().from("purchase_orders").select("id, po_no, location_id, supplier_id").eq("id", input.orderId).maybeSingle();

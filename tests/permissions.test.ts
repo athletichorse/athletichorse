@@ -53,3 +53,20 @@ describe("consistency", () => {
     for (const r of ROLES) expect(ar.roles[r]).toBeTruthy();
   });
 });
+
+describe("newer switches start on for whoever already had the feature", () => {
+  it("follows the older permission", () => {
+    expect(ROLE_DEFAULTS.cashier).toContain("pos.hold");
+    expect(ROLE_DEFAULTS.cashier).toContain("pos.past_receipts");
+    expect(ROLE_DEFAULTS.accountant).not.toContain("pos.hold");
+    expect(ROLE_DEFAULTS.warehouse).toContain("purchasing.return");
+    expect(ROLE_DEFAULTS.marketing).toContain("login.remember_me");
+    expect(ROLE_DEFAULTS.manager).toContain("staff.breaks");
+    expect(ROLE_DEFAULTS.manager).not.toContain("staff.holidays"); // follows payroll_edit, which managers don't have
+  });
+  it("a person can be switched off", () => {
+    const p = resolvePermissions("cashier", [], [{ permission: "pos.hold", allowed: false }]);
+    expect(p.has("pos.hold")).toBe(false);
+    expect(p.has("pos.quick_sale")).toBe(true);
+  });
+});

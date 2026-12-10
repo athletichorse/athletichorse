@@ -48,7 +48,8 @@ export async function saveLevelAction(form: FormData) {
 
 /** Work out a level's prices from a %: off the sale price, or on top of the cost. Empty prices only, unless "replace" is ticked. */
 export async function fillLevelByPercentAction(form: FormData) {
-  const staff = await assertPermission("products.edit");
+  await assertPermission("products.edit");
+  const staff = await assertPermission("products.level_percent");
   const id = String(form.get("id") ?? "");
   const basis = form.get("basis") === "cost" ? "cost" : "sale";
   if (basis === "cost" && !staff.perms.has("products.view_cost")) return back("err=bad_request");

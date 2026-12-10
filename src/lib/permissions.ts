@@ -38,12 +38,18 @@ export const PERMISSION_KEYS = [
   "pos.see_base_price", // the normal price under a customer's special / discounted price
   "pos.cash_sheet_entry", // daily cash sheet: type the day's cash, card, wallets, transfers (blind)
   "pos.cash_sheet_month", // daily cash sheet: the whole month with what the till expected, and the branch PINs
+  "pos.hold", // hold a sale and come back to it
+  "pos.stock_elsewhere", // at the till: the item's stock in every store
+  "pos.past_receipts", // returns: search old receipts by number, name or mobile
+  "pos.camera_scan", // scan barcodes with the camera (till, stores, products)
+  "pos.finder_multi", // item finder: tick several items and add them together
   // Sales / المبيعات
   "sales.view",
   "sales.view_all_branches",
   "sales.website_orders",
   "sales.website_orders_edit", // ship / mark paid / cancel on the website itself
   "sales.b2b", // B2B (business) orders: create, move through the stages, payments
+  "reports.branch_compare", // sales report: branches compared item by item
   // Purchasing / المشتريات
   "purchasing.view",
   "purchasing.edit", // suppliers and purchase orders
@@ -52,6 +58,7 @@ export const PERMISSION_KEYS = [
   "purchasing.expenses", // recurring expenses (rent, internet…) and paying them
   "purchasing.approve_price", // approve an order whose prices are higher than the items' current cost
   "purchasing.edit_posted", // correct the price of goods already received
+  "purchasing.return", // return received goods to the supplier
   "purchasing.tab_orders", // Purchases tabs, each can be closed on its own (start open for whoever has purchasing.view)
   "purchasing.tab_china",
   "purchasing.tab_suppliers",
@@ -66,6 +73,9 @@ export const PERMISSION_KEYS = [
   "stock.all_locations", // see every location's stock (off: own branch)
   "stock.condition", // mark pieces sound / damaged / partly faulty
   "stock.defects", // decide for faulty pieces: return to supplier, repair, scrap (owner gets the alert)
+  "stock.grid", // every store side by side in one table
+  "stock.item_activity", // one item's movements with opening and running balance
+  "stock.shortages_elsewhere", // shortages: which other stores have the item
   // Marketing / التسويق
   "marketing.view",
   "marketing.edit", // budget, campaigns, Meta sync
@@ -76,14 +86,22 @@ export const PERMISSION_KEYS = [
   "products.add", // new items with colours and sizes
   "products.sale_prices", // sale price for a period
   "products.labels", // print barcode stickers
+  "products.web_offers", // website price holds (offers set on the website)
+  "products.level_percent", // work out a price level by % of sale price or cost
+  "products.finder", // search items by columns on the Products page
   // Customers / العملاء
   "customers.view",
   "customers.edit", // add new customers (also at the till)
   "customers.update", // change existing customers: name, mobile, discount, credit limit, active
+  "customers.statement", // customer statement for any period
   // Staff / الموظفين
   "staff.view",
   "staff.edit",
   "staff.salespeople", // salespeople and daily attendance
+  "staff.attendance_day", // daily attendance with times, half days, sick days
+  "staff.holidays", // add and remove official holidays
+  "staff.breaks", // start and end staff breaks
+  "staff.break_settings", // how many on a break at once, and for how long
   "staff.payroll",
   "staff.payroll_edit", // change, approve and reopen salaries
   "staff.evaluations", // rate staff of their branches each month
@@ -96,6 +114,7 @@ export const PERMISSION_KEYS = [
   "upload.import",
   "audit.view",
   "reports.view",
+  "login.remember_me", // may stay signed in after closing the browser
   // Manager approval (username + PIN)
   "approval.approve", // may approve others with own PIN
   "approval.discount", // discounts & price changes need approval
@@ -117,7 +136,7 @@ export const APPROVAL_RULE_KEYS = [
 /** Permission groups, for displaying the صلاحيات page. */
 export const PERMISSION_GROUPS: Record<string, readonly PermissionKey[]> = {
   pos: PERMISSION_KEYS.filter((k) => k.startsWith("pos.")),
-  sales: PERMISSION_KEYS.filter((k) => k.startsWith("sales.") || k === "reports.view"),
+  sales: PERMISSION_KEYS.filter((k) => k.startsWith("sales.") || k.startsWith("reports.")),
   stock: PERMISSION_KEYS.filter((k) => k.startsWith("stock.")),
   purchasing: PERMISSION_KEYS.filter((k) => k.startsWith("purchasing.")),
   marketing: PERMISSION_KEYS.filter((k) => k.startsWith("marketing.")),
@@ -130,6 +149,7 @@ export const PERMISSION_GROUPS: Record<string, readonly PermissionKey[]> = {
     "settings.edit",
     "upload.import",
     "audit.view",
+    "login.remember_me",
   ],
   approval: PERMISSION_KEYS.filter((k) => k.startsWith("approval.")),
 };
@@ -142,10 +162,41 @@ const deskBase: PermissionKey[] = ["pos.desk", "customers.view", "customers.edit
 /** Till staff only see الكاشير and المخازن in the menu. */
 export const TILL_ROLES: readonly Role[] = ["cashier", "pos", "cashier_pos"];
 
-export const ROLE_DEFAULTS: Record<Role, readonly PermissionKey[]> = {
+/**
+ * Newer switches start ON for every role that has any of the listed permissions, so adding a switch never takes
+ * anything away; the owner can then turn it off for a group or a person.
+ */
+const FOLLOWS: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
+  "pos.hold": ["pos.quick_sale"],
+  "pos.stock_elsewhere": ["pos.quick_sale", "pos.desk"],
+  "pos.past_receipts": ["pos.return"],
+  "pos.camera_scan": ["pos.quick_sale", "pos.desk", "pos.return", "stock.view", "products.view"],
+  "pos.finder_multi": ["pos.quick_sale", "pos.desk"],
+  "reports.branch_compare": ["reports.view"],
+  "purchasing.return": ["purchasing.receive"],
+  "stock.grid": ["stock.all_locations"],
+  "stock.item_activity": ["stock.view"],
+  "stock.shortages_elsewhere": ["stock.view"],
+  "products.web_offers": ["products.edit"],
+  "products.level_percent": ["products.edit"],
+  "products.finder": ["products.view"],
+  "customers.statement": ["customers.view"],
+  "staff.attendance_day": ["staff.salespeople"],
+  "staff.holidays": ["staff.payroll_edit"],
+  "staff.breaks": ["staff.salespeople"],
+  "staff.break_settings": ["staff.payroll_edit"],
+  "login.remember_me": [...PERMISSION_KEYS],
+};
+const withFollowers = (keys: readonly PermissionKey[]): PermissionKey[] => {
+  const set = new Set(keys);
+  for (const [k, parents] of Object.entries(FOLLOWS) as [PermissionKey, readonly PermissionKey[]][]) if (parents.some((x) => set.has(x))) set.add(k);
+  return [...set];
+};
+
+const BASE_DEFAULTS: Record<Role, readonly PermissionKey[]> = {
   owner: ALL,
   manager: ALL.filter(
-    (k) => k !== "permissions.edit" && k !== "settings.edit" && k !== "staff.payroll_edit" && k !== "staff.payroll_pay" && k !== "staff.evaluation_targets" && k !== "purchasing.edit_posted" && !(APPROVAL_ALL as string[]).includes(k),
+    (k) => k !== "permissions.edit" && k !== "settings.edit" && k !== "staff.payroll_edit" && k !== "staff.payroll_pay" && k !== "staff.evaluation_targets" && k !== "purchasing.edit_posted" && !(k in FOLLOWS) && !(APPROVAL_ALL as string[]).includes(k),
   ),
   accountant: ["sales.view", "sales.view_all_branches", "sales.website_orders", "sales.b2b", "purchasing.view", "purchasing.tab_orders", "purchasing.tab_china", "purchasing.tab_suppliers", "purchasing.pay", "purchasing.expenses", "reports.view", "products.view", "products.view_cost", "customers.view", "stock.view", "stock.log", "stock.all_locations", "audit.view", "staff.payroll", "staff.payroll_edit", "staff.payroll_pay", "pos.past_shifts", "pos.cash_sheet_month"],
   warehouse: ["purchasing.view", "purchasing.tab_orders", "purchasing.tab_china", "purchasing.tab_suppliers", "purchasing.receive", "stock.view", "stock.transfer", "stock.receive", "stock.count", "stock.log", "stock.write_off", "stock.requests", "stock.all_locations", "stock.condition", "products.view", "products.labels", "approval.stock_receive", "approval.write_off"],
@@ -154,6 +205,10 @@ export const ROLE_DEFAULTS: Record<Role, readonly PermissionKey[]> = {
   cashier_pos: [...new Set<PermissionKey>([...cashierBase, ...deskBase, "sales.view", ...APPROVAL_ALL])],
   marketing: ["customers.view", "products.view", "sales.view", "sales.website_orders", "reports.view", "marketing.view", "marketing.edit"],
 };
+
+export const ROLE_DEFAULTS: Record<Role, readonly PermissionKey[]> = Object.fromEntries(
+  ROLES.map((r) => [r, r === "owner" ? ALL : withFollowers(BASE_DEFAULTS[r])]),
+) as unknown as Record<Role, readonly PermissionKey[]>;
 
 export type Override = { permission: string; allowed: boolean };
 

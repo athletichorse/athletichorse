@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 /** Daily breaks for a branch: break places with a countdown, Start / Back per person, today's breaks, this month's late returns. */
 export default async function BreaksPage({ searchParams }: { searchParams: Promise<{ loc?: string }> }) {
-  const me = await requirePermission("staff.salespeople");
+  const me = await requirePermission("staff.breaks");
   const { t, locale } = await getDict();
   const B = t.breaks;
   const sp = await searchParams;
@@ -49,7 +49,7 @@ export default async function BreaksPage({ searchParams }: { searchParams: Promi
       </div>
       {!loc ? <p className="text-gray-500">{B.nobody}</p> : (
         <>
-          <BreakBoard key={loc} t={t} loc={loc} slots={cfg?.slots ?? 1} minutes={cfg?.minutes ?? 30} people={people} canSet={me.perms.has("staff.payroll_edit")} />
+          <BreakBoard key={loc} t={t} loc={loc} slots={cfg?.slots ?? 1} minutes={cfg?.minutes ?? 30} people={people} canSet={me.perms.has("staff.break_settings")} />
           <section className="card mt-4 overflow-hidden p-0"><h2 className="card-title px-5 pt-5">{B.today}</h2><div className="overflow-x-auto"><table className="table table-compact" data-export>
             <thead><tr><th>{B.person}</th><th>{B.out}</th><th>{B.in}</th><th>{B.took}</th></tr></thead>
             <tbody>{todays.length === 0 && <tr><td colSpan={4} className="text-gray-500">{B.none}</td></tr>}

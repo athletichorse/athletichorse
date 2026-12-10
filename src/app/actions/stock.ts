@@ -216,7 +216,7 @@ export async function finderAction(filters: FinderFilter[], opts: { locationId: 
 /** Stock of one item at every store this person may look at (the till's "stock elsewhere"). */
 export async function variantStockAction(variantId: string, locale: "ar" | "en" = "en"): Promise<{ name: string; qty: number }[]> {
   const s = await requireStaff();
-  if (!UUID.test(String(variantId)) || !["stock.view", "pos.collect", "pos.desk", "pos.quick_sale"].some((k) => s.perms.has(k as PermissionKey))) return [];
+  if (!UUID.test(String(variantId)) || !s.perms.has("pos.stock_elsewhere")) return [];
   const [{ data: lv }, { data: locs }] = await Promise.all([
     db().from("stock_levels").select("location_id, qty").eq("variant_id", variantId).neq("qty", 0),
     db().from("locations").select("id, code, name_en, name_ar").eq("active", true).order("code"),

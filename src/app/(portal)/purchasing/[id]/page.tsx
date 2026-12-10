@@ -58,7 +58,7 @@ export default async function PurchasePage({ params, searchParams }: { params: P
   const retIds = (rets ?? []).map((r) => r.id);
   const { data: retLines } = retIds.length ? await db().from("purchase_return_lines").select("line_no, qty").in("return_id", retIds) : { data: [] as { line_no: number; qty: number }[] };
   const backQty = (lineNo: number) => (retLines ?? []).filter((x) => x.line_no === lineNo).reduce((a, x) => a + Number(x.qty), 0);
-  const canReturn = me.perms.has("purchasing.receive") && (me.locations === "all" || me.locations.includes(o.location_id));
+  const canReturn = me.perms.has("purchasing.return") && (me.locations === "all" || me.locations.includes(o.location_id));
   const returnable = (ls ?? []).map((l) => ({ lineNo: l.line_no, name: nameOf(l.variant_id), sku: v(l.variant_id)?.sku ?? null, can: Number(l.received_qty) - backQty(l.line_no) })).filter((l) => l.can > 0);
   const err = sp.err ? (P.errors as Record<string, string>)[sp.err] ?? sp.err : null;
   const row = (label: string, value: React.ReactNode) => (
