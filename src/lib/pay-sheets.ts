@@ -4,7 +4,7 @@ import type { Dict } from "@/i18n";
 
 export const PAYROLL_COLS = (P: Dict["pay"]) => [
   { key: "base", label: P.base, money: true }, { key: "days_present", label: P.present }, { key: "lates", label: P.lates },
-  { key: "late_deduction", label: P.lateDed, money: true }, { key: "absences", label: P.absences }, { key: "unexcused", label: P.unexcused },
+  { key: "late_deduction", label: P.lateDed, money: true }, { key: "absences", label: P.absences }, { key: "unexcused", label: P.unexcused }, { key: "half_days", label: P.halfDays },
   { key: "absence_deduction", label: P.absenceDed, money: true }, { key: "overtime_hours", label: P.overtime }, { key: "overtime_pay", label: P.overtimePay, money: true },
   { key: "bonuses", label: P.bonuses, money: true }, { key: "deductions", label: P.deductions, money: true }, { key: "advance_deduction", label: P.advanceDed, money: true },
   { key: "advance_left", label: P.advanceLeft, money: true }, { key: "net", label: P.net, money: true },

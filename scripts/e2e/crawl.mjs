@@ -45,7 +45,7 @@ async function checkPage(page, path, label) {
 }
 
 const browser = await chromium.launch();
-const ROUTES = ["/", "/products", "/products/new", "/products/groups", "/products/levels", "/staff", "/locations", "/company", "/company/backup", "/permissions", "/upload", "/pos", "/stock", "/stock/new?kind=receipt", "/stock/new?kind=transfer", "/stock/new?kind=count", "/sales", "/sales/reports", "/sales/reports/sales", "/sales/reports/analysis", "/sales/reports/invoices", "/sales/reports/treasury", "/sales/reports/b2b", "/sales/reports/purchases", "/sales/orders", "/sales/collections", "/sales/b2b", "/sales/b2b/new", "/purchasing", "/purchasing/new", "/purchasing/suppliers", "/purchasing/china", "/purchasing/china/new", "/purchasing/expenses", "/purchasing/expenses/plan", "/sales/reports/finance", "/marketing", "/marketing/campaigns", "/sales?tab=returns", "/sales?tab=website", "/sales?tab=quotes", "/pos/shifts", "/pos/day", "/pos/expense-types", "/stock/docs", "/stock/count", "/stock/requests", "/stock/requests/quick", "/stock/shortages", "/stock/condition", "/stock/condition/report", "/stock/defects", "/products/labels", "/staff/employees", "/staff/attendance", "/staff/payroll", "/staff/commission", "/staff/advances", "/audit/hours", "/audit/devices", "/customers", "/stock-log", "/audit"];
+const ROUTES = ["/", "/products", "/products/new", "/products/groups", "/products/levels", "/staff", "/locations", "/company", "/company/backup", "/permissions", "/upload", "/pos", "/stock", "/stock/new?kind=receipt", "/stock/new?kind=transfer", "/stock/new?kind=count", "/sales", "/sales/reports", "/sales/reports/sales", "/sales/reports/analysis", "/sales/reports/invoices", "/sales/reports/treasury", "/sales/reports/b2b", "/sales/reports/purchases", "/sales/orders", "/sales/collections", "/sales/b2b", "/sales/b2b/new", "/purchasing", "/purchasing/new", "/purchasing/suppliers", "/purchasing/china", "/purchasing/china/new", "/purchasing/expenses", "/purchasing/expenses/plan", "/sales/reports/finance", "/marketing", "/marketing/campaigns", "/sales?tab=returns", "/sales?tab=website", "/sales?tab=quotes", "/pos/shifts", "/pos/day", "/pos/cash-sheet", "/pos/cash-sheet/month", "/pos/expense-types", "/stock/docs", "/stock/count", "/stock/requests", "/stock/requests/quick", "/stock/shortages", "/stock/condition", "/stock/condition/report", "/stock/defects", "/products/labels", "/products/web-offers", "/staff/employees", "/staff/attendance", "/staff/attendance/day", "/staff/breaks", "/staff/evaluations", "/staff/payroll", "/staff/commission", "/staff/advances", "/audit/hours", "/audit/devices", "/customers", "/stock-log", "/audit"];
 
 // ---------------------------------------------------------------- 1. setup + flows (desktop, English)
 console.log("\n== Setup and main flows (desktop, English)");
@@ -246,6 +246,18 @@ await Promise.all([page.waitForURL(/ok=1|err=/, { waitUntil: "commit", timeout: 
 if (page.url().includes("err=")) fail("price levels", decodeURIComponent(page.url().split("err=")[1]));
 else if (!(await page.locator('input[name="name_en"][value="VIP"]').count())) fail("price levels", "VIP not listed");
 else ok("add a price level (VIP); Wholesale is there from the start");
+// a second level priced by %: 10% off the sale price for every item
+await lvForm.locator('input[name="name_en"]').fill("Staff price");
+await Promise.all([page.waitForURL(/ok=1|err=/, { waitUntil: "commit", timeout: 30000 }), lvForm.locator('button:text-is("Add")').click()]);
+{
+  const lp = page.locator("[data-testid=level-percent]");
+  await lp.locator("#lp-level").selectOption({ label: "Staff price" });
+  await lp.locator("#lp-pct").fill("10");
+  await Promise.all([page.waitForURL(/filled=|err=/, { timeout: 30000 }), lp.locator("button").click()]);
+  const n = Number((page.url().match(/filled=(\d+)/) ?? [])[1] ?? 0);
+  if (!(n > 0)) fail("price levels", `work out prices by %: ${page.url()}`);
+  else ok(`price level worked out by %: 10% off the sale price for ${n} items`);
+}
 await page.goto(ropeUrl);
 const vipBox = page.locator("[data-testid=level-prices] input").first();
 await vipBox.fill("32");
@@ -432,8 +444,65 @@ const m4 = await stockDoc(page, "count", "E2E-ROPE-1", 7);
 if (!/Posted/.test(m4)) fail("stock", `count: ${m4}`); else ok("stock count posts");
 await page.goto(BASE + "/stock?q=e2e-rope", { waitUntil: "networkidle" });
 const stockTxt = await page.locator("table").first().innerText();
-if (!/Riyadh Branch[\s\S]*7|7[\s\S]*Riyadh/.test(stockTxt) || !/Jeddah Branch/.test(stockTxt)) fail("stock", `levels look wrong: ${stockTxt.replace(/\s+/g, " ").slice(0, 200)}`);
+if (!/Riyadh Branch[\s\S]*7|7[\s\S]*Riyadh/i.test(stockTxt) || !/Jeddah Branch/i.test(stockTxt)) fail("stock", `levels look wrong: ${stockTxt.replace(/\s+/g, " ").slice(0, 200)}`);
 else ok("stock levels: Riyadh 7 after count, Jeddah holds the transfer");
+{
+  // all stores side by side: one column per store, tick stores to total, all items on one page
+  const head = await page.locator("[data-testid=stock-grid] thead").innerText();
+  const row = (await page.locator("[data-testid=stock-grid] tbody tr").filter({ hasText: "E2E-ROPE-1" }).first().innerText()).replace(/\s+/g, " ");
+  if (!/Riyadh Branch/i.test(head) || !/Jeddah Branch/i.test(head) || !/Total/i.test(head)) fail("stock", `grid columns: ${head.replace(/\s+/g, " ")}`);
+  const grid = page.locator("[data-testid=stock-grid-stores]");
+  for (const box of await grid.locator("input[type=checkbox]").all()) await box.uncheck();
+  await grid.locator("label", { hasText: "Riyadh Branch" }).locator("input").check();
+  await Promise.all([page.waitForURL(/s=/, { timeout: 15000 }), page.locator('[data-testid=stock-grid-form] button:text-is("Show")').click()]);
+  const head2 = await page.locator("[data-testid=stock-grid] thead").innerText();
+  const row2 = (await page.locator("[data-testid=stock-grid] tbody tr").filter({ hasText: "E2E-ROPE-1" }).first().locator("td").allInnerTexts()).join(" ").replace(/\s+/g, " ");
+  if (/Jeddah Branch/i.test(head2) || !/\b7 7\b/.test(row2)) fail("stock", `grid: only Riyadh ticked → ${head2.replace(/\s+/g, " ")} | ${row2} (before: ${row})`);
+  else ok("stock by store: all stores side by side; ticking only Riyadh shows Riyadh 7 = total 7");
+  await page.click("[data-testid=stock-grid-all]");
+  await page.waitForURL(/all=1/, { timeout: 15000 }).catch(() => {});
+  if (!page.url().includes("all=1") || !(await page.locator("[data-testid=stock-grid] tbody tr").count())) fail("stock", "grid: all items on one page did not open");
+  else ok("stock by store: all items on one page (for the Excel export)");
+}
+// website-only offers: hold an item's website price until a day, then end it
+await page.goto(BASE + "/products/web-offers", { waitUntil: "networkidle" });
+await page.locator("#wh-codes").fill("E2E-ROPE-1\nNO-SUCH-CODE");
+await page.locator("#wh-until").fill(new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10));
+await page.locator("#wh-note").fill("web week e2e");
+await Promise.all([page.waitForURL(/ok=|err=/, { timeout: 20000 }), page.locator("[data-testid=web-hold-form] button").click()]);
+{
+  const said = await page.locator(".alert-ok, .alert-err").first().innerText().catch(() => "");
+  const list = (await page.locator("[data-testid=web-holds]").innerText()).replace(/\s+/g, " ");
+  if (!/Items held: 1/.test(said) || !/NO-SUCH-CODE/.test(said) || !/E2E-ROPE-1/.test(list) || !/web week e2e/.test(list)) fail("products", `website offers: ${said} | ${list.slice(0, 160)}`);
+  else ok("website-only offers: the item's website price is kept until the day chosen (unknown codes reported)");
+  await Promise.all([page.waitForURL(/ok=ended/, { timeout: 20000 }), page.locator('[data-testid=web-holds] button:text-is("End now")').first().click()]);
+  if (/E2E-ROPE-1/.test(await page.locator("[data-testid=web-holds]").innerText())) fail("products", "website offer did not end");
+  else ok("ending a website offer sends the portal's price again");
+}
+// branch shortages: the item missing at Dammam shows the stores that have it
+await page.goto(BASE + "/stock/shortages", { waitUntil: "networkidle" });
+await page.locator('form[action="/stock/shortages"] select[name=loc]').selectOption({ label: "Dammam Branch" });
+await page.locator('form[action="/stock/shortages"] input[name=q]').fill("e2e-rope-1");
+await Promise.all([page.waitForURL(/q=e2e/, { timeout: 15000 }), page.locator('form[action="/stock/shortages"] button').click()]);
+{
+  const el = await page.locator("[data-testid=shortage-elsewhere]").first().innerText().catch(() => "");
+  if (!/Jeddah Branch: 9/.test(el) || !/Riyadh Branch: 7/.test(el)) fail("stock", `shortages: other stores that have it → "${el}"`);
+  else ok("branch shortages: shows which other stores have the item (Jeddah Branch: 9 · Riyadh Branch: 7)");
+}
+// item activity: balance at the start, every move with the running balance, balance at the end
+await page.goto(BASE + "/stock/item?sku=E2E-ROPE-1&from=2000-01-01", { waitUntil: "networkidle" });
+await page.locator("#ia-loc").selectOption({ label: "Riyadh Branch" });
+await Promise.all([page.waitForURL(/loc=/, { timeout: 15000 }), page.locator('[data-testid=item-activity-form] button:text-is("Show")').click()]);
+{
+  const tot = (await page.locator("[data-testid=item-activity-totals]").innerText().catch(() => "")).replace(/\s+/g, " ");
+  const body = (await page.locator("[data-testid=item-activity]").innerText().catch(() => "")).replace(/\s+/g, " ");
+  if (!/Balance at the start\s*0/.test(tot) || !/Balance at the end\s*7\b/.test(tot) || !/Receipt/.test(body) || !/Write-off/.test(body)) fail("stock", `item activity: ${tot} | ${body.slice(0, 200)}`);
+  else ok("item activity (Riyadh): opening 0, every move with a running balance, closing 7");
+  await page.goto(BASE + `/stock/item?sku=E2E-ROPE-1&from=${new Date().toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`, { waitUntil: "networkidle" });
+}
+// stock log: dates and store filters
+await page.goto(BASE + "/stock-log?from=2000-01-01&to=2000-01-02", { waitUntil: "networkidle" });
+if ((await page.locator("table tbody tr").first().innerText()).match(/E2E/)) fail("stock log", "date filter shows moves outside the dates"); else ok("stock log: date filter");
 await page.goto(BASE + "/stock-log", { waitUntil: "networkidle" });
 const logTxt = await page.locator("table").first().innerText();
 for (const k of ["Receipt", "Transfer out", "Transfer in", "Write-off", "Count"]) if (!logTxt.includes(k)) fail("stock log", `missing ${k}`);
@@ -494,7 +563,7 @@ where = "condition";
   await page.goto(BASE + "/stock?q=e2e-rope", { waitUntil: "networkidle" });
   const after6 = await page.locator("table").first().innerText();
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
-  if ((await page.locator("[data-testid=defects-alert]").count()) || (await page.goto(BASE + "/stock?q=e2e-rope", { waitUntil: "networkidle" }), await page.locator("td[data-bad='1']").count()) || !/Riyadh Branch[\s\S]*\b6\b|\b6\b[\s\S]*Riyadh/.test(after6)) fail("condition", `after decisions: ${after6.replace(/\s+/g, " ").slice(0, 200)}`);
+  if ((await page.locator("[data-testid=defects-alert]").count()) || (await page.goto(BASE + "/stock?q=e2e-rope", { waitUntil: "networkidle" }), await page.locator("td[data-bad='1']").count()) || !/Riyadh Branch[\s\S]*\b6\b|\b6\b[\s\S]*Riyadh/i.test(after6)) fail("condition", `after decisions: ${after6.replace(/\s+/g, " ").slice(0, 200)}`);
   else ok("store settled: scrapped piece left the stock (Riyadh 6), no red balance, alert gone");
   const back = await stockDoc(page, "receipt", "E2E-ROPE-1", 1);
   if (!/Posted/.test(back)) fail("condition", `restore stock: ${back}`);
@@ -732,6 +801,7 @@ await page.goto(BASE + "/purchasing/suppliers", { waitUntil: "networkidle" });
   await Promise.all([page.waitForURL(/\/purchasing\/[0-9a-f-]{36}\?ok=1/, { timeout: 20000 }), page.click("[data-testid=po-save-ordered]")]);
   if (!/Ordered/.test(await page.locator("h1 + p, main").first().innerText())) fail("purchasing", "order not marked Ordered");
   else ok("purchasing: supplier in EGP, purchase order of 5 × 500 EGP (= 200 SAR at 0.08) saved as Ordered");
+  const poUrl = page.url().split("?")[0];
   const rc = page.locator("[data-testid=receive]");
   await rc.locator('input[aria-label="Qty E2E-SKU-001"]').fill("3");
   await page.locator("#rc-bill").fill("EG-INV-1");
@@ -753,6 +823,33 @@ await page.goto(BASE + "/purchasing/suppliers", { waitUntil: "networkidle" });
   const after = await page.locator("main").innerText();
   if (!/We owe: 1000\.00 EGP/.test(after) || !/We owe \(SAR\): 80\.00/.test(after)) fail("purchasing", `after paying 500 EGP: ${after.slice(0, 200)}`);
   else ok("pay the supplier 500 EGP: statement shows the payment, 1000 EGP (80 SAR) still owed");
+  // return 1 piece to the supplier: leaves the store, the supplier is owed 500 EGP less
+  await page.goto(poUrl, { waitUntil: "networkidle" });
+  await page.evaluate(() => document.querySelector("[data-testid=po-return]")?.setAttribute("open", ""));
+  const rt = page.locator("[data-testid=po-return]");
+  await rt.locator('input[aria-label="Return E2E-SKU-001"]').fill("5");
+  await rt.locator("[data-testid=return-now]").click();
+  await rt.locator("[role=status]").waitFor({ timeout: 20000 }).catch(() => {});
+  if (!/more than what was received/.test(await rt.locator("[role=status]").innerText().catch(() => ""))) fail("purchasing", "return: 5 of 3 received should be refused");
+  await rt.locator('input[aria-label="Return E2E-SKU-001"]').fill("1");
+  await page.locator("#pr-reason").fill("broken e2e");
+  await rt.locator("[data-testid=return-now]").click();
+  await page.waitForSelector("[data-testid=po-returns]", { timeout: 20000 }).catch(() => {});
+  const rets = (await page.locator("[data-testid=po-returns]").innerText().catch(() => "")).replace(/\s+/g, " ");
+  await page.goto(supUrl, { waitUntil: "networkidle" });
+  const afterRet = await page.locator("main").innerText();
+  if (!/R-\d+/.test(rets) || !/500\.00 EGP/.test(rets) || !/We owe: 500\.00 EGP/.test(afterRet) || !/Returned to supplier/.test(afterRet)) fail("purchasing", `return to supplier: ${rets} | ${afterRet.slice(0, 200)}`);
+  else ok("return to the supplier: more than received is refused; 1 piece back → stock document, supplier owed 500 EGP, on the statement");
+  // correct the price of the goods received: 500 → 400 EGP (3 received = 1200; payment 500; return 500 at the old price) → owed 200
+  await page.goto(poUrl, { waitUntil: "networkidle" });
+  await page.evaluate(() => document.querySelector("[data-testid=fix-price]")?.setAttribute("open", ""));
+  await page.locator('[data-testid=fix-price] input[name=unit_cost]').fill("400");
+  await Promise.all([page.waitForURL(/ok=1|err=/, { timeout: 20000 }), page.locator('[data-testid=fix-price] button').click()]);
+  const rcs2 = (await page.locator("[data-testid=po-receipts]").innerText().catch(() => "")).replace(/\s+/g, " ");
+  await page.goto(supUrl, { waitUntil: "networkidle" });
+  const afterFix = await page.locator("main").innerText();
+  if (!/1200\.00 EGP/.test(rcs2) || !/We owe: 200\.00 EGP/.test(afterFix)) fail("purchasing", `correct the price: ${rcs2} | ${afterFix.slice(0, 160)}`);
+  else ok("correct a received price (500 → 400 EGP): receipt 1200 EGP, supplier owed 200 EGP");
 }
 
 // China order from a real .xlsx with item pictures: each line shows its picture; nothing scrolls sideways
@@ -1037,6 +1134,10 @@ await page.waitForFunction(() => /E2E-ROPE-1/.test(document.querySelector("[data
 const csRow = await cs.locator("tbody tr").first().innerText().catch(() => "");
 if (!/E2E-ROPE-1/.test(csRow) || !/35\.00/.test(csRow)) fail("pos", `item finder: ${csRow}`);
 else ok("item finder: name contains + code ends with → the item, its price and stock here");
+await cs.locator("[data-testid=finder-tick]").first().check();
+if (!/Add ticked items \(1\)/.test(await cs.locator("[data-testid=finder-add-ticked]").innerText().catch(() => ""))) fail("pos", "item finder: ticking a row does not offer “Add ticked items (1)”");
+else ok("item finder: tick several items and add them together");
+await cs.locator('button:text-is("Clear ticks")').click();
 await cs.locator('select[aria-label="Code · Match"]').selectOption("starts");
 await page.waitForFunction(() => /No items match/.test(document.querySelector("[data-testid=column-search]")?.textContent ?? ""), null, { timeout: 15000 })
   .then(() => ok("item finder: code starts with (no match for the end of a code)")).catch(() => fail("pos", "item finder: starts with should not match the end of a code"));
@@ -1072,6 +1173,25 @@ await page.click('button:has-text("Pay SAR")');
 await page.waitForSelector(".alert-ok, .alert-err", { timeout: 20000 });
 const vipMsg = await page.locator(".alert-ok, .alert-err").first().innerText();
 if (!/Sale complete/.test(vipMsg)) fail("pos", `VIP sale: ${vipMsg}`); else ok("VIP sale accepted by the server at the level price");
+
+// hold a sale, start empty, resume it; see the item's stock in every store
+await scan("E2E-ROPE-1");
+await page.click("[data-testid=hold-sale]");
+await page.waitForFunction(() => !document.querySelector("main table tbody tr input"), null, { timeout: 10000 })
+  .then(() => ok("hold a sale: the cart empties for the next customer")).catch(() => fail("pos", "hold: the cart was not emptied"));
+await page.click("[data-testid=held-open]");
+{
+  const hl = await page.locator("[data-testid=held-list]").innerText().catch(() => "");
+  if (!/1 items · \d+\.\d\d/.test(hl)) fail("pos", `held sales list: ${hl.replace(/\s+/g, " ").slice(0, 160)}`);
+  await page.locator("[data-testid=held-resume]").first().click();
+  await page.waitForSelector('main table tbody td:has-text("E2E-ROPE-1")', { timeout: 10000 })
+    .then(() => ok("held sales list → resume brings the sale back to the cart")).catch(() => fail("pos", "resume: the held sale did not come back"));
+}
+await page.locator("[data-testid=stock-elsewhere]").first().click();
+await page.waitForFunction(() => /Riyadh Branch/.test(document.querySelector("[data-testid=stock-elsewhere-list]")?.textContent ?? ""), null, { timeout: 15000 })
+  .then(() => ok("cart line: stock of the item in every store")).catch(async () => fail("pos", `stock in every store: ${await page.locator("[data-testid=stock-elsewhere-list]").innerText().catch(() => "none")}`));
+if ((await page.locator("[data-testid=pay-methods] [data-paymethod]").count()) < 1) fail("pos", "payment method buttons missing"); else ok("payment method buttons (← → to move, Enter in the amount pays)");
+await page.click("[data-testid=hold-sale]"); // park it again so the shift's cash count below stays the same
 
 // quotation at the desk → collect at the cashier
 await page.click('button:text-is("Quotation")');
@@ -1110,8 +1230,17 @@ if (!/Sale complete/.test(cMsg)) fail("pos", `collect: ${cMsg}`); else ok("quota
 
 // return with receipt
 await page.click('button:text-is("Return")');
-await page.locator('input[placeholder*="Invoice number"]').fill(invoiceNo ?? "");
-await page.click('button:text-is("Find")');
+// find the receipt from the past receipts list (search by part of its number)
+await page.click("[data-testid=past-open]");
+await page.locator('[data-testid=past-receipts] input[placeholder*="Receipt no."]').fill((invoiceNo ?? "").slice(-4));
+await page.locator('[data-testid=past-receipts] button:text-is("Find")').click();
+await page.waitForSelector("[data-testid=past-list] button", { timeout: 15000 }).catch(() => {});
+{
+  const pl = await page.locator("[data-testid=past-list]").innerText().catch(() => "");
+  if (!pl.includes(invoiceNo ?? "-")) fail("pos", `past receipts: ${pl.replace(/\s+/g, " ").slice(0, 160)}`);
+  else ok("return screen: past receipts search finds the invoice");
+}
+await page.locator(`[data-testid=past-list] button:has-text("${invoiceNo}")`).first().click();
 await page.waitForSelector("table tbody tr", { timeout: 15000 });
 await page.locator("table tbody tr input").first().fill("1");
 await page.click('button:text-is("Refund")');
@@ -1155,6 +1284,116 @@ await page.locator('section >> button:text-is("Close shift")').click();
 await page.waitForSelector("text=Shift closed", { timeout: 15000 });
 const closeTxt = await page.locator(".alert-ok").first().innerText();
 if (!/Expected cash 195\.00/.test(closeTxt) || !/Difference 0\.00/.test(closeTxt)) fail("pos", `close: ${closeTxt}`); else ok("close shift: expected 195.00 (after the expense and the supplier payment) = counted, difference 0.00");
+
+// daily cash sheet: type the day blind → change it (no PIN yet: owner may) → set a PIN → wrong PIN refused → right PIN → month vs till
+where = "cash sheet";
+await page.goto(BASE + "/pos/cash-sheet", { waitUntil: "networkidle" });
+await page.locator("#cs-loc").selectOption({ label: "Riyadh Branch" });
+await Promise.all([page.waitForURL(/loc=/, { timeout: 15000 }), page.locator('form[action="/pos/cash-sheet"] button').click()]);
+{
+  const sheetUrl = page.url().split("&ok=")[0];
+  // open the clean page, type, send, and wait for this save's answer (ok=1 or err=…)
+  const send = async (fill) => {
+    await page.goto(sheetUrl, { waitUntil: "networkidle" });
+    await fill();
+    await Promise.all([page.waitForURL(/[?&](ok=1|err=)/, { timeout: 20000 }), page.locator("[data-testid=cash-sheet-form] button").last().click()]);
+    return { url: page.url(), msg: await page.locator(".alert-err, .alert-ok").first().innerText().catch(() => "") };
+  };
+  const blind = await page.locator("main").innerText();
+  if (/195/.test(blind) || /Till:/.test(blind)) fail("cash sheet", "the entry page shows the till's numbers (should be blind)");
+  const s1 = await send(() => page.locator("#cs-cash").fill("190"));
+  if (!s1.url.includes("ok=1")) fail("cash sheet", `save: ${s1.url}`); else ok("daily cash sheet: cashier types the day blind (the till's numbers are hidden)");
+  const s2 = await send(() => page.locator("#cs-cash").fill("195"));
+  if (!s2.url.includes("ok=1")) fail("cash sheet", `change without a PIN set (owner): ${s2.url}`);
+  await page.goto(BASE + "/pos/cash-sheet/month?" + sheetUrl.split("?")[1].replace(/&?day=[^&]*/, ""), { waitUntil: "networkidle" });
+  await page.locator('[data-testid=cash-sheet-pin] input[name=pin]').fill("4321");
+  await Promise.all([page.waitForURL(/ok=pin|err=/, { timeout: 20000 }), page.locator("[data-testid=cash-sheet-pin] button").click()]);
+  if (!page.url().includes("ok=pin")) fail("cash sheet", `set PIN: ${page.url()}`);
+  const month = (await page.locator("[data-testid=cash-sheet-month] tbody").innerText()).replace(/\s+/g, " ");
+  if (!/195\.00 195\.00 0\.00 195\.00 0\.00/.test(month)) fail("cash sheet", `month vs till: ${month.slice(0, 220)}`);
+  else ok("cash sheet month: typed 195.00 next to the till's expected 195.00, difference 0.00");
+  const w = await send(async () => { await page.locator("#cs-cash").fill("200"); await page.locator("#cs-pin").fill("1111"); });
+  const r = await send(async () => { await page.locator("#cs-cash").fill("195"); await page.locator("#cs-pin").fill("4321"); });
+  if (!/Wrong PIN/.test(w.msg) || !r.url.includes("ok=1")) fail("cash sheet", `PIN to change a saved day: wrong → "${w.msg}", right → ${r.url}`);
+  else ok("changing a saved day needs the branch's cash sheet PIN: wrong PIN refused, right PIN saves");
+}
+
+// permissions page: search box hides rows that don't match
+where = "permissions search";
+await page.goto(BASE + "/permissions?role=manager", { waitUntil: "networkidle" });
+{
+  const all = await page.locator("tr[data-perm]:visible").count();
+  await page.locator("[data-testid=perm-search]").fill("cash sheet");
+  const some = await page.locator("tr[data-perm]:visible").count();
+  if (!(some > 0 && some < all)) fail("permissions", `search: ${all} rows → ${some}`);
+  else ok(`permissions page search: "cash sheet" shows ${some} of ${all} permissions`);
+}
+// sales report: branches compared item by item
+await page.goto(BASE + "/sales/reports/sales?from=2020-01-01", { waitUntil: "networkidle" });
+{
+  const cmp = await page.locator("#branch-compare").innerText().catch(() => "");
+  if (!/compared item by item/i.test(cmp) || !/E2E-ROPE-1/.test(cmp)) fail("reports", `branches compared item by item: ${cmp.slice(0, 200)}`);
+  else ok("sales report: branches compared item by item (one column per branch)");
+}
+// activity log: plain names next to the codes
+await page.goto(BASE + "/audit", { waitUntil: "networkidle" });
+if (!/Sale at the till|Customer added|Item added/.test(await page.locator("table").first().innerText())) fail("audit", "activity log: actions not named in words");
+else ok("activity log: every action has a plain name (codes kept small underneath)");
+
+// staff evaluation: owner sets a target and a rating → a score (70% numbers + 30% rating)
+where = "evaluations";
+await page.goto(BASE + "/staff/evaluations", { waitUntil: "networkidle" });
+{
+  const ev = page.locator("[data-testid=evaluations]");
+  const first = ev.locator("tbody tr[data-person]").first();
+  if (!(await first.count())) fail("evaluations", "no staff listed for the branch");
+  else {
+    await first.locator('input[name^="t:"]').fill("100");
+    await first.locator('input[name^="r:"]').fill("80");
+    const who = await first.getAttribute("data-person");
+    await Promise.all([page.waitForURL(/ok=1|err=/, { timeout: 20000 }), ev.locator("[data-testid=eval-save]").click()]);
+    const row = page.locator(`[data-testid=evaluations] tbody tr[data-person="${who}"]`);
+    const total = Number(await row.locator("[data-testid=eval-total]").innerText().catch(() => "NaN"));
+    if (!page.url().includes("ok=1") || !(total >= 24 && total <= 100)) fail("evaluations", `save → ${page.url()} total ${total}`);
+    else ok(`staff evaluation: target + rating → score ${total} (70% numbers + 30% rating)`);
+  }
+}
+
+// staff page filters: by name/username and role, with a count and a clear link
+await page.goto(BASE + "/staff?q=cashier1", { waitUntil: "networkidle" });
+{
+  const cnt = await page.locator("[data-testid=staff-count]").innerText().catch(() => "");
+  const tbl = await page.locator("table").first().innerText();
+  if (!/^1 \/ \d+/.test(cnt.trim()) || !/cashier1/.test(tbl)) fail("staff", `filters: ${cnt} | ${tbl.slice(0, 120)}`);
+  else ok("staff page filters: name or username → 1 of all, with a clear-filters link");
+}
+// attendance: usual times on the employee → daily sheet fills them in; late check-in marks Late; early leave in minutes; official holiday
+where = "attendance";
+await page.goto(BASE + "/staff/employees", { waitUntil: "networkidle" });
+{
+  const form = page.locator("form:has(input[name=start_time])").first();
+  const who = (await form.locator("h2").innerText()).split("@")[0].trim();
+  await form.locator("input[name=start_time]").fill("09:00");
+  await form.locator("input[name=end_time]").fill("17:00");
+  await Promise.all([page.waitForURL(/ok=1|err=/, { timeout: 20000 }), form.locator("button.btn-primary").click()]);
+  await page.goto(BASE + "/staff/attendance/day", { waitUntil: "networkidle" });
+  const row = page.locator(`[data-testid=daily-attendance] tr[data-person="${who}"]`);
+  const usual = await row.locator('input[type=time]').first().inputValue().catch(() => "");
+  await row.locator('input[type=time]').first().fill("09:40");
+  await row.locator('input[type=time]').nth(1).fill("16:30");
+  const mark = await row.locator("select").inputValue();
+  const early = await row.locator("[data-testid=early-min]").innerText();
+  await page.click("[data-testid=daily-save]");
+  await page.waitForSelector("[data-testid=daily-attendance] [role=status]", { timeout: 20000 }).catch(() => {});
+  const said = await page.locator("[data-testid=daily-attendance] [role=status]").innerText().catch(() => "");
+  if (usual !== "09:00" || mark !== "late" || early.trim() !== "30" || !/Saved/i.test(said)) fail("attendance", `daily: usual=${usual} mark=${mark} early=${early} saved=${said}`);
+  else ok("daily attendance: usual time filled in; 09:40 marks Late; leaving 16:30 shows 30 min early leave (amber); saved");
+  await page.locator("#hol-name").fill("National Day e2e");
+  await Promise.all([page.waitForURL(/ok=1|err=/, { timeout: 20000 }), page.locator("[data-testid=holiday-form] button").click()]);
+  if (!/National Day e2e/.test(await page.locator("[data-testid=holiday-banner]").innerText().catch(() => ""))) fail("attendance", "official holiday not shown on its day");
+  else ok("official holiday added: shown on the day (no absence counted on it)");
+  await page.locator('[data-testid=holidays] button').first().click();
+}
 
 // sales list
 await page.goto(BASE + "/sales", { waitUntil: "networkidle" });
@@ -1234,8 +1473,8 @@ await page.goto(BASE + "/sales/reports", { waitUntil: "networkidle" });
   else ok("B2B report: the delivered order still owes 210.50");
   await page.goto(BASE + "/sales/reports/purchases", { waitUntil: "networkidle" });
   const pr = (await page.locator("[data-testid=purchases-by-supplier]").innerText().catch(() => "")).replace(/\s+/g, " ");
-  if (!/Nile Supplies E2E/.test(pr) || !/120\.00/.test(pr) || !/30\.00/.test(pr)) fail("reports", `purchases report: ${pr.slice(0, 200)}`);
-  else ok("purchases report: Nile Supplies — 120.00 received, 40 + 50 (paid at the till) paid, 30.00 still owed");
+  if (!/Nile Supplies E2E 96\.00 40\.00 90\.00 -34\.00/.test(pr)) fail("reports", `purchases report: ${pr.slice(0, 200)}`);
+  else ok("purchases report: Nile Supplies — 96.00 received (after the price fix), 40.00 returned, 40 + 50 (paid at the till) paid, −34.00 (paid ahead)");
 }
 
 // ---------------------------------------------------------------- 2. every page × desktop/phone × en/ar

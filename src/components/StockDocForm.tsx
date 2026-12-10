@@ -98,7 +98,7 @@ export function StockDocForm({ t, locale, kind, locations, destinations, default
       setMgr({ u: "", p: "" });
       clientId.current = newId();
     } else {
-      setMsg({ ok: false, text: (t.stock.errors as Record<string, string>)[r.error] ?? r.error });
+      setMsg({ ok: false, text: r.error.startsWith("not_enough_here:") ? `${t.stock.errors.not_enough_here} ${r.error.split(":")[1]}` : (t.stock.errors as Record<string, string>)[r.error] ?? r.error });
     }
   }
 
@@ -192,8 +192,8 @@ export function StockDocForm({ t, locale, kind, locations, destinations, default
       {approval && (
         <section className="card grid gap-4 border-amber-200 bg-amber-50 sm:grid-cols-2">
           <h2 className="card-title sm:col-span-2">{t.approval.title}</h2>
-          <div><label className="label">{t.approval.username}</label><input className="input" dir="ltr" autoCapitalize="none" value={mgr.u} onChange={(e) => setMgr({ ...mgr, u: e.target.value })} /></div>
-          <div><label className="label">{t.approval.pin}</label><input className="input" dir="ltr" type="password" inputMode="numeric" value={mgr.p} onChange={(e) => setMgr({ ...mgr, p: e.target.value })} /></div>
+          <div><label className="label">{t.approval.username}</label><input className="input" dir="ltr" autoCapitalize="none" autoComplete="off" name="approver-name" data-lpignore="true" data-1p-ignore="true" value={mgr.u} onChange={(e) => setMgr({ ...mgr, u: e.target.value })} /></div>
+          <div><label className="label">{t.approval.pin}</label><input className="input" dir="ltr" type="password" inputMode="numeric" autoComplete="one-time-code" name="approver-pin" data-lpignore="true" data-1p-ignore="true" value={mgr.p} onChange={(e) => setMgr({ ...mgr, p: e.target.value })} /></div>
         </section>
       )}
 

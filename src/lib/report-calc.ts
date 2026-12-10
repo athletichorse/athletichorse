@@ -62,3 +62,19 @@ export function totals(invs: RInvoice[]) {
   const g = groupInvoices(invs, () => "all")[0];
   return { invoices: invs.filter((i) => i.kind === "invoice").length, returns: invs.filter((i) => i.kind === "credit_note").length, gross: g?.gross ?? 0, net: g?.net ?? 0, vat: g?.vat ?? 0 };
 }
+
+/** Quantity of each item sold in each branch (returns subtract), best sellers overall first. */
+export function itemByBranch(invs: RInvoice[], lines: RLine[]): { variant_id: string; name: string; sku: string | null; per: Record<string, number>; total: number }[] {
+  const inv = new Map(invs.map((i) => [i.id, i]));
+  const m = new Map<string, { variant_id: string; name: string; sku: string | null; per: Record<string, number>; total: number }>();
+  for (const l of lines) {
+    const i = inv.get(l.invoice_id);
+    if (!i) continue;
+    const q = sign(i) * Number(l.qty);
+    const row = m.get(l.variant_id) ?? { variant_id: l.variant_id, name: l.name, sku: l.sku, per: {}, total: 0 };
+    row.per[i.location_id] = Math.round(((row.per[i.location_id] ?? 0) + q) * 1000) / 1000;
+    row.total = Math.round((row.total + q) * 1000) / 1000;
+    m.set(l.variant_id, row);
+  }
+  return [...m.values()].sort((a, b) => b.total - a.total);
+}

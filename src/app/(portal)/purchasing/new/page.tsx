@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 /** New purchase order, or change one (?id=) while nothing has been received. */
 export default async function NewPurchasePage({ searchParams }: { searchParams: Promise<{ id?: string; supplier?: string }> }) {
   await requirePermission("purchasing.view");
+  await requirePermission("purchasing.tab_orders");
   const me = await requirePermission("purchasing.edit");
   const { t, locale } = await getDict();
   const P = t.purchasing;

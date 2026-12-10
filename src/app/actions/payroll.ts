@@ -9,7 +9,7 @@ import { audit } from "@/lib/audit";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONEY = /^\d{1,9}(\.\d{1,2})?$/;
 const MONTH = /^\d{4}-\d{2}-01$/;
-const STATUSES = ["present", "late", "absent", "unexcused", "leave", "off"] as const;
+const STATUSES = ["present", "late", "absent", "unexcused", "leave", "off", "half_day", "sick"] as const;
 type Res = { ok: true } | { ok: false; error: string };
 const sqlErr = (m: string) => (m.match(/(payroll_locked|commission_locked|already_paid|not_approved|not_found|bad_month|The shift is not open)/)?.[1] ?? m);
 
@@ -25,10 +25,14 @@ export async function saveEmployeeAction(form: FormData) {
   const rateRaw = String(form.get("commission_rate") ?? "0").trim().replace(/\s/g, "");
   const rate = /^\d+\/\d+$/.test(rateRaw) ? Number(rateRaw.split("/")[0]) / Number(rateRaw.split("/")[1]) : rateRaw.endsWith("%") ? Number(rateRaw.slice(0, -1)) / 100 : Number(rateRaw || "0");
   if (salary === null || hours === null || Number(hours) <= 0 || reg === null || food === null || !Number.isFinite(rate) || rate < 0 || rate >= 1) return back("bad_value");
+  const time = (k: string) => { const v = String(form.get(k) ?? "").trim(); return /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null; };
+  const restRaw = String(form.get("rest_day") ?? ""), rest = /^[0-6]$/.test(restRaw) ? Number(restRaw) : null;
+  const leave = num("annual_leave_days", /^\d{1,3}(\.5)?$/) ?? "21";
   const { error } = await db().from("employees").upsert({
     profile_id: id, monthly_salary: salary, daily_hours: hours, commission_rate: Math.round(rate * 1_000_000) / 1_000_000,
     commission_scope: form.get("commission_scope") === "all" ? "all" : "own", regularity_bonus: reg, food_allowance: food,
-    is_salesperson: form.get("is_salesperson") === "on", bank_account: String(form.get("bank_account") ?? "").slice(0, 60), active: form.get("active") !== "off", updated_at: new Date().toISOString(),
+    is_salesperson: form.get("is_salesperson") === "on", bank_account: String(form.get("bank_account") ?? "").slice(0, 60),
+    start_time: time("start_time"), end_time: time("end_time"), rest_day: rest, annual_leave_days: leave, active: form.get("active") !== "off", updated_at: new Date().toISOString(),
   });
   if (error) return back(error.message);
   await audit(s.id, "employee.update", "profile", id, { salary, rate });
@@ -52,7 +56,7 @@ export async function saveAttendanceAction(rows: { profileId: string; day: strin
 }
 
 export async function addAdvanceAction(form: FormData) {
-  const s = await assertPermission("staff.payroll_edit");
+  const s = await assertPermission("staff.payroll_pay");
   const back = (e?: string) => redirect(`/staff/advances${e ? `?err=${encodeURIComponent(e)}` : "?ok=1"}`);
   const who = String(form.get("profile_id") ?? ""), amount = String(form.get("amount") ?? "").trim(), inst = String(form.get("installment") ?? "").trim();
   if (!UUID.test(who) || !MONEY.test(amount) || !MONEY.test(inst) || Number(amount) <= 0 || Number(inst) <= 0) return back("bad_value");
@@ -64,7 +68,7 @@ export async function addAdvanceAction(form: FormData) {
 }
 
 export async function addAdjustmentAction(form: FormData) {
-  const s = await assertPermission("staff.payroll_edit");
+  const s = await assertPermission("staff.payroll_pay");
   const back = (e?: string) => redirect(`/staff/advances${e ? `?err=${encodeURIComponent(e)}` : "?ok=1"}`);
   const who = String(form.get("profile_id") ?? ""), amount = String(form.get("amount") ?? "").trim(), month = `${String(form.get("month") ?? "")}-01`;
   const kind = form.get("kind") === "deduction" ? "deduction" : "bonus";
@@ -99,7 +103,7 @@ export async function setSheetStatusAction(sheet: "payroll" | "commission", mont
 /** Pay one line from the drawer (your open shift) or the bank. */
 export async function payLineAction(sheet: "payroll" | "commission", month: string, profileId: string, via: "drawer" | "bank"): Promise<Res> {
   const s = await requireStaff();
-  if (!s.perms.has("staff.payroll_edit")) return { ok: false, error: "forbidden" };
+  if (!s.perms.has("staff.payroll_pay")) return { ok: false, error: "forbidden" };
   if (!MONTH.test(month) || !UUID.test(profileId)) return { ok: false, error: "bad_request" };
   let shiftId: string | null = null;
   if (via === "drawer") {
@@ -111,4 +115,79 @@ export async function payLineAction(sheet: "payroll" | "commission", month: stri
   if (error) return { ok: false, error: sqlErr(error.message) };
   revalidatePath(`/staff/${sheet}`);
   return { ok: true };
+}
+
+/** Change an advance in place (amount, monthly instalment, note). */
+export async function updateAdvanceAction(form: FormData) {
+  const s = await assertPermission("staff.payroll_pay");
+  const back = (e?: string) => redirect(`/staff/advances${e ? `?err=${encodeURIComponent(e)}` : "?ok=1"}`);
+  const id = String(form.get("id") ?? ""), amount = String(form.get("amount") ?? "").trim(), inst = String(form.get("installment") ?? "").trim();
+  if (!UUID.test(id) || !MONEY.test(amount) || !MONEY.test(inst) || Number(amount) <= 0 || Number(inst) <= 0) return back("bad_value");
+  const { data: was } = await db().from("advances").select("profile_id, amount, installment, note").eq("id", id).maybeSingle();
+  if (!was) return back("not_found");
+  const note = String(form.get("note") ?? "").slice(0, 200);
+  const { error } = await db().from("advances").update({ amount, installment: inst, note }).eq("id", id);
+  if (error) return back(error.message);
+  await audit(s.id, "advance.update", "profile", was.profile_id, { from: { amount: String(was.amount), installment: String(was.installment), note: was.note }, to: { amount, installment: inst, note } });
+  revalidatePath("/staff/advances");
+  back();
+}
+
+/** Remove an advance, a bonus or a deduction entered by mistake. */
+export async function deletePayItemAction(form: FormData) {
+  const s = await assertPermission("staff.payroll_pay");
+  const back = (e?: string) => redirect(`/staff/advances${e ? `?err=${encodeURIComponent(e)}` : "?ok=1"}`);
+  const id = String(form.get("id") ?? ""), table = form.get("what") === "adjustment" ? "pay_adjustments" : "advances";
+  if (!UUID.test(id)) return back("bad_request");
+  const { data: was } = await db().from(table).select("*").eq("id", id).maybeSingle();
+  if (!was) return back("not_found");
+  const { error } = await db().from(table).delete().eq("id", id);
+  if (error) return back(error.message);
+  await audit(s.id, table === "advances" ? "advance.delete" : "pay.adjustment_delete", "profile", was.profile_id, { amount: String(was.amount), note: was.note });
+  revalidatePath("/staff/advances");
+  back();
+}
+
+export type DailyRow = { profileId: string; status: string; checkIn: string; checkOut: string; overtime: string };
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const AWAY = ["absent", "unexcused", "leave", "off", "sick"];
+
+/** Daily attendance: one day, everyone. Away marks keep no times; a check-in time marks the person at work. */
+export async function saveDailyAttendanceAction(day: string, rows: DailyRow[]): Promise<Res> {
+  const s = await assertPermission("staff.salespeople");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { ok: false, error: "bad_value" };
+  const all = [...STATUSES] as string[];
+  const out = [];
+  for (const r of (Array.isArray(rows) ? rows : []).slice(0, 500)) {
+    if (!UUID.test(r.profileId) || !all.includes(r.status)) continue;
+    const away = AWAY.includes(r.status);
+    const cin = !away && TIME.test(r.checkIn) ? r.checkIn : null, cout = !away && TIME.test(r.checkOut) ? r.checkOut : null;
+    if (!/^\d{1,2}(\.\d{1,2})?$/.test(String(r.overtime || "0"))) return { ok: false, error: "bad_value" };
+    out.push({ profile_id: r.profileId, day, status: r.status, check_in: cin, check_out: cout, overtime_hours: away ? "0" : r.overtime || "0", updated_by: s.id, updated_at: new Date().toISOString() });
+  }
+  if (out.length) {
+    const { error } = await db().from("attendance").upsert(out);
+    if (error) return { ok: false, error: error.message };
+  }
+  await audit(s.id, "attendance.day", "attendance", null, { day, people: out.length });
+  revalidatePath("/staff/attendance");
+  revalidatePath("/staff/attendance/day");
+  return { ok: true };
+}
+
+/** Official holidays: add or remove a day. */
+export async function holidayAction(form: FormData) {
+  const s = await assertPermission("staff.payroll_edit");
+  const day = String(form.get("day") ?? ""), name = String(form.get("name") ?? "").trim().slice(0, 80);
+  const back = (q: string) => redirect(`/staff/attendance/day?day=${encodeURIComponent(day)}&${q}`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return back("err=bad_value");
+  if (form.get("remove") === "1") await db().from("holidays").delete().eq("day", day);
+  else {
+    if (!name) return back("err=bad_value");
+    const { error } = await db().from("holidays").upsert({ day, name, created_by: s.id });
+    if (error) return back("err=bad_value");
+  }
+  await audit(s.id, form.get("remove") === "1" ? "holiday.remove" : "holiday.add", "holiday", day, { name });
+  revalidatePath("/staff/attendance/day");
+  back("ok=1");
 }

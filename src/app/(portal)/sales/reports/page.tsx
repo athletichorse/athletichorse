@@ -30,7 +30,7 @@ export default async function ReportsHub() {
       { key: "commission", href: "/staff/commission", perm: "staff.payroll" }, { key: "attendance", href: "/staff/attendance", perm: "staff.salespeople" },
     ] },
     { key: "stock", cards: [
-      { key: "itemHistory", href: "/sales/reports/sales#history" }, { key: "stockLog", href: "/stock-log", perm: "stock.log" },
+      { key: "itemHistory", href: "/stock/item", perm: "stock.view" }, { key: "stockLog", href: "/stock-log", perm: "stock.log" },
       { key: "shortages", href: "/stock/shortages", perm: "stock.view" }, { key: "stockValue", href: "/stock", perm: "stock.view" },
       { key: "condition", href: "/stock/condition/report", perm: "stock.view" },
     ] },

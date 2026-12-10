@@ -1,3 +1,4 @@
+import PermSearch from "@/components/PermSearch";
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
@@ -57,9 +58,10 @@ export default async function PermissionsPage({ searchParams }: { searchParams: 
 
       {showForm && (
         <form action={tab === "role" ? saveRolePermissionsAction : saveUserPermissionsAction} className="space-y-4">
+          <PermSearch placeholder={t.perms.search} noneLabel={t.perms.searchNone} />
           {tab === "role" ? <input type="hidden" name="role" value={role} /> : <input type="hidden" name="user_id" value={person!.id} />}
           {Object.entries(PERMISSION_GROUPS).map(([g, keys]) => (
-            <div key={g} className="card overflow-x-auto p-0">
+            <div key={g} className="card overflow-x-auto p-0" data-perm-group={g}>
               <h2 className="px-5 pt-5 pb-3 font-semibold text-gray-900">{t.perms.groups[g as keyof typeof t.perms.groups]}</h2>
               <table className="table" data-export={g === "pos" ? "" : undefined}>
                 <thead><tr><th>{t.perms.permission}</th><th>{t.perms.default}</th><th className="no-print"></th></tr></thead>
@@ -68,7 +70,7 @@ export default async function PermissionsPage({ searchParams }: { searchParams: 
                     const cur = ov.has(k) ? (ov.get(k) ? "1" : "0") : "";
                     const locked = k === "permissions.edit" && me.role !== "owner";
                     return (
-                      <tr key={k}>
+                      <tr key={k} data-perm={`${t.perms.keys[k]} ${k} ${t.perms.groups[g as keyof typeof t.perms.groups]}`}>
                         <td className="cell-title">{t.perms.keys[k]}<div className="text-xs text-gray-400" dir="ltr">{k}</div></td>
                         <td data-label={t.perms.default}>{baseline.has(k) ? `✓ ${t.perms.allow}` : `✗ ${t.perms.deny}`}</td>
                         <td data-label={t.perms.permission} className="no-print">

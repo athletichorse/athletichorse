@@ -27,3 +27,13 @@ describe("sales reports", () => {
     expect(byItem(invs, lines).map((r) => [r.variant_id, r.qty, r.gross])).toEqual([["v2", 2, 230], ["v1", 0, 0]]);
   });
 });
+
+import { itemByBranch } from "@/lib/report-calc";
+describe("branches compared item by item", () => {
+  it("adds sales and subtracts returns per branch", () => {
+    const inv = (id: string, loc: string, kind: "invoice" | "credit_note" = "invoice") => ({ id, kind, issued_at: "", location_id: loc, salesperson_id: null, customer_id: null, gross_total: 0, net_total: 0, vat_total: 0 });
+    const line = (invoice_id: string, variant_id: string, qty: number) => ({ invoice_id, variant_id, name: variant_id, sku: variant_id, qty, gross: 0, net: 0 });
+    const r = itemByBranch([inv("1", "A"), inv("2", "B"), inv("3", "A", "credit_note")], [line("1", "rope", 3), line("2", "rope", 2), line("3", "rope", 1), line("2", "bit", 5)]);
+    expect(r.map((x) => [x.variant_id, x.per, x.total])).toEqual([["rope", { A: 2, B: 2 }, 4], ["bit", { B: 5 }, 5]].sort((a, b) => (b[2] as number) - (a[2] as number)));
+  });
+});

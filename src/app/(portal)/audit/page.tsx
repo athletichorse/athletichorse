@@ -1,3 +1,4 @@
+import { activityDetails, activityLabel } from "@/lib/activity-labels";
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
@@ -32,10 +33,10 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
               {rows.length === 0 && <tr><td colSpan={4} className="py-10 text-center text-gray-500">{t.audit.none}</td></tr>}
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="cell-title font-mono text-xs" dir="ltr">{r.action}</td>
+                  <td className="cell-title">{activityLabel(r.action, locale)}<div className="font-mono text-[11px] text-gray-400" dir="ltr">{r.action}</div></td>
                   <td data-label={t.audit.when} className="text-xs text-gray-500 whitespace-nowrap">{formatDateTime(new Date(r.at), locale)}</td>
                   <td data-label={t.audit.who}>{who(r.user_id)}</td>
-                  <td data-label={t.audit.details} className="max-w-md truncate font-mono text-xs text-gray-600" dir="ltr">{JSON.stringify(r.details)}</td>
+                  <td data-label={t.audit.details} className="max-w-md truncate text-xs text-gray-600" title={activityDetails(r.details)}>{activityDetails(r.details)}</td>
                 </tr>
               ))}
             </tbody>

@@ -28,8 +28,8 @@ const fail = (where, what) => {
   if (!problems.has(k)) { problems.set(k, 1); console.log(`  ✗ ${k}`); }
 };
 
-const ROUTES = ["/", "/products", "/products/new", "/products/groups", "/products/levels", "/products/labels", "/staff", "/staff/employees", "/staff/attendance",
-  "/staff/payroll", "/staff/commission", "/staff/advances", "/staff/slips", "/locations", "/company", "/company/backup", "/permissions", "/upload", "/pos", "/pos/shifts", "/pos/day", "/pos/expense-types",
+const ROUTES = ["/", "/products", "/products/new", "/products/groups", "/products/levels", "/products/labels", "/products/web-offers", "/staff", "/staff/employees", "/staff/attendance", "/staff/attendance/day", "/staff/breaks", "/staff/evaluations",
+  "/staff/payroll", "/staff/commission", "/staff/advances", "/staff/slips", "/locations", "/company", "/company/backup", "/permissions", "/upload", "/pos", "/pos/shifts", "/pos/day", "/pos/cash-sheet", "/pos/cash-sheet/month", "/pos/expense-types",
   "/stock", "/stock/new?kind=receipt", "/stock/new?kind=transfer", "/stock/new?kind=count", "/stock/new?kind=write_off", "/stock/docs", "/stock/count",
   "/stock/requests", "/stock/requests/quick", "/stock/shortages", "/stock/condition", "/stock/condition/report", "/stock/defects", "/sales", "/sales?tab=returns", "/sales?tab=website", "/sales?tab=quotes", "/sales/reports", "/sales/reports/sales", "/sales/reports/analysis", "/sales/reports/invoices", "/sales/reports/treasury", "/sales/reports/b2b", "/sales/reports/purchases", "/sales/orders", "/sales/collections", "/sales/b2b", "/sales/b2b/new", "/purchasing", "/purchasing/new", "/purchasing/suppliers", "/purchasing/china", "/purchasing/china/new", "/purchasing/expenses", "/purchasing/expenses/plan", "/sales/reports/finance", "/marketing", "/marketing/campaigns", "/customers",
   "/stock-log", "/audit", "/audit/hours", "/audit/devices"];

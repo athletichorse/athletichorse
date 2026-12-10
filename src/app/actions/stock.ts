@@ -23,6 +23,8 @@ export type StockDocInput = {
   reason?: string;
   /** a restock request this transfer answers */
   requestId?: string;
+  /** made without internet (already happened): the "no stock below zero" switch does not stop it */
+  offline?: boolean;
 };
 const WRITE_OFF_REASONS = ["damaged", "lost", "waste", "expired", "other"] as const;
 export type StockDocResult = { ok: true; docNo: number; duplicate: boolean } | { ok: false; error: string };
@@ -63,10 +65,14 @@ export async function postStockDocAction(input: StockDocInput): Promise<StockDoc
     p: {
       client_id: input.clientId, kind, location_id: input.locationId, to_location_id: kind === "transfer" ? input.toLocationId : null,
       lines: clean, note: String(input.note ?? "").slice(0, 500), reason: kind === "write_off" ? input.reason : null,
-      user_id: staff.id, approved_by: approverId, request_id: kind === "transfer" && UUID.test(String(input.requestId)) ? input.requestId : null,
+      user_id: staff.id, approved_by: approverId, request_id: kind === "transfer" && UUID.test(String(input.requestId)) ? input.requestId : null, offline: input.offline === true,
     },
   });
-  if (error) return { ok: false, error: /reason_required|bad_target/.test(error.message) ? error.message.match(/reason_required|bad_target/)![0] : error.message };
+  if (error) {
+    const left = error.message.match(/not_enough_stock: (-?[\d.]+)/);
+    if (left) return { ok: false, error: `not_enough_here:${Number(left[1])}` };
+    return { ok: false, error: /reason_required|bad_target/.test(error.message) ? error.message.match(/reason_required|bad_target/)![0] : error.message };
+  }
   if (!data?.duplicate) await audit(staff.id, `stock.${kind}`, "stock_doc", String(data.doc_id), { doc_no: data.doc_no, lines: clean.length, approved_by: approverId });
   if (!data?.duplicate) {
     const vids = clean.map((l) => l.variant_id);
@@ -205,4 +211,15 @@ export async function finderAction(filters: FinderFilter[], opts: { locationId: 
       supplier: r.supplier ?? "", factory: r.factory ?? "",
     })),
   };
+}
+
+/** Stock of one item at every store this person may look at (the till's "stock elsewhere"). */
+export async function variantStockAction(variantId: string, locale: "ar" | "en" = "en"): Promise<{ name: string; qty: number }[]> {
+  const s = await requireStaff();
+  if (!UUID.test(String(variantId)) || !["stock.view", "pos.collect", "pos.desk", "pos.quick_sale"].some((k) => s.perms.has(k as PermissionKey))) return [];
+  const [{ data: lv }, { data: locs }] = await Promise.all([
+    db().from("stock_levels").select("location_id, qty").eq("variant_id", variantId).neq("qty", 0),
+    db().from("locations").select("id, code, name_en, name_ar").eq("active", true).order("code"),
+  ]);
+  return (locs ?? []).map((l) => ({ name: String((locale === "ar" && l.name_ar) || l.name_en), qty: Number(lv?.find((x) => x.location_id === l.id)?.qty ?? 0) })).filter((x) => x.qty !== 0);
 }

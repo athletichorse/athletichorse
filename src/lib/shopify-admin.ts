@@ -51,9 +51,18 @@ export type PriceRow = { shopify_product_id: string | number; shopify_variant_id
  * One update per product. While a sale runs (price < list price) the website shows the
  * list price crossed out (compareAtPrice); otherwise compareAtPrice is cleared.
  */
+/** A price under this (SAR) is never sent to the website: it is almost surely a typing mistake (e.g. 1 instead of 100). */
+export const MIN_WEBSITE_PRICE = 5;
+/** The price to send, or null when it must not be sent (too low or not a number). */
+export function websitePrice(price: string | number): string | null {
+  const n = Number(price);
+  return Number.isFinite(n) && n >= MIN_WEBSITE_PRICE ? n.toFixed(2) : null;
+}
+
 export function buildPriceUpdates(rows: PriceRow[]) {
   const by = new Map<string, { productId: string; variants: { id: string; price: string; compareAtPrice: string | null }[] }>();
   for (const r of rows) {
+    if (websitePrice(r.price) === null) continue; // never send a price under the minimum
     const pid = gid("Product", r.shopify_product_id);
     const e = by.get(pid) ?? { productId: pid, variants: [] };
     const onSale = Number(r.price) < Number(r.list_price);

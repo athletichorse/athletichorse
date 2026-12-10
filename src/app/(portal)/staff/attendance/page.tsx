@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
@@ -25,7 +26,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const { data: people } = ids.length ? await db().from("profiles").select("id, full_name").in("id", ids).order("full_name") : { data: [] };
   return (
     <>
-      <PageHeader title={`${t.pay.tabs.attendance} · ${month.slice(0, 7)}`} subtitle={t.pay.attendanceHint} t={t} filename={`attendance-${month.slice(0, 7)}`} />
+      <PageHeader title={`${t.pay.tabs.attendance} · ${month.slice(0, 7)}`} subtitle={t.pay.attendanceHint} t={t} filename={`attendance-${month.slice(0, 7)}`}>
+        <Link href="/staff/attendance/day" className="btn-primary no-print" data-testid="daily-link">{t.pay.att.dailyLink}</Link>
+      </PageHeader>
       <form className="no-print mb-4 flex gap-2" action="/staff/attendance"><input type="month" name="month" defaultValue={month.slice(0, 7)} className="input w-auto" dir="ltr" /><button className="btn-ghost">{t.reports.show}</button></form>
       {(people ?? []).length === 0 ? <p className="card text-sm text-gray-500">{t.pay.none}</p> : (
         <AttendanceSheet t={t} month={month} days={days} people={(people ?? []).map((p) => ({ id: p.id, name: p.full_name }))}

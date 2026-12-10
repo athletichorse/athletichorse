@@ -31,8 +31,8 @@ function compare(n: number, op: FinderOp, v: string): boolean {
  * contains / equals; numbers: = > ≥ < ≤). Shows the first 100 and how many match. Tap a row to add;
  * with "ask the quantity" on, a quantity box comes first.
  */
-export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, browse = false }: {
-  t: Dict; locale: Locale; locationId: string | null; onPick?: (h: VariantHit, qty?: string) => void; onClose: () => void; off?: OfflineTill;
+export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, browse = false, linkBase }: {
+  t: Dict; locale: Locale; locationId: string | null; onPick?: (h: VariantHit, qty?: string) => void; onClose: () => void; off?: OfflineTill; linkBase?: string;
   /** look-up only (stock by store): no "add", no quantity box, items with no stock shown too */
   browse?: boolean;
 }) {
@@ -44,6 +44,9 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
   const [res, setRes] = useState<{ total: number; rows: ColumnHit[]; canCost: boolean } | null>(null);
   const [offline, setOffline] = useState(false);
   const [pending, setPending] = useState<{ hit: ColumnHit; qty: string } | null>(null);
+  const [ticked, setTicked] = useState<Map<string, ColumnHit>>(new Map());
+  const tick = (h: ColumnHit, on: boolean) => setTicked((m) => { const n = new Map(m); if (on) n.set(h.variantId, h); else n.delete(h.variantId); return n; });
+  const addTicked = () => { for (const h of ticked.values()) onPick?.(h); setTicked(new Map()); };
   const seq = useRef(0);
   const first = useRef<HTMLInputElement>(null);
 
@@ -123,15 +126,23 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
         </div>
       )}
 
+      {!browse && ticked.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn-primary" onClick={addTicked} data-testid="finder-add-ticked">{C.addTicked.replace("{n}", String(ticked.size))}</button>
+          <button type="button" className="btn-ghost" onClick={() => setTicked(new Map())}>{C.clearTicked}</button>
+        </div>
+      )}
       {res && res.rows.length === 0 && <p className="text-sm text-gray-500">{C.none}</p>}
       {res && res.rows.length > 0 && (
         <div className="max-h-[28rem] overflow-y-auto">
           <table className="table">
-            <thead><tr>{cols.map((k) => <th key={k}>{label(k)}</th>)}{!browse && <th></th>}</tr></thead>
+            <thead><tr>{!browse && <th className="w-8"><input type="checkbox" aria-label={C.tickAll} className="h-4 w-4 accent-[var(--brand)]" data-testid="finder-tick-all"
+              checked={res.rows.length > 0 && res.rows.every((h) => ticked.has(h.variantId))} onChange={(e) => { const on = e.target.checked; setTicked((m) => { const n = new Map(m); for (const h of res.rows) { if (on) n.set(h.variantId, h); else n.delete(h.variantId); } return n; }); }} /></th>}{cols.map((k) => <th key={k}>{label(k)}</th>)}{!browse && <th></th>}</tr></thead>
             <tbody>
               {res.rows.map((h) => (
                 <tr key={h.variantId} className={browse ? "" : "cursor-pointer hover:bg-gray-50"} onClick={() => choose(h)}>
-                  <td data-label={C.code} dir="ltr" className="font-mono text-xs">{h.sku ?? "—"}</td>
+                  {!browse && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`${C.tick} ${h.sku ?? h.name}`} className="h-4 w-4 accent-[var(--brand)]" checked={ticked.has(h.variantId)} onChange={(e) => tick(h, e.target.checked)} data-testid="finder-tick" /></td>}
+                  <td data-label={C.code} dir="ltr" className="font-mono text-xs">{linkBase && h.sku ? <a href={`${linkBase}${encodeURIComponent(h.sku)}`} className="text-[var(--brand)] underline">{h.sku}</a> : h.sku ?? "—"}</td>
                   <td data-label={C.name} className="cell-title font-medium">{h.name}</td>
                   <td data-label={C.options}>{h.options || "—"}</td>
                   <td data-label={C.group}>{h.group || "—"}</td>

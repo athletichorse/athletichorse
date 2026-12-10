@@ -25,6 +25,7 @@ export function buildSections(t: Dict, perms: Perms, role?: Role): Section[] {
         { label: t.menu.pos, href: "/pos" },
         ...(perms.has("pos.past_shifts") ? [{ label: t.pos.extra.pastShifts, href: "/pos/shifts" }] : []),
         ...(any(perms, "pos.past_shifts", "pos.shift") ? [{ label: t.pos.extra.endOfDay, href: "/pos/day" }] : []),
+        ...(any(perms, "pos.cash_sheet_entry", "pos.cash_sheet_month") ? [{ label: t.cashSheet.title, href: "/pos/cash-sheet" }] : []),
         ...(perms.has("settings.edit") ? [{ label: t.pos.expenses.manageTypes, href: "/pos/expense-types" }] : []),
       ],
     },
@@ -37,6 +38,7 @@ export function buildSections(t: Dict, perms: Perms, role?: Role): Section[] {
         ...(perms.has("stock.requests") ? [{ label: t.stock.flow.tabs.requests, href: "/stock/requests" }] : []),
         { label: t.stock.flow.tabs.stock, href: "/stock" },
         { label: t.stock.flow.tabs.shortages, href: "/stock/shortages" },
+        { label: t.itemActivity.open, href: "/stock/item" },
         ...(any(perms, "stock.condition", "stock.view") ? [{ label: t.cond.tab, href: "/stock/condition" }] : []),
         ...(perms.has("stock.defects") ? [{ label: t.cond.defectsTab, href: "/stock/defects" }] : []),
         ...(perms.has("stock.log") ? [{ label: t.menu.stockLog, href: "/stock-log" }] : []),
@@ -44,16 +46,23 @@ export function buildSections(t: Dict, perms: Perms, role?: Role): Section[] {
       ],
     },
     {
-      key: "purchasing", label: t.menu.purchasing, href: "/purchasing", icon: "purchasing", match: ["/purchasing"],
+      key: "purchasing", label: t.menu.purchasing, href: perms.has("purchasing.view") && perms.has("purchasing.tab_orders") ? "/purchasing" : perms.has("purchasing.view") && perms.has("purchasing.tab_china") ? "/purchasing/china" : perms.has("purchasing.view") && perms.has("purchasing.tab_suppliers") ? "/purchasing/suppliers" : "/purchasing/expenses", icon: "purchasing", match: ["/purchasing"],
       show: !till && any(perms, "purchasing.view", "purchasing.expenses"),
       tabs: [
-        ...(perms.has("purchasing.view") ? [{ label: t.purchasing.title, href: "/purchasing" }, { label: t.cn.title, href: "/purchasing/china" }, { label: t.purchasing.suppliers, href: "/purchasing/suppliers" }] : []),
+        ...(perms.has("purchasing.view") && perms.has("purchasing.tab_orders") ? [{ label: t.purchasing.title, href: "/purchasing" }] : []),
+        ...(perms.has("purchasing.view") && perms.has("purchasing.tab_china") ? [{ label: t.cn.title, href: "/purchasing/china" }] : []),
+        ...(perms.has("purchasing.view") && perms.has("purchasing.tab_suppliers") ? [{ label: t.purchasing.suppliers, href: "/purchasing/suppliers" }] : []),
         ...(perms.has("purchasing.expenses") ? [{ label: t.expenses.title, href: "/purchasing/expenses" }] : []),
       ],
     },
-    {
+    // till staff given website orders: a short Sales menu with only the website orders and order follow-up
+    till ? {
+      key: "sales", label: t.orders.title, href: "/sales/orders", icon: "sales", match: ["/sales/orders", "/sales/collections"],
+      show: perms.has("sales.website_orders"),
+      tabs: [{ label: t.orders.title, href: "/sales/orders" }, { label: t.collections.title, href: "/sales/collections" }],
+    } : {
       key: "sales", label: t.menu.sales, href: "/sales", icon: "sales", match: ["/sales"],
-      show: !till && any(perms, "sales.view", "sales.b2b"),
+      show: any(perms, "sales.view", "sales.b2b"),
       tabs: [
         ...(perms.has("sales.view") ? [{ label: t.menu.sales, href: "/sales" }] : []),
         ...(perms.has("sales.b2b") ? [{ label: t.b2b.title, href: "/sales/b2b" }] : []),
@@ -76,6 +85,7 @@ export function buildSections(t: Dict, perms: Perms, role?: Role): Section[] {
         { label: t.menu.products, href: "/products" },
         ...(perms.has("products.edit") ? [{ label: t.products.groups, href: "/products/groups" }, { label: t.levels.title, href: "/products/levels" }] : []),
         ...(perms.has("products.labels") ? [{ label: t.products.labels.title, href: "/products/labels" }] : []),
+        ...(perms.has("products.edit") ? [{ label: t.webOffers.title, href: "/products/web-offers" }] : []),
         ...(perms.has("upload.import") ? [{ label: t.menu.upload, href: "/upload" }] : []),
       ],
     },
@@ -86,11 +96,12 @@ export function buildSections(t: Dict, perms: Perms, role?: Role): Section[] {
     },
     {
       key: "staff", label: t.menu.staff, href: "/staff", icon: "staff", match: ["/staff", "/permissions", "/audit"],
-      show: !till && any(perms, "staff.view", "staff.payroll", "staff.salespeople", "permissions.edit", "audit.view"),
+      show: !till && any(perms, "staff.view", "staff.payroll", "staff.salespeople", "staff.evaluations", "staff.evaluation_targets", "permissions.edit", "audit.view"),
       tabs: [
         ...(perms.has("staff.view") ? [{ label: T.staff, href: "/staff" }] : []),
         ...(perms.has("staff.payroll_edit") ? [{ label: T.employees, href: "/staff/employees" }] : []),
-        ...(perms.has("staff.salespeople") ? [{ label: T.attendance, href: "/staff/attendance" }] : []),
+        ...(perms.has("staff.salespeople") ? [{ label: T.attendance, href: "/staff/attendance" }, { label: t.breaks.title, href: "/staff/breaks" }] : []),
+        ...(any(perms, "staff.evaluations", "staff.evaluation_targets") ? [{ label: t.evaluations.title, href: "/staff/evaluations" }] : []),
         ...(perms.has("staff.payroll") ? [{ label: T.payroll, href: "/staff/payroll" }, { label: T.commission, href: "/staff/commission" }, { label: T.advances, href: "/staff/advances" }] : []),
         ...(perms.has("permissions.edit") ? [{ label: t.nav.permissions, href: "/permissions" }] : []),
         ...(perms.has("audit.view") ? [{ label: t.menu.audit, href: "/audit" }] : []),

@@ -2,13 +2,14 @@ import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
 import { PageHeader } from "@/components/PageHeader";
-import { createLevelAction, saveLevelAction } from "@/app/actions/levels";
+import { createLevelAction, fillLevelByPercentAction, saveLevelAction } from "@/app/actions/levels";
 
 export const dynamic = "force-dynamic";
 
 /** Price levels (e.g. Wholesale, VIP): several prices per item; a customer is put on one level. */
-export default async function PriceLevelsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
-  await requirePermission("products.edit");
+export default async function PriceLevelsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; filled?: string }> }) {
+  const me = await requirePermission("products.edit");
+  const canCost = me.perms.has("products.view_cost");
   const { t } = await getDict();
   const L = t.levels;
   const sp = await searchParams;
@@ -21,12 +22,12 @@ export default async function PriceLevelsPage({ searchParams }: { searchParams: 
     counts.set(l.id, count ?? 0);
   }
   const { count: onLevel } = await db().from("customer_details").select("customer_id", { count: "exact", head: true }).not("price_level_id", "is", null);
-  const err = sp.err === "duplicate" ? L.duplicate : sp.err === "name" ? L.nameEn : sp.err;
+  const err = sp.err === "duplicate" ? L.duplicate : sp.err === "name" ? L.nameEn : sp.err === "percent" ? L.pct.bad : sp.err;
   return (
     <>
       <PageHeader title={L.title} subtitle={L.subtitle} t={t} filename="price-levels" />
       {err && <p className="alert-err">{err}</p>}
-      {sp.ok && <p className="alert-ok">{t.saved}</p>}
+      {sp.ok && <p className="alert-ok">{t.saved}{sp.filled ? ` · ${L.pct.filled}: ${Number(sp.filled)}` : ""}</p>}
       <div className="card mb-6 overflow-hidden p-0">
         <div className="overflow-x-auto">
           <table className="table" data-export>
@@ -54,6 +55,19 @@ export default async function PriceLevelsPage({ searchParams }: { searchParams: 
         </div>
         <p className="px-5 py-3 text-sm text-gray-600">{t.customers.title}: {onLevel ?? 0}</p>
       </div>
+      {(levels ?? []).length > 0 && (
+        <form action={fillLevelByPercentAction} className="card no-print mb-6 grid max-w-3xl gap-4 sm:grid-cols-4" data-testid="level-percent">
+          <h2 className="card-title sm:col-span-4">{L.pct.title}</h2>
+          <p className="hint sm:col-span-4">{L.pct.hint}</p>
+          <div><label className="label" htmlFor="lp-level">{L.level}</label>
+            <select id="lp-level" name="id" className="input">{(levels ?? []).map((l) => <option key={l.id} value={l.id}>{l.name_ar ? `${l.name_en} · ${l.name_ar}` : l.name_en}</option>)}</select></div>
+          <div><label className="label" htmlFor="lp-basis">{L.pct.basis}</label>
+            <select id="lp-basis" name="basis" className="input"><option value="sale">{L.pct.offSale}</option>{canCost && <option value="cost">{L.pct.onCost}</option>}</select></div>
+          <div><label className="label" htmlFor="lp-pct">%</label><input id="lp-pct" name="percent" className="input" dir="ltr" inputMode="decimal" required /></div>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="replace" className="h-4 w-4 accent-[var(--brand)]" />{L.pct.replace}</label>
+          <div className="flex justify-end sm:col-span-4"><button className="btn-primary">{L.pct.go}</button></div>
+        </form>
+      )}
       <form action={createLevelAction} className="card no-print grid max-w-3xl gap-4 sm:grid-cols-3">
         <h2 className="card-title sm:col-span-3">{L.add}</h2>
         <div><label className="label">{L.nameEn}</label><input name="name_en" className="input" required /></div>

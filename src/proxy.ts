@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { SESSION_ONLY_COOKIE, sessionOnly } from "@/lib/session-cookie";
 
 /** Refreshes the Supabase session cookie on each request. No data access here. */
 export async function proxy(request: NextRequest) {
@@ -14,7 +15,8 @@ export async function proxy(request: NextRequest) {
       setAll: (list) => {
         for (const { name, value } of list) request.cookies.set(name, value);
         response = NextResponse.next({ request });
-        for (const { name, value, options } of list) response.cookies.set(name, value, options);
+        const temp = request.cookies.get(SESSION_ONLY_COOKIE)?.value === "1"; // "Remember me" was off
+        for (const { name, value, options } of list) response.cookies.set(name, value, temp ? sessionOnly(options) : options);
       },
     },
   });

@@ -14,6 +14,7 @@ export const dynamic = "force-dynamic";
 /** One supplier: details, statement (goods received, payments, balance), orders, and paying them. */
 export default async function SupplierPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   const me = await requirePermission("purchasing.view");
+  await requirePermission("purchasing.tab_suppliers");
   const { t } = await getDict();
   const P = t.purchasing;
   const { id } = await params;
@@ -69,7 +70,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                 <tr key={i}>
                   <td className="cell-title">{r.on_date}</td>
                   <td data-label={P.entry}>
-                    {r.kind === "receipt" ? P.receiptEntry : P.paymentEntry}
+                    {r.kind === "receipt" ? P.receiptEntry : r.kind === "return" ? P.ret.entry : P.paymentEntry}
                     {r.order_id && poNo.get(r.order_id) && <> · <Link href={`/purchasing/${r.order_id}`} className="underline" dir="ltr">PO-{poNo.get(r.order_id)}</Link></>}
                     {r.ref && <span className="text-gray-500" dir="ltr"> · {r.ref}</span>}
                   </td>

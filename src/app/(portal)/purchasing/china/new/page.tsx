@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
 /** New China order (the CNY rate starts from Purchases → Exchange rates). */
 export default async function NewChinaOrder({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   await requirePermission("purchasing.view");
+  await requirePermission("purchasing.tab_china");
   const me = await requirePermission("purchasing.edit");
   const { t, locale } = await getDict();
   const [{ data: sups }, { data: locs }, { data: fx }] = await Promise.all([
