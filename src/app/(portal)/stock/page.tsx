@@ -1,6 +1,7 @@
 import { ItemFinderButton } from "@/components/ItemFinderButton";
 import { ScanIntoForm } from "@/components/ScanIntoForm";
 import Link from "next/link";
+import { LinkSelect } from "@/components/LinkSelect";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
@@ -47,6 +48,13 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const tab = (id: string, label: string) => (
     <Link key={id} href={href({ loc: id, page: 1 })} className={`rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap ${loc === id ? "bg-[var(--brand)] text-white" : "border border-[var(--line)] bg-white text-gray-700 hover:bg-gray-50"}`}>{label}</Link>
   );
+  const storeOpts = [...(seeAll ? [{ id: "all", label: t.stock.allLocations }] : []), ...mine.map((l) => ({ id: l.id, label: locale === "ar" ? l.name_ar : l.name_en || l.name_ar }))];
+  const storePicker = (
+    <div className="no-print mb-3">
+      <LinkSelect label={t.stock.location} value={href({ loc: loc ?? "", page: 1 })} testId="store-select" options={storeOpts.map((o) => ({ href: href({ loc: o.id, page: 1 }), label: o.label }))} />
+      <div className="hidden flex-wrap gap-2 pb-1 sm:flex">{storeOpts.map((o) => tab(o.id, o.label))}</div>
+    </div>
+  );
 
   // all stores: one row per item, one column per store (tick which stores to show and total)
   if (loc === "all") {
@@ -87,10 +95,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
             <Link key={k} href={k === "count" ? `/stock/count?loc=${docLoc}` : `/stock/new?kind=${k}&loc=${docLoc}`} className={`${i === 0 ? "btn-primary" : "btn-ghost"} no-print`}>{k === "count" ? t.stock.flow.countSheet : k === "transfer" ? t.stock.flow.send : t.stock[k]}</Link>
           ))}
         </PageHeader>
-        <div className="no-print mb-3 flex flex-wrap gap-2 pb-1">
-          {seeAll && tab("all", t.stock.allLocations)}
-          {mine.map((l) => tab(l.id, locale === "ar" ? l.name_ar : l.name_en || l.name_ar))}
-        </div>
+        {storePicker}
         <form className="card no-print mb-4" action="/stock" data-testid="stock-grid-form">
           <input type="hidden" name="loc" value="all" />
           <div className="mb-3 flex flex-wrap gap-2">
@@ -172,10 +177,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         <Link href="/stock/docs?status=in_transit" className="alert-ok no-print block font-medium">🚚 {incoming} {t.stock.flow.incoming} →</Link>
       )}
 
-      <div className="no-print mb-3 flex flex-wrap gap-2 pb-1">
-        {seeAll && tab("all", t.stock.allLocations)}
-        {mine.map((l) => tab(l.id, locale === "ar" ? l.name_ar : l.name_en || l.name_ar))}
-      </div>
+      {storePicker}
       <div className="no-print mb-4 flex flex-wrap gap-2">
         <form className="flex min-w-0 flex-1 gap-2" action="/stock">
           <input type="hidden" name="loc" value={loc} />
