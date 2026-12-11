@@ -19,6 +19,7 @@ const en: Dict = {
   comingSoon: "Coming soon — this screen will be added in a later update.",
   forbidden: "You don't have permission for this page.",
   nav: {
+    more: "More", back: "Back", pages: "Pages in this section", quick: "Quick actions", account: "Account", language: "Language",
     main: "Menu",
     admin: "Administration",
     company: "Company details",

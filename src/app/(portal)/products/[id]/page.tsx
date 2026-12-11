@@ -166,7 +166,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         </fieldset>
 
         {canEdit && (
-          <div className="no-print sticky bottom-4 flex justify-end">
+          <div className="no-print sticky bottom-24 flex justify-end sm:bottom-4">
             <button className="btn-primary shadow-lg">{t.products.saveAll}</button>
           </div>
         )}

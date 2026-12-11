@@ -45,7 +45,7 @@ async function checkPage(page, path, label) {
 }
 
 const browser = await chromium.launch();
-const ROUTES = ["/", "/products", "/products/new", "/products/groups", "/products/levels", "/staff", "/locations", "/company", "/company/backup", "/permissions", "/upload", "/pos", "/stock", "/stock/new?kind=receipt", "/stock/new?kind=transfer", "/stock/new?kind=count", "/sales", "/sales/reports", "/sales/reports/sales", "/sales/reports/analysis", "/sales/reports/invoices", "/sales/reports/treasury", "/sales/reports/b2b", "/sales/reports/purchases", "/sales/orders", "/sales/collections", "/sales/b2b", "/sales/b2b/new", "/purchasing", "/purchasing/new", "/purchasing/suppliers", "/purchasing/china", "/purchasing/china/new", "/purchasing/expenses", "/purchasing/expenses/plan", "/sales/reports/finance", "/marketing", "/marketing/campaigns", "/sales?tab=returns", "/sales?tab=website", "/sales?tab=quotes", "/pos/shifts", "/pos/day", "/pos/cash-sheet", "/pos/cash-sheet/month", "/pos/expense-types", "/stock/docs", "/stock/count", "/stock/requests", "/stock/requests/quick", "/stock/shortages", "/stock/condition", "/stock/condition/report", "/stock/defects", "/stock/map", "/products/labels", "/products/web-offers", "/staff/employees", "/staff/attendance", "/staff/attendance/day", "/staff/breaks", "/staff/evaluations", "/staff/payroll", "/staff/commission", "/staff/advances", "/audit/hours", "/audit/devices", "/customers", "/stock-log", "/audit"];
+const ROUTES = ["/", "/products", "/products/new", "/products/groups", "/products/levels", "/staff", "/locations", "/company", "/company/backup", "/permissions", "/upload", "/pos", "/stock", "/stock/new?kind=receipt", "/stock/new?kind=transfer", "/stock/new?kind=count", "/sales", "/sales/reports", "/sales/reports/sales", "/sales/reports/analysis", "/sales/reports/invoices", "/sales/reports/treasury", "/sales/reports/b2b", "/sales/reports/purchases", "/sales/orders", "/sales/collections", "/sales/b2b", "/sales/b2b/new", "/purchasing", "/purchasing/new", "/purchasing/suppliers", "/purchasing/china", "/purchasing/china/new", "/purchasing/expenses", "/purchasing/expenses/plan", "/sales/reports/finance", "/marketing", "/marketing/campaigns", "/sales?tab=returns", "/sales?tab=website", "/sales?tab=quotes", "/pos/shifts", "/pos/day", "/pos/cash-sheet", "/pos/cash-sheet/month", "/pos/expense-types", "/stock/docs", "/stock/count", "/stock/requests", "/stock/requests/quick", "/stock/shortages", "/stock/condition", "/stock/condition/report", "/stock/defects", "/stock/map", "/more", "/products/labels", "/products/web-offers", "/staff/employees", "/staff/attendance", "/staff/attendance/day", "/staff/breaks", "/staff/evaluations", "/staff/payroll", "/staff/commission", "/staff/advances", "/audit/hours", "/audit/devices", "/customers", "/stock-log", "/audit"];
 
 // ---------------------------------------------------------------- 1. setup + flows (desktop, English)
 console.log("\n== Setup and main flows (desktop, English)");
@@ -1680,13 +1680,35 @@ for (const [device, opts] of [["desktop", { viewport: { width: 1280, height: 900
     // the 8 main sections: all on screen, each opens its page and is highlighted there
     w = `${device}/${lang} menu`;
     await p.goto(BASE + "/");
-    const keys = await p.$$eval("[data-testid=sections] a", (as) => as.map((a) => a.getAttribute("data-section")));
-    if (keys.join(",") !== "pos,stock,purchasing,sales,marketing,products,customers,staff") fail(w, `main sections are ${keys.join(",")}`);
-    for (const k of keys) {
-      await p.click(`[data-testid=sections] a[data-section=${k}]`);
-      await p.waitForFunction((key) => document.querySelector(`[data-testid=sections] a[data-section=${key}]`)?.getAttribute("aria-current") === "page", k, { timeout: 30000 }).catch(() => fail(w, `${k} not highlighted after opening it`));
+    if (device === "phone") {
+      // phones: bar at the bottom (Home, 3 sections, More); More lists every section; each opens with its name on top
+      const bar = await p.$$eval("[data-testid=bottom-nav] a", (as) => as.map((a) => a.getAttribute("data-section")));
+      if (bar.join(",") !== "home,pos,stock,products,more") fail(w, `bottom bar is ${bar.join(",")}`);
+      const quick = await p.locator("[data-testid=quick-actions] a").count();
+      if (quick < 4) fail(w, `home quick actions: ${quick}`);
+      await p.goto(BASE + "/more", { waitUntil: "networkidle" });
+      const keys = await p.$$eval("[data-testid=more-sections] a", (as) => as.map((a) => a.getAttribute("data-section")));
+      if (keys.join(",") !== "pos,stock,purchasing,sales,marketing,products,customers,staff") fail(w, `More lists ${keys.join(",")}`);
+      for (const k of keys) {
+        await p.goto(BASE + "/more", { waitUntil: "networkidle" });
+        await p.click(`[data-testid=more-sections] a[data-section=${k}]`);
+        await p.waitForFunction((key) => document.querySelector("[data-testid=phone-section]")?.getAttribute("data-section") === key, k, { timeout: 30000 }).catch(() => fail(w, `${k}: its name not shown on top after opening it`));
+      }
+      // the section's pages: one button → a list from the bottom → open another page
+      await p.goto(BASE + "/stock", { waitUntil: "networkidle" });
+      await p.click("[data-testid=tab-picker]");
+      await p.locator("[data-testid=tab-sheet]").waitFor({ timeout: 10000 }).catch(() => fail(w, "pages list did not open"));
+      await Promise.all([p.waitForURL(/\/stock\/shortages/, { timeout: 30000 }).catch(() => fail(w, "picking a page from the list did not open it")), p.click('[data-testid=tab-sheet] a[href="/stock/shortages"]')]);
+      ok(`${device}/${lang}: bottom bar, More (8 sections) and the section's pages list work`);
+    } else {
+      const keys = await p.$$eval("[data-testid=sections] a", (as) => as.map((a) => a.getAttribute("data-section")));
+      if (keys.join(",") !== "pos,stock,purchasing,sales,marketing,products,customers,staff") fail(w, `main sections are ${keys.join(",")}`);
+      for (const k of keys) {
+        await p.click(`[data-testid=sections] a[data-section=${k}]`);
+        await p.waitForFunction((key) => document.querySelector(`[data-testid=sections] a[data-section=${key}]`)?.getAttribute("aria-current") === "page", k, { timeout: 30000 }).catch(() => fail(w, `${k} not highlighted after opening it`));
+      }
+      ok(`${device}/${lang}: 8 main sections open their pages`);
     }
-    ok(`${device}/${lang}: 8 main sections open their pages`);
     ok(`${device}/${lang}: ${ROUTES.length + 1} pages checked`);
     await c.close();
   }
