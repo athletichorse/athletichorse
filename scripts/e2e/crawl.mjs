@@ -642,8 +642,12 @@ await eForm.locator('input[name="addr_country"]').fill("Saudi Arabia");
 await eForm.locator('input[name="addr_postal"]').fill("12345");
 await eForm.locator('input[name="addr_additional"]').fill("6789");
 await Promise.all([page.waitForURL(/ok=1|err=/, { waitUntil: "commit" }), eForm.locator('button:text-is("Save")').click()]);
+// saved → back on the customer list it was opened from, "Saved" shown; open the customer again to see it
+await page.waitForURL((u) => u.pathname === "/customers", { timeout: 20000 }).catch(() => {});
+if (new URL(page.url()).pathname !== "/customers") fail("customers", `after saving a customer: still on ${page.url()}`);
+await page.goto(customerUrl, { waitUntil: "networkidle" });
 const cAfter = await page.locator("main").innerText();
-if (!/Saved/.test(cAfter) || !/5%/.test(cAfter)) fail("customers", `edit customer: ${cAfter.slice(0, 200)}`);
+if (!/5%/.test(cAfter)) fail("customers", `edit customer: ${cAfter.slice(0, 200)}`);
 else ok("edit a customer from their page (usual discount 5%)");
 const biz = await page.locator("[data-testid=customer-business]").innerText().catch(() => "");
 for (const w of ["300000000000003", "1010123456", "1234", "King Fahd Road", "Al Olaya", "Riyadh", "12345", "6789", "Saudi Arabia"]) if (!biz.includes(w)) fail("customers", `business details missing "${w}"`);
@@ -656,6 +660,8 @@ else ok("wrong postal code refused with a clear message");
 await eForm.locator('input[name="discount_pct"]').fill("0");
 await page.locator("form#edit").locator('input[name="addr_postal"]').fill("12345");
 await page.locator("form#edit").locator('button:text-is("Save")').click(); // back to no discount (the till tests use this customer)
+await page.waitForURL((u) => u.pathname === "/customers", { timeout: 20000 }).catch(() => {});
+await page.goto(customerUrl, { waitUntil: "networkidle" });
 await page.waitForFunction(() => /\b0%/.test(document.querySelector("main")?.innerText ?? ""), null, { timeout: 15000 }).catch(() => fail("customers", "discount not set back to 0"));
 
 // audit
