@@ -32,11 +32,11 @@ export default async function PortalLayout({ children }: { children: React.React
         user={{ name: staff.fullName, role: t.roles[staff.role] }}
         locale={locale}
         settings={settings}
-        labels={{ home: t.menu.home, logout: t.logout, sections: t.nav.main }}
+        labels={{ home: t.menu.home, logout: t.logout, sections: t.nav.main, more: t.nav.more, back: t.nav.back, pages: t.nav.pages }}
         logout={logoutAction}
       />
       <div>
-        <main className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
+        <main className="mx-auto max-w-6xl px-4 pt-4 pb-28 sm:py-6 lg:px-8 lg:py-8">
           {/* A4 / PDF: logo and company on every printed page (not on the 80 mm receipt) */}
           <header className="print-header mb-4 items-center justify-between border-b border-black pb-2 text-[11px] text-black">
             {/* eslint-disable-next-line @next/next/no-img-element */}

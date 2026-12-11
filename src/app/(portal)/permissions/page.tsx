@@ -87,7 +87,7 @@ export default async function PermissionsPage({ searchParams }: { searchParams: 
               </table>
             </div>
           ))}
-          <div className="no-print sticky bottom-4 flex justify-end"><button className="btn-primary shadow-lg">{t.save}</button></div>
+          <div className="no-print sticky bottom-24 flex justify-end sm:bottom-4"><button className="btn-primary shadow-lg">{t.save}</button></div>
         </form>
       )}
     </>

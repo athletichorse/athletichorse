@@ -37,8 +37,8 @@ export function PrintMenu({ t, filename = "export" }: { t: Dict; filename?: stri
   const item = "block w-full px-4 py-2 text-start text-sm hover:bg-gray-100";
   return (
     <div className="no-print relative inline-block">
-      <button className="btn-ghost" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        🖨 {t.print.menu}
+      <button className="btn-ghost px-3 sm:px-4" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t.print.menu} title={t.print.menu}>
+        🖨<span className="hidden sm:inline">{t.print.menu}</span>
       </button>
       {open && (
         <div className="absolute end-0 z-30 mt-1 w-48 overflow-hidden rounded-lg border bg-white shadow-lg" onClick={() => setOpen(false)}>

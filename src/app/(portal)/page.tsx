@@ -4,6 +4,7 @@ import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
 import { riyadhDate } from "@/lib/time";
 import { Overview, type OverviewLoc } from "@/components/Overview";
+import { QuickActions } from "@/components/QuickActions";
 import { dueList, type Recurring } from "@/lib/recurring";
 
 export default async function Home() {
@@ -78,6 +79,7 @@ export default async function Home() {
   }
   return (
     <>
+    <QuickActions t={t} me={s} />
     {faulty > 0 && (
       <p className="alert-err no-print mb-4 flex flex-wrap items-center gap-3" data-testid="defects-alert">
         <span className="flex-1">⚠️ <span dir="ltr">{faulty}</span> {t.cond.defects.alert}</span>
