@@ -470,6 +470,7 @@ const en: Dict = {
     confirmText: "Hello {name}, thank you for your order {order} ({total}). Please reply to confirm the order and the delivery address.",
     trackingText: "Hello {name}, your order {order} is on its way with {courier}. Tracking number: {waybill}",
   },
+  unsaved: { title: "Save your changes?", body: "You changed things on this page and did not save them.", save: "Save", discard: "Don't save", stay: "Stay on this page" },
   supplierItems: {
     title: "This supplier's items", item: "Item", main: "Main supplier", makeMain: "Make main", remove: "Remove", none: "No items linked yet.",
     pasteCodes: "Paste item codes (one per line or with spaces)", link: "Link these codes", search: "Search items by name or code", find: "Find",

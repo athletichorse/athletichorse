@@ -209,6 +209,7 @@ where = "product edit";
 await page.goto(BASE + "/products?f=missing");
 await page.locator("tbody a").first().click();
 await page.waitForLoadState("networkidle");
+const editUrl = page.url().split("?")[0];
 await page.fill('input[name="name_ar"]', "منتج تجريبي");
 const firstSku = page.locator('input[name^="sku:"]').first();
 await firstSku.fill("E2E-SKU-001");
@@ -220,6 +221,10 @@ await page.fill("#lg-cbm", "0.05");
 await page.fill("#lg-cp", "18");
 await Promise.all([page.waitForURL(/ok=1|err=/, { waitUntil: "commit", timeout: 30000 }), page.click("text=Save changes")]);
 if (page.url().includes("err=")) fail("product edit", decodeURIComponent(page.url().split("err=")[1]));
+// saved → back on the list it was opened from; open the item again to see what was saved
+await page.waitForURL((u) => u.pathname === "/products", { timeout: 20000 }).catch(() => {});
+if (!page.url().includes("err=")) await page.goto(editUrl, { waitUntil: "networkidle" });
+if (page.url().includes("err=")) {}
 else if ((await page.locator('input[name^="sku:"]').first().inputValue()) !== "E2E-SKU-001") fail("product edit", "SKU not saved");
 else if ((await page.inputValue("#lg-bin")) !== "A-03-2" || (await page.inputValue("#lg-upc")) !== "10" || (await page.inputValue("#lg-cbm")) !== "0.05" || (await page.inputValue("#lg-cp")) !== "18") fail("product edit", "storage & buying fields not saved");
 else ok("edit a website product: Arabic name, SKU, cost, shelf A-03-2, 10 per carton, 0.05 CBM, China price 18");
@@ -637,8 +642,12 @@ await eForm.locator('input[name="addr_country"]').fill("Saudi Arabia");
 await eForm.locator('input[name="addr_postal"]').fill("12345");
 await eForm.locator('input[name="addr_additional"]').fill("6789");
 await Promise.all([page.waitForURL(/ok=1|err=/, { waitUntil: "commit" }), eForm.locator('button:text-is("Save")').click()]);
+// saved → back on the customer list it was opened from, "Saved" shown; open the customer again to see it
+await page.waitForURL((u) => u.pathname === "/customers", { timeout: 20000 }).catch(() => {});
+if (new URL(page.url()).pathname !== "/customers") fail("customers", `after saving a customer: still on ${page.url()}`);
+await page.goto(customerUrl, { waitUntil: "networkidle" });
 const cAfter = await page.locator("main").innerText();
-if (!/Saved/.test(cAfter) || !/5%/.test(cAfter)) fail("customers", `edit customer: ${cAfter.slice(0, 200)}`);
+if (!/5%/.test(cAfter)) fail("customers", `edit customer: ${cAfter.slice(0, 200)}`);
 else ok("edit a customer from their page (usual discount 5%)");
 const biz = await page.locator("[data-testid=customer-business]").innerText().catch(() => "");
 for (const w of ["300000000000003", "1010123456", "1234", "King Fahd Road", "Al Olaya", "Riyadh", "12345", "6789", "Saudi Arabia"]) if (!biz.includes(w)) fail("customers", `business details missing "${w}"`);
@@ -651,6 +660,8 @@ else ok("wrong postal code refused with a clear message");
 await eForm.locator('input[name="discount_pct"]').fill("0");
 await page.locator("form#edit").locator('input[name="addr_postal"]').fill("12345");
 await page.locator("form#edit").locator('button:text-is("Save")').click(); // back to no discount (the till tests use this customer)
+await page.waitForURL((u) => u.pathname === "/customers", { timeout: 20000 }).catch(() => {});
+await page.goto(customerUrl, { waitUntil: "networkidle" });
 await page.waitForFunction(() => /\b0%/.test(document.querySelector("main")?.innerText ?? ""), null, { timeout: 15000 }).catch(() => fail("customers", "discount not set back to 0"));
 
 // audit
@@ -1436,6 +1447,55 @@ await page.goto(BASE + "/purchasing/suppliers", { waitUntil: "networkidle" });
     if (!/E2E-ROPE-1/.test(items) || !/E2E-02-1/.test(where)) fail("warehouse map", `item: ${items.slice(0, 120)} | ${where}`);
     else ok("warehouse map: item put on place E2E-02-1, and finding its code shows that place");
   }
+}
+
+// after saving, back to where you came from: the list with the same search and scroll position, "Saved" shown
+where = "return after save";
+await page.goto(BASE + "/products?q=E2E-ROPE", { waitUntil: "networkidle" });
+{
+  await page.evaluate(() => window.scrollTo(0, 120));
+  await page.waitForTimeout(300);
+  await Promise.all([page.waitForURL(/\/products\/[0-9a-f-]{36}/, { timeout: 15000 }), page.locator('main a[href^="/products/"]').filter({ hasText: /rope/i }).first().click()]);
+  await page.waitForLoadState("networkidle");
+  await page.locator('button:text-is("Save changes")').click();
+  await page.waitForURL((u) => u.pathname === "/products" && u.search.includes("q=E2E-ROPE"), { timeout: 20000 }).catch(() => {});
+  const toast = await page.locator("[data-testid=saved-toast]").innerText({ timeout: 5000 }).catch(() => "");
+  const u = new URL(page.url());
+  if (u.pathname !== "/products" || u.searchParams.get("q") !== "E2E-ROPE" || !/Saved/.test(toast)) fail("return after save", `after saving the item: ${page.url()} toast=${toast}`);
+  else ok("after saving an item: back on the product list with the same search, \"Saved\" shown");
+}
+
+// leaving a page with unsaved changes asks: save, don't save, or stay
+where = "unsaved changes";
+{
+  await page.goto(ropeUrl, { waitUntil: "networkidle" });
+  const nameAr = page.locator('input[name="name_ar"]');
+  const leave = () => page.evaluate(() => { const a = [...document.querySelectorAll('a[href="/customers"]')][0]; a?.click(); return !!a; });
+  await nameAr.fill("حبل قفز معدّل");
+  await leave();
+  const shown = await page.locator("[data-testid=unsaved-dialog]").isVisible({ timeout: 5000 }).catch(() => false);
+  await page.click("[data-testid=unsaved-stay]").catch(() => {});
+  await page.waitForTimeout(500);
+  const stayed = new URL(page.url()).pathname === new URL(ropeUrl).pathname && (await nameAr.inputValue()) === "حبل قفز معدّل";
+  if (!shown || !stayed) fail("unsaved changes", `question shown=${shown}, stayed with the change=${stayed} (${page.url()})`);
+  else ok("unsaved changes: leaving asks first; \"Stay\" keeps the page and what was typed");
+  await leave();
+  await page.click("[data-testid=unsaved-save]");
+  await page.waitForURL((u) => u.pathname === "/customers", { timeout: 30000 }).catch(() => {});
+  const wentOn = new URL(page.url()).pathname === "/customers";
+  await page.goto(ropeUrl, { waitUntil: "networkidle" });
+  const kept = await nameAr.inputValue();
+  if (!wentOn || kept !== "حبل قفز معدّل") fail("unsaved changes", `save then go: at ${page.url()}, saved name=${kept}`);
+  else ok("unsaved changes: \"Save\" saves the change, then opens the page you clicked");
+  await nameAr.fill("شيء لن يُحفظ");
+  await leave();
+  await page.click("[data-testid=unsaved-discard]");
+  await page.waitForURL((u) => u.pathname === "/customers", { timeout: 20000 }).catch(() => {});
+  await page.goto(ropeUrl, { waitUntil: "networkidle" });
+  if ((await nameAr.inputValue()) !== "حبل قفز معدّل") fail("unsaved changes", "\"Don't save\" saved anyway");
+  else ok("unsaved changes: \"Don't save\" leaves without saving");
+  await nameAr.fill("حبل قفز تجريبي");
+  await Promise.all([page.waitForURL(/ok=1|err=/, { timeout: 30000 }), page.click("text=Save changes")]);
 }
 
 // staff page filters: by name/username and role, with a count and a clear link
