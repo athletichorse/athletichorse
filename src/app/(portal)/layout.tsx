@@ -9,6 +9,8 @@ import { buildSections } from "@/components/menu";
 import { TILL_ROLES } from "@/lib/permissions";
 import { logoutAction } from "@/app/actions/auth";
 import { ReloadOnStaleVersion } from "@/components/ReloadOnStaleVersion";
+import { ReturnAfterSave } from "@/components/ReturnAfterSave";
+import { Suspense } from "react";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +47,7 @@ export default async function PortalLayout({ children }: { children: React.React
           </header>
           {children}
           <ShowMessage />
+          <Suspense fallback={null}><ReturnAfterSave saved={t.saved} /></Suspense>
           <OfflineStockSender />
         </main>
       </div>

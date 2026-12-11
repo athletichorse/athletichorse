@@ -209,6 +209,7 @@ where = "product edit";
 await page.goto(BASE + "/products?f=missing");
 await page.locator("tbody a").first().click();
 await page.waitForLoadState("networkidle");
+const editUrl = page.url().split("?")[0];
 await page.fill('input[name="name_ar"]', "منتج تجريبي");
 const firstSku = page.locator('input[name^="sku:"]').first();
 await firstSku.fill("E2E-SKU-001");
@@ -220,6 +221,10 @@ await page.fill("#lg-cbm", "0.05");
 await page.fill("#lg-cp", "18");
 await Promise.all([page.waitForURL(/ok=1|err=/, { waitUntil: "commit", timeout: 30000 }), page.click("text=Save changes")]);
 if (page.url().includes("err=")) fail("product edit", decodeURIComponent(page.url().split("err=")[1]));
+// saved → back on the list it was opened from; open the item again to see what was saved
+await page.waitForURL((u) => u.pathname === "/products", { timeout: 20000 }).catch(() => {});
+if (!page.url().includes("err=")) await page.goto(editUrl, { waitUntil: "networkidle" });
+if (page.url().includes("err=")) {}
 else if ((await page.locator('input[name^="sku:"]').first().inputValue()) !== "E2E-SKU-001") fail("product edit", "SKU not saved");
 else if ((await page.inputValue("#lg-bin")) !== "A-03-2" || (await page.inputValue("#lg-upc")) !== "10" || (await page.inputValue("#lg-cbm")) !== "0.05" || (await page.inputValue("#lg-cp")) !== "18") fail("product edit", "storage & buying fields not saved");
 else ok("edit a website product: Arabic name, SKU, cost, shelf A-03-2, 10 per carton, 0.05 CBM, China price 18");
@@ -1436,6 +1441,22 @@ await page.goto(BASE + "/purchasing/suppliers", { waitUntil: "networkidle" });
     if (!/E2E-ROPE-1/.test(items) || !/E2E-02-1/.test(where)) fail("warehouse map", `item: ${items.slice(0, 120)} | ${where}`);
     else ok("warehouse map: item put on place E2E-02-1, and finding its code shows that place");
   }
+}
+
+// after saving, back to where you came from: the list with the same search and scroll position, "Saved" shown
+where = "return after save";
+await page.goto(BASE + "/products?q=E2E-ROPE", { waitUntil: "networkidle" });
+{
+  await page.evaluate(() => window.scrollTo(0, 120));
+  await page.waitForTimeout(300);
+  await Promise.all([page.waitForURL(/\/products\/[0-9a-f-]{36}/, { timeout: 15000 }), page.locator('main a[href^="/products/"]').filter({ hasText: /rope/i }).first().click()]);
+  await page.waitForLoadState("networkidle");
+  await page.locator('button:text-is("Save changes")').click();
+  await page.waitForURL((u) => u.pathname === "/products" && u.search.includes("q=E2E-ROPE"), { timeout: 20000 }).catch(() => {});
+  const toast = await page.locator("[data-testid=saved-toast]").innerText({ timeout: 5000 }).catch(() => "");
+  const u = new URL(page.url());
+  if (u.pathname !== "/products" || u.searchParams.get("q") !== "E2E-ROPE" || !/Saved/.test(toast)) fail("return after save", `after saving the item: ${page.url()} toast=${toast}`);
+  else ok("after saving an item: back on the product list with the same search, \"Saved\" shown");
 }
 
 // staff page filters: by name/username and role, with a count and a clear link
