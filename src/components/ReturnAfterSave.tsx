@@ -57,7 +57,9 @@ export function ReturnAfterSave({ saved }: { saved: string }) {
     const s = read<Entry[]>(STACK, []);
     const top = s[s.length - 1];
 
-    const sent = read<{ path: string; at: number } | null>(SUBMIT, null);
+    // "save and go" from the unsaved-changes question decides where to go instead
+    let sent = read<{ path: string; at: number } | null>(SUBMIT, null);
+    if (read<unknown>("guard-next", null)) { write(SUBMIT, null); sent = null; }
     const keys = [...search.keys()];
     const good = search.has("ok") && keys.every((k) => k === "ok" || k === "n") && !location.hash;
     const prev = top?.path === path ? s[s.length - 2] : top;

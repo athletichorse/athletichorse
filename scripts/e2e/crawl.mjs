@@ -1459,6 +1459,39 @@ await page.goto(BASE + "/products?q=E2E-ROPE", { waitUntil: "networkidle" });
   else ok("after saving an item: back on the product list with the same search, \"Saved\" shown");
 }
 
+// leaving a page with unsaved changes asks: save, don't save, or stay
+where = "unsaved changes";
+{
+  await page.goto(ropeUrl, { waitUntil: "networkidle" });
+  const nameAr = page.locator('input[name="name_ar"]');
+  const leave = () => page.evaluate(() => { const a = [...document.querySelectorAll('a[href="/customers"]')][0]; a?.click(); return !!a; });
+  await nameAr.fill("حبل قفز معدّل");
+  await leave();
+  const shown = await page.locator("[data-testid=unsaved-dialog]").isVisible({ timeout: 5000 }).catch(() => false);
+  await page.click("[data-testid=unsaved-stay]").catch(() => {});
+  await page.waitForTimeout(500);
+  const stayed = new URL(page.url()).pathname === new URL(ropeUrl).pathname && (await nameAr.inputValue()) === "حبل قفز معدّل";
+  if (!shown || !stayed) fail("unsaved changes", `question shown=${shown}, stayed with the change=${stayed} (${page.url()})`);
+  else ok("unsaved changes: leaving asks first; \"Stay\" keeps the page and what was typed");
+  await leave();
+  await page.click("[data-testid=unsaved-save]");
+  await page.waitForURL((u) => u.pathname === "/customers", { timeout: 30000 }).catch(() => {});
+  const wentOn = new URL(page.url()).pathname === "/customers";
+  await page.goto(ropeUrl, { waitUntil: "networkidle" });
+  const kept = await nameAr.inputValue();
+  if (!wentOn || kept !== "حبل قفز معدّل") fail("unsaved changes", `save then go: at ${page.url()}, saved name=${kept}`);
+  else ok("unsaved changes: \"Save\" saves the change, then opens the page you clicked");
+  await nameAr.fill("شيء لن يُحفظ");
+  await leave();
+  await page.click("[data-testid=unsaved-discard]");
+  await page.waitForURL((u) => u.pathname === "/customers", { timeout: 20000 }).catch(() => {});
+  await page.goto(ropeUrl, { waitUntil: "networkidle" });
+  if ((await nameAr.inputValue()) !== "حبل قفز معدّل") fail("unsaved changes", "\"Don't save\" saved anyway");
+  else ok("unsaved changes: \"Don't save\" leaves without saving");
+  await nameAr.fill("حبل قفز تجريبي");
+  await Promise.all([page.waitForURL(/ok=1|err=/, { timeout: 30000 }), page.click("text=Save changes")]);
+}
+
 // staff page filters: by name/username and role, with a count and a clear link
 await page.goto(BASE + "/staff?q=cashier1", { waitUntil: "networkidle" });
 {
