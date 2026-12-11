@@ -17,7 +17,7 @@ export default async function MorePage() {
   const row = "flex items-center justify-between gap-3 px-4 py-3.5 text-[15px]";
   return (
     <div className="space-y-5">
-      <h1 className="sr-only">{t.nav.more}</h1>
+      <h1 className="hidden text-2xl font-semibold tracking-tight text-gray-900 sm:block">{t.nav.more}</h1>
       <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4" data-testid="more-sections">
         {sections.map((x) => (
           <Link key={x.key} href={x.href} data-section={x.key}

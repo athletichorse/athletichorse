@@ -23,9 +23,9 @@ export function QuickActions({ t, me }: { t: Dict; me: Staff }) {
     <nav aria-label={t.nav.quick} data-testid="quick-actions" className="no-print mb-5 grid grid-cols-2 gap-2.5 sm:hidden">
       {tiles.map((x, i) => (
         <Link key={x.href} href={x.href}
-          className={`flex h-24 flex-col justify-between rounded-2xl p-4 text-base font-bold ${i < 2 ? "bg-[var(--brand)] text-white" : "border border-[var(--line)] bg-white text-gray-900"}`}>
+          className={`flex min-h-24 flex-col justify-between gap-2 rounded-2xl p-4 text-base font-bold ${i < 2 ? "bg-[var(--brand)] text-white" : "border border-[var(--line)] bg-white text-gray-900"}`}>
           <Icon name={x.icon} className="h-6 w-6" />
-          <span className="truncate">{x.label}</span>
+          <span className="line-clamp-2 leading-tight">{x.label}</span>
         </Link>
       ))}
     </nav>
