@@ -65,6 +65,9 @@ Older themes (Update 5, 6, 7 and "Stock cap + i18n fix") were deleted on 27 Nov 
 - **Blog "Sports Guides" / "أدلة رياضية"** `/blogs/guides` (Blog 111013363962), theme sections `main-blog` / `main-article` (BlogPosting JSON-LD, reading time, CTA). Footer "Sports guides" link. Articles (EN + AR translations, SEO metafields, collection links) — source in `content/guides/*.json`: resistance bands, kids' swimming checklist, football training equipment for academies. Arabic internal links use `/ar/...`.
 - Owner to do: verify Google Search Console + Bing Webmaster Tools (Bing also feeds DuckDuckGo and ChatGPT search), submit sitemap.xml; Google Business Profile for the Jeddah store.
 
+## Baba Saleh SKU sheet (13 Dec 2026)
+- Owner's 94-SKU sheet = 88 products (`reports/babasaleh_import_check_2026-12-13.xlsx`). 10 empty POS shells (created 12 Dec) filled from babasaleh.com; SEO fixed on 33; all 88 set ACTIVE, published to all 5 channels, 20 per variant at Shop location (owner request). Weighted Wristbands = 0.5 KG (362018) / 0.25 KG (362017); hula hoop 14 SAR.
+
 ## Recurring work
 - Nightly scheduled check (trigger `trig_01VGXG5GyJzr2BvvoctNSQth`) runs `tools/CATALOG_VALIDATION.md` on ACTIVE products changed in the last 26h + Arabic email templates (`notifications/templates.json`).
 
