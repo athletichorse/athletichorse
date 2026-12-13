@@ -3,7 +3,7 @@ import type { Dict } from "@/i18n";
 import type { Staff } from "@/lib/auth";
 import { Icon, type IconName } from "./icons";
 
-/** Phones: big buttons for the day's work on Home — only what this person may do. */
+/** Phones and computers: big buttons for the day's work on Home — only what this person may do. */
 export function QuickActions({ t, me }: { t: Dict; me: Staff }) {
   const p = (k: string) => me.perms.has(k as never);
   const all: { href: string; label: string; icon: IconName; show: boolean }[] = [
@@ -20,7 +20,7 @@ export function QuickActions({ t, me }: { t: Dict; me: Staff }) {
   const tiles = all.filter((x) => x.show).slice(0, 6);
   if (!tiles.length) return null;
   return (
-    <nav aria-label={t.nav.quick} data-testid="quick-actions" className="no-print mb-5 grid grid-cols-2 gap-2.5 sm:hidden">
+    <nav aria-label={t.nav.quick} data-testid="quick-actions" className="no-print mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
       {tiles.map((x, i) => (
         <Link key={x.href} href={x.href}
           className={`flex min-h-24 flex-col justify-between gap-2 rounded-2xl p-4 text-base font-bold ${i < 2 ? "bg-[var(--brand)] text-white" : "border border-[var(--line)] bg-white text-gray-900"}`}>

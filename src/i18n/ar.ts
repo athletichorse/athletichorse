@@ -18,6 +18,7 @@ const ar = {
   forbidden: "ليس لديك صلاحية لهذه الصفحة.",
   nav: {
     more: "المزيد", back: "رجوع", pages: "صفحات القسم", quick: "اختصارات", account: "الحساب", language: "اللغة", new: "جديد",
+    search: "ابحث عن صفحة…", noPages: "لا توجد صفحة بهذا الاسم.", recent: "فُتحت مؤخراً", allPages: "كل الصفحات", close: "إغلاق", sideOpen: "افتح القائمة الجانبية", sideClose: "صغّر القائمة الجانبية", where: "أنت هنا", zoom: "حجم الصفحة", zoomIn: "أكبر", zoomOut: "أصغر", zoomReset: "الحجم العادي",
     main: "القائمة",
     admin: "الإدارة",
     company: "بيانات الشركة",
