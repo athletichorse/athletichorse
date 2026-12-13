@@ -36,7 +36,7 @@ export default async function PortalLayout({ children }: { children: React.React
         logout={logoutAction}
       />
       <div>
-        <main className="mx-auto max-w-6xl px-4 pt-4 pb-28 sm:py-6 lg:px-8 lg:py-8">
+        <main className="mx-auto max-w-6xl px-4 pt-4 pb-44 sm:py-6 lg:px-8 lg:py-8">
           {/* A4 / PDF: logo and company on every printed page (not on the 80 mm receipt) */}
           <header className="print-header mb-4 items-center justify-between border-b border-black pb-2 text-[11px] text-black">
             {/* eslint-disable-next-line @next/next/no-img-element */}

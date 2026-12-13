@@ -68,6 +68,9 @@ body {
   .table td.cell-title { display: block; padding-bottom: 6px; text-align: start; font-weight: 600; }
   .table td.cell-media { display: block; float: inline-start; width: auto; margin-inline-end: 12px; padding: 0; }
   .table td > input, .table td > select { max-width: 62%; }
+  /* the number that matters (on hand) is big on the phone card */
+  .table td.cell-big { font-size: 1.375rem; line-height: 1.75rem; font-weight: 700; }
+  .table td.cell-big::before { font-size: 12px; line-height: 1rem; font-weight: 500; }
 }
 
 /* ---------- 80 mm receipt ---------- */

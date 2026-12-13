@@ -1700,6 +1700,21 @@ for (const [device, opts] of [["desktop", { viewport: { width: 1280, height: 900
       await p.locator("[data-testid=tab-sheet]").waitFor({ timeout: 10000 }).catch(() => fail(w, "pages list did not open"));
       await Promise.all([p.waitForURL(/\/stock\/shortages/, { timeout: 30000 }).catch(() => fail(w, "picking a page from the list did not open it")), p.click('[data-testid=tab-sheet] a[href="/stock/shortages"]')]);
       ok(`${device}/${lang}: bottom bar, More (8 sections) and the section's pages list work`);
+      // floating "+ New" button: stock → a short list (receive, send, …) → opens the form; header buttons hidden
+      await p.goto(BASE + "/stock", { waitUntil: "networkidle" });
+      if (await p.locator('main a.btn-primary[href^="/stock/new"]').isVisible()) fail(w, "stock: big header buttons still shown on the phone");
+      await p.click("[data-testid=fab] button");
+      await p.locator("[data-testid=fab-menu]").waitFor({ timeout: 10000 }).catch(() => fail(w, "floating button: list did not open"));
+      await Promise.all([p.waitForURL(/\/stock\/new\?kind=receipt/, { timeout: 30000 }).catch(() => fail(w, "floating button: receive did not open")), p.click('[data-testid=fab-menu] a[href*="kind=receipt"]')]);
+      await p.goto(BASE + "/products", { waitUntil: "networkidle" });
+      if ((await p.locator("[data-testid=fab] a[href='/products/new']").count()) !== 1) fail(w, "items: floating 'new item' button missing");
+      // item page: parts folded on the phone, a tap opens one
+      await p.goto(ropeUrl, { waitUntil: "networkidle" });
+      const folded = await p.$$eval("details[data-fold]", (ds) => ds.map((d) => d.open));
+      if (!folded.length || folded.some(Boolean)) fail(w, `item page parts should start folded: ${JSON.stringify(folded)}`);
+      await p.click("[data-testid=fold-variants] summary");
+      if (!(await p.locator('[data-testid=fold-variants] input[name^="sku:"]').first().isVisible())) fail(w, "item page: tapping a part did not open it");
+      ok(`${device}/${lang}: floating new button and folding item page work`);
     } else {
       const keys = await p.$$eval("[data-testid=sections] a", (as) => as.map((a) => a.getAttribute("data-section")));
       if (keys.join(",") !== "pos,stock,purchasing,sales,marketing,products,customers,staff") fail(w, `main sections are ${keys.join(",")}`);

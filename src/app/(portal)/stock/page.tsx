@@ -2,6 +2,8 @@ import { ItemFinderButton } from "@/components/ItemFinderButton";
 import { ScanIntoForm } from "@/components/ScanIntoForm";
 import Link from "next/link";
 import { LinkSelect } from "@/components/LinkSelect";
+import { Fab } from "@/components/Fab";
+import { PhoneDetails } from "@/components/Fold";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
@@ -45,6 +47,9 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     ["write_off", "stock.write_off"],
     ["count", "stock.count"],
   ] as const).filter(([, p]) => me.perms.has(p));
+  const actHref = (k: string) => (k === "count" ? `/stock/count?loc=${docLoc}` : `/stock/new?kind=${k}&loc=${docLoc}`);
+  const actLabel = (k: (typeof actions)[number][0]) => (k === "count" ? t.stock.flow.countSheet : k === "transfer" ? t.stock.flow.send : t.stock[k]);
+  const fab = <Fab label={t.nav.new} actions={actions.map(([k]) => ({ href: actHref(k), label: actLabel(k) }))} />;
   const tab = (id: string, label: string) => (
     <Link key={id} href={href({ loc: id, page: 1 })} className={`rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap ${loc === id ? "bg-[var(--brand)] text-white" : "border border-[var(--line)] bg-white text-gray-700 hover:bg-gray-50"}`}>{label}</Link>
   );
@@ -92,9 +97,10 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       <>
         <PageHeader title={t.stock.title} subtitle={t.stock.subtitle} t={t} filename="stock-all-stores">
           {actions.map(([k], i) => (
-            <Link key={k} href={k === "count" ? `/stock/count?loc=${docLoc}` : `/stock/new?kind=${k}&loc=${docLoc}`} className={`${i === 0 ? "btn-primary" : "btn-ghost"} no-print`}>{k === "count" ? t.stock.flow.countSheet : k === "transfer" ? t.stock.flow.send : t.stock[k]}</Link>
+            <Link key={k} href={actHref(k)} className={`${i === 0 ? "btn-primary" : "btn-ghost"} no-print hidden sm:inline-flex`}>{actLabel(k)}</Link>
           ))}
         </PageHeader>
+        {fab}
         {storePicker}
         <form className="card no-print mb-4" action="/stock" data-testid="stock-grid-form">
           <input type="hidden" name="loc" value="all" />
@@ -103,12 +109,13 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
             {me.perms.has("pos.camera_scan") && <ScanIntoForm label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} />}
             <ItemFinderButton t={t} locale={locale} locationId={null} browse />
           </div>
-          <div className="mb-2 text-sm font-medium text-gray-700">{t.stock.grid.pick}</div>
+          <PhoneDetails summary={t.stock.grid.pick}>
           <div className="flex flex-wrap gap-x-4 gap-y-2" data-testid="stock-grid-stores">
             {mine.map((l) => (
               <label key={l.id} className="flex items-center gap-2 text-sm"><input type="checkbox" name="s" value={l.id} defaultChecked={cols.some((c) => c.id === l.id)} className="h-4 w-4" />{locale === "ar" ? l.name_ar : l.name_en || l.name_ar}</label>
             ))}
           </div>
+          </PhoneDetails>
           <div className="mt-3 flex flex-wrap gap-2">
             <button className="btn-primary">{t.stock.grid.apply}</button>
             <Link href={ghref({ all: "1" })} className="btn-ghost" data-testid="stock-grid-all">{t.stock.grid.showAll} ({list.length})</Link>
@@ -136,7 +143,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                         </td>
                       );
                     })}
-                    <td data-label={t.stock.grid.total} dir="ltr" className="font-semibold">{g.total.toLocaleString("en-US")}</td>
+                    <td data-label={t.stock.grid.total} dir="ltr" className="cell-big font-semibold">{g.total.toLocaleString("en-US")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -170,9 +177,10 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader title={t.stock.title} subtitle={t.stock.subtitle} t={t} filename="stock">
         {actions.map(([k], i) => (
-          <Link key={k} href={k === "count" ? `/stock/count?loc=${docLoc}` : `/stock/new?kind=${k}&loc=${docLoc}`} className={`${i === 0 ? "btn-primary" : "btn-ghost"} no-print`}>{k === "count" ? t.stock.flow.countSheet : k === "transfer" ? t.stock.flow.send : t.stock[k]}</Link>
+          <Link key={k} href={actHref(k)} className={`${i === 0 ? "btn-primary" : "btn-ghost"} no-print hidden sm:inline-flex`}>{actLabel(k)}</Link>
         ))}
       </PageHeader>
+      {fab}
       {(incoming ?? 0) > 0 && (
         <Link href="/stock/docs?status=in_transit" className="alert-ok no-print block font-medium">🚚 {incoming} {t.stock.flow.incoming} →</Link>
       )}
@@ -205,7 +213,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                   {(() => {
                     const c = condOf(r), dmg = Number(c?.damaged ?? 0), par = Number(c?.partial ?? 0);
                     return (
-                      <td data-label={t.stock.onHand} className={`font-semibold ${Number(r.qty) < 0 || dmg + par > 0 ? "text-red-600" : "text-gray-900"}`} data-bad={dmg + par > 0 ? "1" : undefined}>
+                      <td data-label={t.stock.onHand} className={`cell-big font-semibold ${Number(r.qty) < 0 || dmg + par > 0 ? "text-red-600" : "text-gray-900"}`} data-bad={dmg + par > 0 ? "1" : undefined}>
                         {Number(r.qty).toLocaleString("en-US")}
                         {dmg + par > 0 && <Link href={`/stock/condition?loc=${r.location_id}&v=${r.variant_id}`} className="block text-xs font-normal text-red-600 underline">{dmg > 0 && `${t.cond.damaged} ${dmg}`}{dmg > 0 && par > 0 && " · "}{par > 0 && `${t.cond.partial} ${par}`}</Link>}
                       </td>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fold } from "./Fold";
 import type { Dict } from "@/i18n";
 import type { Staff } from "@/lib/auth";
 import { db } from "@/lib/supabase/admin";
@@ -17,8 +18,8 @@ export async function ProductSuppliers({ t, me, productId }: { t: Dict; me: Staf
   const linked = new Set((links ?? []).map((l) => l.supplier_id));
   const hidden = (sid: string, what: string) => (<><input type="hidden" name="supplier_id" value={sid} /><input type="hidden" name="product_id" value={productId} /><input type="hidden" name="do" value={what} /><input type="hidden" name="from" value="product" /></>);
   return (
-    <section className="card no-print mt-6" data-testid="product-suppliers">
-      <h2 className="card-title">{L.product}</h2>
+    <Fold testId="product-suppliers" className="no-print mt-6" title={L.product}>
+      <div className="px-5 pb-5">
       {(links ?? []).length === 0 ? <p className="text-sm text-gray-500">{L.none}</p> : (
         <ul className="space-y-2 text-sm">
           {(links ?? []).map((l) => (
@@ -41,6 +42,7 @@ export async function ProductSuppliers({ t, me, productId }: { t: Dict; me: Staf
           <button className="btn-ghost">{L.addSupplier}</button>
         </form>
       )}
-    </section>
+    </div>
+    </Fold>
   );
 }

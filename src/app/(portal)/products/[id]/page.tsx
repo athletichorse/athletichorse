@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- product photos come from the website's CDN, already resized */
 import { ProductSuppliers } from "@/components/ProductSuppliers";
 import { ProductPhotos } from "@/components/ProductPhotos";
+import { Fold } from "@/components/Fold";
 import { expectedSar, readRates } from "@/lib/fx";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -73,8 +74,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             </label>
           </section>
 
-          <section className="card overflow-hidden p-0">
-            <h2 className="card-title px-5 pt-5">{t.products.variants} ({variants.length}){opts.length > 0 && <span className="ms-2 text-sm font-normal text-gray-500">{opts.join(" · ")}</span>}</h2>
+          <Fold testId="fold-variants" title={<>{t.products.variants} ({variants.length}){opts.length > 0 && <span className="ms-2 text-sm font-normal text-gray-500">{opts.join(" · ")}</span>}</>}>
             <div className="overflow-x-auto">
               <table className="table" data-export>
                 <thead>
@@ -111,9 +111,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                 </tbody>
               </table>
             </div>
-          </section>
-          <section className="card overflow-hidden p-0">
-            <h2 className="card-title px-5 pt-5">{t.products.extras.title}</h2>
+          </Fold>
+          <Fold testId="fold-extras" title={t.products.extras.title}>
             <p className="hint px-5 -mt-2 mb-3">{t.products.extras.hint}</p>
             <div className="overflow-x-auto">
               <table className="table">
@@ -134,10 +133,9 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                 </tbody>
               </table>
             </div>
-          </section>
+          </Fold>
           {levels.length > 0 && (
-            <section className="card overflow-hidden p-0" data-testid="level-prices">
-              <h2 className="card-title px-5 pt-5">{t.levels.pricesTitle}</h2>
+            <Fold testId="level-prices" title={t.levels.pricesTitle}>
               <p className="hint px-5 -mt-2 mb-3">{t.levels.pricesHint}</p>
               <div className="overflow-x-auto">
                 <table className="table">
@@ -161,7 +159,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                   </tbody>
                 </table>
               </div>
-            </section>
+            </Fold>
           )}
         </fieldset>
 

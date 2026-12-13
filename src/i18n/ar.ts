@@ -17,7 +17,7 @@ const ar = {
   comingSoon: "قريبًا — ستُضاف هذه الشاشة في تحديث قادم.",
   forbidden: "ليس لديك صلاحية لهذه الصفحة.",
   nav: {
-    more: "المزيد", back: "رجوع", pages: "صفحات القسم", quick: "اختصارات", account: "الحساب", language: "اللغة",
+    more: "المزيد", back: "رجوع", pages: "صفحات القسم", quick: "اختصارات", account: "الحساب", language: "اللغة", new: "جديد",
     main: "القائمة",
     admin: "الإدارة",
     company: "بيانات الشركة",
