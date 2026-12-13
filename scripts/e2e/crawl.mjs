@@ -1662,7 +1662,7 @@ for (const [device, opts] of [["desktop", { viewport: { width: 1280, height: 900
     await p.goto(BASE + "/");
     const cur = await p.locator("html").getAttribute("lang");
     if (cur !== lang) {
-      await Promise.all([p.waitForNavigation({ waitUntil: "load" }), p.click(`[data-testid=lang-${lang}]`)]);
+      await Promise.all([p.waitForNavigation({ waitUntil: "load" }), p.locator(`[data-testid=lang-${lang}], [data-testid=top-lang-${lang}]`).locator("visible=true").first().click()]);
       await p.waitForFunction((l) => document.documentElement.lang === l, lang, { timeout: 15000 }).catch(() => {});
     }
     if ((await p.locator("html").getAttribute("lang")) !== lang) fail(w, "could not switch language");
