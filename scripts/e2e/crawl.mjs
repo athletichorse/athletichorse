@@ -1081,7 +1081,9 @@ await page.goto(BASE + "/marketing", { waitUntil: "networkidle" });
   const row = await page.locator('[data-testid=campaigns-table] tr[data-campaign="Endurance season influencers E2E"]').innerText().catch(() => "");
   if (!/2500\.00/.test(row) || !/Running/.test(row)) fail("marketing", `campaign row: ${row.replace(/\s+/g, " ")}`);
   else ok("campaign saved: influencers, running, 2500 spent");
-  await page.locator('[data-testid=campaigns-table] tr[data-campaign="Endurance season influencers E2E"] a').first().click();
+  await page.waitForLoadState("networkidle");
+  const campHref = await page.locator('[data-testid=campaigns-table] tr[data-campaign="Endurance season influencers E2E"] a').first().getAttribute("href");
+  await page.goto(BASE + campHref);
   await page.waitForURL(/\/marketing\/campaigns\/[0-9a-f-]{36}/, { timeout: 20000 });
   const nums = (await page.locator("[data-testid=campaign-numbers]").innerText()).replace(/\s+/g, " ");
   if (!/2500\.00/.test(nums)) fail("marketing", `campaign page numbers: ${nums}`);
@@ -1591,7 +1593,7 @@ await cp.fill('input[name="username"]', "cashier1");
 await cp.fill('input[name="password"]', "cashier-pass-1");
 await Promise.all([cp.waitForURL(BASE + "/", { waitUntil: "commit", timeout: 30000 }), cp.click('form:has(input[name="password"]) button')]);
 const nav = await cp.locator("[data-testid=sections]").innerText();
-const navKeys = await cp.$$eval("[data-testid=sections] a", (as) => as.map((a) => a.getAttribute("data-section")));
+const navKeys = await cp.$$eval("[data-testid=sections] a[data-section]", (as) => as.map((a) => a.getAttribute("data-section")));
 if (navKeys.join(",") !== "pos,stock" || (await cp.locator("[data-testid=settings]").count())) fail("cashier", `cashier menu shows: ${nav.replace(/\s+/g, " ")}`);
 else ok("cashier sees only Cashier and Stores, no settings");
 await cp.goto(BASE + "/permissions");
@@ -1662,7 +1664,7 @@ for (const [device, opts] of [["desktop", { viewport: { width: 1280, height: 900
     await p.goto(BASE + "/");
     const cur = await p.locator("html").getAttribute("lang");
     if (cur !== lang) {
-      await Promise.all([p.waitForNavigation({ waitUntil: "load" }), p.click(`[data-testid=lang-${lang}]`)]);
+      await Promise.all([p.waitForNavigation({ waitUntil: "load" }), p.locator(`[data-testid=lang-${lang}], [data-testid=top-lang-${lang}]`).locator("visible=true").first().click()]);
       await p.waitForFunction((l) => document.documentElement.lang === l, lang, { timeout: 15000 }).catch(() => {});
     }
     if ((await p.locator("html").getAttribute("lang")) !== lang) fail(w, "could not switch language");
@@ -1700,14 +1702,50 @@ for (const [device, opts] of [["desktop", { viewport: { width: 1280, height: 900
       await p.locator("[data-testid=tab-sheet]").waitFor({ timeout: 10000 }).catch(() => fail(w, "pages list did not open"));
       await Promise.all([p.waitForURL(/\/stock\/shortages/, { timeout: 30000 }).catch(() => fail(w, "picking a page from the list did not open it")), p.click('[data-testid=tab-sheet] a[href="/stock/shortages"]')]);
       ok(`${device}/${lang}: bottom bar, More (8 sections) and the section's pages list work`);
+      // floating "+ New" button: stock → a short list (receive, send, …) → opens the form; header buttons hidden
+      await p.goto(BASE + "/stock", { waitUntil: "networkidle" });
+      if (await p.locator('main a.btn-primary[href^="/stock/new"]').isVisible()) fail(w, "stock: big header buttons still shown on the phone");
+      await p.click("[data-testid=fab] button");
+      await p.locator("[data-testid=fab-menu]").waitFor({ timeout: 10000 }).catch(() => fail(w, "floating button: list did not open"));
+      await Promise.all([p.waitForURL(/\/stock\/new\?kind=receipt/, { timeout: 30000 }).catch(() => fail(w, "floating button: receive did not open")), p.click('[data-testid=fab-menu] a[href*="kind=receipt"]')]);
+      await p.goto(BASE + "/products", { waitUntil: "networkidle" });
+      if ((await p.locator("[data-testid=fab] a[href='/products/new']").count()) !== 1) fail(w, "items: floating 'new item' button missing");
+      // item page: parts folded on the phone, a tap opens one
+      await p.goto(ropeUrl, { waitUntil: "networkidle" });
+      const folded = await p.$$eval("details[data-fold]", (ds) => ds.map((d) => d.open));
+      if (!folded.length || folded.some(Boolean)) fail(w, `item page parts should start folded: ${JSON.stringify(folded)}`);
+      await p.click("[data-testid=fold-variants] summary");
+      if (!(await p.locator('[data-testid=fold-variants] input[name^="sku:"]').first().isVisible())) fail(w, "item page: tapping a part did not open it");
+      ok(`${device}/${lang}: floating new button and folding item page work`);
     } else {
-      const keys = await p.$$eval("[data-testid=sections] a", (as) => as.map((a) => a.getAttribute("data-section")));
+      const keys = await p.$$eval("[data-testid=sections] a[data-section]", (as) => as.map((a) => a.getAttribute("data-section")));
       if (keys.join(",") !== "pos,stock,purchasing,sales,marketing,products,customers,staff") fail(w, `main sections are ${keys.join(",")}`);
       for (const k of keys) {
         await p.click(`[data-testid=sections] a[data-section=${k}]`);
         await p.waitForFunction((key) => document.querySelector(`[data-testid=sections] a[data-section=${key}]`)?.getAttribute("aria-current") === "page", k, { timeout: 30000 }).catch(() => fail(w, `${k} not highlighted after opening it`));
       }
       ok(`${device}/${lang}: 8 main sections open their pages`);
+      // side menu: the open section shows its pages; path on top; page search (Ctrl+K); shrink to icons; page size
+      await p.goto(BASE + "/stock/shortages", { waitUntil: "networkidle" });
+      const crumb = await p.locator("[data-testid=breadcrumb]").innerText().catch(() => "");
+      const shortLabel = (await p.locator('[data-testid=side-pages-stock] a[href="/stock/shortages"]').innerText().catch(() => "")).trim();
+      if (!shortLabel || !crumb.includes(shortLabel)) fail(w, `side menu / path on top: "${shortLabel}" | "${crumb.replace(/\s+/g, " ")}"`);
+      await p.goto(BASE + "/", { waitUntil: "networkidle" });
+      await p.keyboard.press("Control+k");
+      await p.locator("[data-testid=page-search-box]").waitFor({ timeout: 10000 }).catch(() => fail(w, "Ctrl+K did not open the page search"));
+      await p.fill("[data-testid=page-search-box]", shortLabel || "x");
+      await Promise.all([p.waitForURL(/\/stock\/shortages/, { timeout: 30000 }).catch(() => fail(w, "page search: Enter did not open the page")), p.keyboard.press("Enter")]);
+      await p.click("[data-testid=side-toggle]");
+      await p.reload({ waitUntil: "networkidle" });
+      if ((await p.getAttribute("[data-testid=side]", "data-mini")) !== "1") fail(w, "side menu did not stay small after reload");
+      await p.click("[data-testid=side-toggle]");
+      await p.click("[data-testid=zoom-in]");
+      await p.reload({ waitUntil: "networkidle" });
+      const fs1 = await p.evaluate(() => document.documentElement.style.fontSize);
+      await p.click("[data-testid=zoom-reset]");
+      const fs2 = await p.evaluate(() => document.documentElement.style.fontSize);
+      if (fs1 !== "110%" || fs2 !== "") fail(w, `page size: ${fs1} then ${fs2}`);
+      ok(`${device}/${lang}: side menu, path on top, page search, small menu and page size work`);
     }
     ok(`${device}/${lang}: ${ROUTES.length + 1} pages checked`);
     await c.close();

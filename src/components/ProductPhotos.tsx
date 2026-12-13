@@ -1,4 +1,5 @@
 "use client";
+import { Fold } from "./Fold";
 /* eslint-disable @next/next/no-img-element -- item photos are stored already resized */
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -57,8 +58,8 @@ export function ProductPhotos({ L, productId, images, canUpload, canCopy, msg }:
 
   if (!images.length && !canUpload) return null;
   return (
-    <section className="card no-print mt-6 space-y-4" id="photos" data-testid="product-photos">
-      <h2 className="card-title">{L.title}</h2>
+    <Fold id="photos" testId="product-photos" className="no-print mt-6" title={L.title}>
+      <div className="space-y-4 px-5 pb-5">
       {show && <p role="status" data-testid="photos-msg" className={`rounded-lg border px-3 py-2 text-sm ${show.ok ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-red-300 bg-red-50 text-red-900"}`}>{show.text}</p>}
       {images.length ? (
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-8">
@@ -102,6 +103,7 @@ export function ProductPhotos({ L, productId, images, canUpload, canCopy, msg }:
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="replace" /> {L.replace}</label>
         </form>
       )}
-    </section>
+    </div>
+    </Fold>
   );
 }

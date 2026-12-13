@@ -2,6 +2,7 @@
 import { ItemFinderButton } from "@/components/ItemFinderButton";
 import { ScanIntoForm } from "@/components/ScanIntoForm";
 import Link from "next/link";
+import { Fab } from "@/components/Fab";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
@@ -71,9 +72,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title={t.products.title} subtitle={t.products.subtitle} t={t} filename="products">
-        {me.perms.has("products.edit") && <Link href="/upload#prices" className="btn-ghost no-print">{t.products.pricesFile.title}</Link>}
-        {(canEdit || me.perms.has("products.add")) && <Link href="/products/new" className="btn-primary no-print">{t.products.newProduct}</Link>}
+        {me.perms.has("products.edit") && <Link href="/upload#prices" className="btn-ghost no-print hidden sm:inline-flex">{t.products.pricesFile.title}</Link>}
+        {(canEdit || me.perms.has("products.add")) && <Link href="/products/new" className="btn-primary no-print hidden sm:inline-flex">{t.products.newProduct}</Link>}
       </PageHeader>
+      {(canEdit || me.perms.has("products.add")) && <Fab label={t.nav.new} actions={[{ href: "/products/new", label: t.products.newProduct }]} />}
       {sp.err && <p className="alert-err">{sp.err}</p>}
       {sp.synced && <p className="alert-ok">{t.products.syncStarted}</p>}
 

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Icon } from "./icons";
 import { activeFor, type Section } from "./menu";
+import { openPageSearch } from "./PageSearch";
 
 type Props = {
   sections: Section[];
@@ -12,20 +13,20 @@ type Props = {
   user: { name: string; role: string };
   locale: "ar" | "en";
   settings: { href: string; label: string } | null;
-  labels: { home: string; logout: string; sections: string; more: string; back: string; pages: string };
+  labels: { home: string; logout: string; sections: string; more: string; back: string; pages: string; search: string };
   logout: () => Promise<void>;
 };
 
 /** Logging out: forget the Cashier page saved for offline use on this device. */
-function forgetSavedPages() {
+export function forgetSavedPages() {
   try { void caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("pages-")).map((k) => caches.delete(k)))); } catch { /* no Cache API */ }
 }
 
 /** Language: both choices always shown, the current one highlighted (plain links = full page load). */
-function LangToggle({ current }: { current: "ar" | "en" }) {
+export function LangToggle({ current, testPrefix = "lang" }: { current: "ar" | "en"; testPrefix?: string }) {
   const path = usePathname();
   const opt = (to: "ar" | "en", label: string) => (
-    <a href={`/lang?to=${to}&next=${encodeURIComponent(path || "/")}`} lang={to} aria-current={current === to ? "true" : undefined} data-testid={`lang-${to}`}
+    <a href={`/lang?to=${to}&next=${encodeURIComponent(path || "/")}`} lang={to} aria-current={current === to ? "true" : undefined} data-testid={`${testPrefix}-${to}`}
       className={`rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap sm:text-sm ${current === to ? "bg-[var(--brand)] text-white" : "text-gray-700 hover:bg-gray-100"}`}>{label}</a>
   );
   return (
@@ -75,7 +76,7 @@ export function TopNav(p: Props) {
   const inBar = home || path === "/more" || bar.some((b) => b.key === section?.key);
   return (
     <>
-    <header className="no-print border-b border-[var(--line)] bg-white" data-testid="topbar">
+    <header className="no-print border-b border-[var(--line)] bg-white lg:hidden" data-testid="topbar">
       <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2 sm:px-4 sm:py-2.5 lg:px-8">
         <Link href="/" aria-label={p.labels.home} className={`shrink-0 ${home ? "" : "hidden sm:block"}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -94,21 +95,22 @@ export function TopNav(p: Props) {
           <div className="truncate text-sm font-medium text-gray-900">{p.user.name}</div>
           <div className="truncate text-xs text-gray-500">{p.user.role}</div>
         </div>
-        <LangToggle current={p.locale} />
+        <LangToggle current={p.locale} testPrefix="top-lang" />
+        <button type="button" onClick={openPageSearch} aria-label={p.labels.search} title={p.labels.search} data-testid="top-search" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--line)] text-gray-700 hover:bg-gray-100"><Icon name="search" className="h-5 w-5" /></button>
         {p.settings && (
-          <Link href={p.settings.href} aria-label={p.settings.label} title={p.settings.label} data-testid="settings"
+          <Link href={p.settings.href} aria-label={p.settings.label} title={p.settings.label} data-testid="top-settings"
             className={`hidden rounded-lg p-2 hover:bg-gray-100 sm:block ${path.startsWith(p.settings.href) ? "text-[var(--brand)]" : "text-gray-600"}`}>
             <Icon name="settings" className="h-5 w-5" />
           </Link>
         )}
         <form action={p.logout} onSubmit={forgetSavedPages} className="hidden sm:block">
-          <button aria-label={p.labels.logout} title={p.labels.logout} data-testid="logout" className="flex items-center gap-1.5 rounded-lg p-2 text-sm text-gray-600 hover:bg-gray-100">
+          <button aria-label={p.labels.logout} title={p.labels.logout} data-testid="top-logout" className="flex items-center gap-1.5 rounded-lg p-2 text-sm text-gray-600 hover:bg-gray-100">
             <Icon name="logout" className="h-5 w-5" /><span className="hidden lg:inline">{p.labels.logout}</span>
           </button>
         </form>
       </div>
 
-      <nav aria-label={p.labels.sections} data-testid="sections" className="mx-auto hidden max-w-6xl flex-wrap gap-1 px-4 pb-2 sm:flex lg:px-8">
+      <nav aria-label={p.labels.sections} data-testid="top-sections" className="mx-auto hidden max-w-6xl flex-wrap gap-1 px-4 pb-2 sm:flex lg:px-8">
         {p.sections.map((s) => {
           const on = section?.key === s.key;
           return (

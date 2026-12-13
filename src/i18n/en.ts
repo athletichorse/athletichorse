@@ -19,7 +19,8 @@ const en: Dict = {
   comingSoon: "Coming soon — this screen will be added in a later update.",
   forbidden: "You don't have permission for this page.",
   nav: {
-    more: "More", back: "Back", pages: "Pages in this section", quick: "Quick actions", account: "Account", language: "Language",
+    more: "More", back: "Back", pages: "Pages in this section", quick: "Quick actions", account: "Account", language: "Language", new: "New",
+    search: "Search pages…", noPages: "No page by that name.", recent: "Opened last", allPages: "All pages", close: "Close", sideOpen: "Open the side menu", sideClose: "Shrink the side menu", where: "Where you are", zoom: "Page size", zoomIn: "Bigger", zoomOut: "Smaller", zoomReset: "Normal size",
     main: "Menu",
     admin: "Administration",
     company: "Company details",
