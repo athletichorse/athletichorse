@@ -1002,10 +1002,11 @@ await page.goto(BASE + "/purchasing/expenses", { waitUntil: "networkidle" });
 {
   const now = new Date(Date.now() + 3 * 3600_000);
   const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
-  await page.evaluate(() => document.querySelector("details:has([data-testid=new-expense])")?.setAttribute("open", ""));
+  // budget view: the four numbers, money by type, the next 12 months; the add form has 4 boxes (the rest folded)
+  for (const id of ["expense-totals", "expense-groups", "expense-months", "new-expense"]) if (!(await page.locator(`[data-testid=${id}]`).count())) fail("expenses", `missing ${id}`);
+  if (await page.locator("#ex-kind-new").isVisible()) fail("expenses", "add form: details should be folded");
   await page.locator("#ex-name-new").fill("Shop rent E2E");
   await page.locator("#ex-amount-new").fill("3000");
-  await page.locator("#ex-day-new").fill("1");
   await page.locator("#ex-start-new").fill(prev);
   await page.locator("#ex-freq-new").selectOption("monthly");
   await Promise.all([page.waitForURL(/ok=1|err=/, { timeout: 20000 }), page.locator('form:has(#ex-name-new) button:text-is("Save")').click()]);
@@ -1026,7 +1027,7 @@ await page.goto(BASE + "/purchasing/expenses", { waitUntil: "networkidle" });
   if (!/TRF-RENT-1/.test(hist) || !/3000\.00/.test(hist) || left !== n - 1) fail("expenses", `after paying: payments "${hist.slice(0, 120)}", still due ${left}`);
   else ok("pay the oldest month: it leaves the due list and shows in payments");
   // occasional expense with a changing amount, and a one-off expense
-  await page.evaluate(() => document.querySelector("details:has([data-testid=new-expense])")?.setAttribute("open", ""));
+  await page.locator("[data-testid=new-more] summary").click();
   await page.locator("#ex-name-new").fill("Insurance renewal E2E");
   await page.locator("#ex-amount-new").fill("1200");
   await page.locator("#ex-kind-new").selectOption("variable");
@@ -1037,6 +1038,16 @@ await page.goto(BASE + "/purchasing/expenses", { waitUntil: "networkidle" });
   const occ = await page.locator('[data-testid=expenses-due] tr[data-expense="Insurance renewal E2E"]').innerText().catch(() => "");
   if (!occ.includes(`${soonDay.slice(8, 10)}/${soonDay.slice(5, 7)}/${soonDay.slice(2, 4)}`) || !/≈ 1200\.00/.test(occ)) fail("expenses", `occasional estimate due on its date: ${occ.replace(/\s+/g, " ")}`);
   else ok("occasional expense with a changing amount: due once on its date, shown as an estimate (≈)");
+  // yearly budget of a group: set it, see "within budget"
+  {
+    const g = page.locator('[data-testid=expense-groups] li[data-group="Other"]');
+    await g.locator("summary").click();
+    await g.locator('input[name=amount]').fill("100000");
+    await Promise.all([page.waitForURL(/ok=1|err=/, { timeout: 20000 }), g.locator('button:text-is("Save")').click()]);
+    const txt = await page.locator('[data-testid=expense-groups] li[data-group="Other"]').innerText().catch(() => "");
+    if (!/Within budget/.test(txt) || !/100,000/.test(txt)) fail("expenses", `budget: ${txt.replace(/\s+/g, " ")}`);
+    else ok("yearly budget per expense type: set it, shows how much is left");
+  }
   // staff salaries: one button adds each employee with a monthly salary as a monthly expense under their name (twice → no repeats)
   await page.goto(BASE + "/purchasing/expenses", { waitUntil: "networkidle" });
   if (!(await page.locator("datalist#staff-names option").count())) fail("expenses", "staff names to pick from are missing");
