@@ -1040,10 +1040,12 @@ await page.goto(BASE + "/purchasing/expenses", { waitUntil: "networkidle" });
   else ok("occasional expense with a changing amount: due once on its date, shown as an estimate (≈)");
   // yearly budget of a group: set it, see "within budget"
   {
+    await page.goto(BASE + "/purchasing/expenses", { waitUntil: "networkidle" }); // fresh address, so the next "ok=1" is this save
     const g = page.locator('[data-testid=expense-groups] li[data-group="Other"]');
     await g.locator("summary").click();
     await g.locator('input[name=amount]').fill("100000");
-    await Promise.all([page.waitForURL(/ok=1|err=/, { timeout: 20000 }), g.locator('button:text-is("Save")').click()]);
+    await Promise.all([page.waitForURL(/\?(ok=1|err=)/, { timeout: 20000 }), g.locator('button:text-is("Save")').click()]);
+    if (page.url().includes("err=")) fail("expenses", "budget: " + decodeURIComponent(page.url().split("err=")[1]));
     const txt = await page.locator('[data-testid=expense-groups] li[data-group="Other"]').innerText().catch(() => "");
     if (!/Within budget/.test(txt) || !/100,000/.test(txt)) fail("expenses", `budget: ${txt.replace(/\s+/g, " ")}`);
     else ok("yearly budget per expense type: set it, shows how much is left");
