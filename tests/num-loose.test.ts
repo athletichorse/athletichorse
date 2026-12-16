@@ -20,3 +20,13 @@ describe("numbers from a supplier's sheet", () => {
     expect(numLoose("0", 2, true)).toBe("0");
   });
 });
+
+import { formatDateTime, showDate } from "@/lib/time";
+describe("dates as DD/MM/YY", () => {
+  it("shows a day, a timestamp (Riyadh day) and nothing", () => {
+    expect(showDate("2026-12-16")).toBe("16/12/26");
+    expect(showDate("2026-12-15T22:30:00Z")).toBe("16/12/26");
+    expect(showDate(null)).toBe("—");
+    expect(formatDateTime(new Date("2026-12-16T12:05:00Z"), "en")).toMatch(/^16\/12\/26 3:05/);
+  });
+});
