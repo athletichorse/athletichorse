@@ -48,6 +48,12 @@ body {
   html[data-print="receipt80"] main { padding: 2mm !important; }
 }
 
+/* ---------- Never wider than the screen (iPhone Safari sizes a drop-down to its longest choice,
+   e.g. a long supplier name, and a grid column would grow with it and push the page sideways) ---------- */
+.grid > * { min-width: 0; }
+select { max-width: 100%; }
+select.input { width: 100%; text-overflow: ellipsis; }
+
 /* ---------- Compact tables (many small inputs per row): tighter cells on tablets and up ---------- */
 @media (min-width: 640px) {
   .table.table-compact th { padding: 0.5rem 0.5rem; }

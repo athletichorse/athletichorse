@@ -5,11 +5,11 @@ import { redirect } from "next/navigation";
 import { canUseLocation, requireStaff } from "@/lib/auth";
 import { db } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
-import { SUPPLIER_METHODS, errCode, isCurrency, latin, num } from "@/lib/purchasing";
+import { SUPPLIER_METHODS, errCode, isCurrency, latin, num, numLoose } from "@/lib/purchasing";
 import { FX_CURRENCIES, expectedSar, readRates } from "@/lib/fx";
 import { higherPrices } from "@/lib/purchase-price";
 
-type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+type R<T = object> = ({ ok: true } & T) | { ok: false; error: string; line?: number; field?: string };
 const isId = (v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 const day = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "")) ? String(v) : null);
 const txt = (v: unknown, max: number) => String(v ?? "").trim().replace(/\s+/g, " ").slice(0, max);
@@ -290,17 +290,22 @@ export async function saveChinaOrderAction(input: CnInput): Promise<R<{ id: stri
   if (!rate) return { ok: false, error: "bad_rate" };
   const paid = latin(input.ratePaid) ? num(input.ratePaid, 6) : "";
   if (paid === null) return { ok: false, error: "bad_rate" };
-  const fee = (v: string) => (latin(v) ? num(v, 2, true) : "0");
+  const fee = (v: string) => (latin(v) ? numLoose(v, 2, true) : "0");
   const [ship, cust, other] = [fee(input.feeShipping), fee(input.feeCustoms), fee(input.feeOther)];
-  if (ship === null || cust === null || other === null) return { ok: false, error: "bad_cost" };
+  if (ship === null) return { ok: false, error: "bad_cost", field: "shipping" };
+  if (cust === null) return { ok: false, error: "bad_cost", field: "customs" };
+  if (other === null) return { ok: false, error: "bad_cost", field: "other" };
   const lines = (input.lines ?? []).filter((l) => (l.supplier_code ?? "").trim() || (l.description ?? "").trim() || l.variant_id);
   if (!lines.length || lines.length > 1000) return { ok: false, error: "no_lines" };
   const clean = [];
-  for (const l of lines) {
-    const cartons = latin(l.cartons) ? num(l.cartons, 2, true) : "0", per = latin(l.per_carton) ? num(l.per_carton, 0) : "1";
-    const price = latin(l.unit_price) ? num(l.unit_price, 4, true) : "0", cbm = latin(l.carton_cbm) ? num(l.carton_cbm, 4, true) : "0";
-    if (cartons === null || per === null || Number(per) > 100000) return { ok: false, error: "bad_qty" };
-    if (price === null || cbm === null) return { ok: false, error: "bad_cost" };
+  for (const [i, l] of lines.entries()) {
+    // numbers from the supplier's sheet: extra decimals are rounded, not refused
+    const cartons = latin(l.cartons) ? numLoose(l.cartons, 2, true) : "0", per = latin(l.per_carton) ? numLoose(l.per_carton, 0) : "1";
+    const price = latin(l.unit_price) ? numLoose(l.unit_price, 4, true) : "0", cbm = latin(l.carton_cbm) ? numLoose(l.carton_cbm, 4, true) : "0";
+    if (cartons === null) return { ok: false, error: "bad_qty", line: i + 1, field: "cartons" };
+    if (per === null || Number(per) > 100000) return { ok: false, error: "bad_qty", line: i + 1, field: "per" };
+    if (price === null) return { ok: false, error: "bad_cost", line: i + 1, field: "price" };
+    if (cbm === null) return { ok: false, error: "bad_cost", line: i + 1, field: "cbm" };
     if (l.variant_id && !isId(l.variant_id)) return { ok: false, error: "bad_item" };
     const img = typeof l.image_url === "string" && /^https:\/\//.test(l.image_url) ? l.image_url.slice(0, 500) : null;
     clean.push({ supplier_code: txt(l.supplier_code, 60), description: String(l.description ?? "").trim().slice(0, 300), variant_id: l.variant_id || null, cartons, per_carton: per, unit_price: price, carton_cbm: cbm, image_url: img });

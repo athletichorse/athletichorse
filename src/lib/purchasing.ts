@@ -21,6 +21,16 @@ const DIGITS: Record<string, string> = { "٠": "0", "١": "1", "٢": "2", "٣": 
 export const latin = (v: unknown) => String(v ?? "").trim().replace(/[٠-٩٫،]/g, (c) => DIGITS[c] ?? c).replace(/[,\s]/g, "");
 
 export const isCurrency = (c: string) => /^[A-Z]{3}$/.test(c);
+/** A number from a supplier's sheet: currency signs and words dropped ($1.2, ¥ 3, 5 SAR), extra decimals rounded
+    (0.062725 → 0.0627 for 4). Text when it is a number (0 allowed when `allowZero`), else null. */
+export function numLoose(v: unknown, dec: number, allowZero = false): string | null {
+  const s = latin(v).replace(/[^\d.]/g, "");
+  if (!/^\d{0,10}(\.\d*)?$/.test(s) || !/\d/.test(s)) return null;
+  const n = Math.round(Number(s) * 10 ** dec) / 10 ** dec;
+  if (!Number.isFinite(n) || (!allowZero && n <= 0)) return null;
+  return String(n);
+}
+
 /** A positive number with at most `dec` decimals (as text), or null. */
 export function num(v: unknown, dec: number, allowZero = false): string | null {
   const s = latin(v);
