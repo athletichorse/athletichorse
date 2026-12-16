@@ -1037,6 +1037,14 @@ await page.goto(BASE + "/purchasing/expenses", { waitUntil: "networkidle" });
   const occ = await page.locator('[data-testid=expenses-due] tr[data-expense="Insurance renewal E2E"]').innerText().catch(() => "");
   if (!occ.includes(`${soonDay.slice(8, 10)}/${soonDay.slice(5, 7)}/${soonDay.slice(2, 4)}`) || !/≈ 1200\.00/.test(occ)) fail("expenses", `occasional estimate due on its date: ${occ.replace(/\s+/g, " ")}`);
   else ok("occasional expense with a changing amount: due once on its date, shown as an estimate (≈)");
+  // staff salaries: one button adds each employee with a monthly salary as a monthly expense under their name (twice → no repeats)
+  await page.goto(BASE + "/purchasing/expenses", { waitUntil: "networkidle" });
+  if (!(await page.locator("datalist#staff-names option").count())) fail("expenses", "staff names to pick from are missing");
+  await Promise.all([page.waitForURL(/ok=staff/, { timeout: 20000 }), page.locator("[data-testid=staff-salaries] button").click()]);
+  const firstN = Number(new URL(page.url()).searchParams.get("n"));
+  await Promise.all([page.waitForURL(/ok=staff&n=0/, { timeout: 20000 }).catch(() => fail("expenses", "staff salaries added twice")), page.locator("[data-testid=staff-salaries] button").click()]);
+  if (!(await page.locator("[data-testid=staff-added]").isVisible())) fail("expenses", "staff salaries: no message");
+  else ok(`staff salaries added to recurring expenses by name (${firstN}), not repeated`);
   await page.goto(BASE + "/purchasing/expenses", { waitUntil: "networkidle" });
   await page.evaluate(() => document.querySelector("details:has([data-testid=one-off])")?.setAttribute("open", ""));
   await page.locator("#oo-name").fill("AC repair E2E");

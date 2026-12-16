@@ -5,7 +5,7 @@ import { db } from "@/lib/supabase/admin";
 import { riyadhDate, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { PendingButton } from "@/components/PendingButton";
-import { addOneOffExpenseAction, payRecurringAction, saveRecurringAction } from "@/app/actions/recurring-expenses";
+import { addOneOffExpenseAction, addStaffSalariesAction, payRecurringAction, saveRecurringAction } from "@/app/actions/recurring-expenses";
 import { EXPENSE_METHODS, FREQUENCIES, dueList, perMonth, type Frequency, type Recurring } from "@/lib/recurring";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +13,8 @@ export const dynamic = "force-dynamic";
 type Row = Recurring & { amount_kind: "fixed" | "variable"; name: string; expense_type_id: string | null; location_id: string | null; payee: string | null; method: string; notes: string };
 
 /** Recurring expenses: what is due / overdue (pay it here), every expense with its schedule, and the payments. */
-export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
-  await requirePermission("purchasing.expenses");
+export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; n?: string }> }) {
+  const me = await requirePermission("purchasing.expenses");
   const { t, locale } = await getDict();
   const E = t.expenses;
   const sp = await searchParams;
@@ -26,6 +26,9 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     db().from("expense_types").select("id, name_en, name_ar, active").order("sort"),
     db().from("locations").select("id, name_en, name_ar").eq("active", true).order("code"),
   ]);
+  // staff names to pick from (name / paid to)
+  const { data: staffRows } = await db().from("profiles").select("full_name").eq("active", true).order("full_name");
+  const staffNames = [...new Set((staffRows ?? []).map((x) => x.full_name).filter(Boolean))];
   // dates as YYYY-MM-DD whatever form the database sends them in
   const d10 = (v: string | null) => (v ? String(v).slice(0, 10) : null);
   const rows = ((items ?? []) as Row[]).map((r) => ({ ...r, start_on: d10(r.start_on)!, end_on: d10(r.end_on) }));
@@ -47,7 +50,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const fields = (r?: Row) => (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {r && <input type="hidden" name="id" value={r.id} />}
-      <div className="sm:col-span-2"><label className="label" htmlFor={`ex-name-${r?.id ?? "new"}`}>{E.name}</label><input id={`ex-name-${r?.id ?? "new"}`} name="name" className="input" required maxLength={120} defaultValue={r?.name} placeholder={locale === "ar" ? "إيجار المحل" : "Shop rent"} /></div>
+      <div className="sm:col-span-2"><label className="label" htmlFor={`ex-name-${r?.id ?? "new"}`}>{E.name}</label><input id={`ex-name-${r?.id ?? "new"}`} name="name" list="staff-names" className="input" required maxLength={120} defaultValue={r?.name} placeholder={locale === "ar" ? "إيجار المحل" : "Shop rent"} /></div>
       <div><label className="label" htmlFor={`ex-amount-${r?.id ?? "new"}`}>{E.amount}</label><input id={`ex-amount-${r?.id ?? "new"}`} name="amount" className="input" dir="ltr" inputMode="decimal" required defaultValue={r ? Number(r.amount).toFixed(2) : ""} /></div>
       <div><label className="label" htmlFor={`ex-kind-${r?.id ?? "new"}`}>{E.amountKind}</label>
         <select id={`ex-kind-${r?.id ?? "new"}`} name="amount_kind" className="input" defaultValue={r?.amount_kind ?? "fixed"}><option value="fixed">{E.amountKinds.fixed}</option><option value="variable">{E.amountKinds.variable}</option></select></div>
@@ -62,7 +65,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         <select id={`ex-type-${r?.id ?? "new"}`} name="expense_type_id" className="input" defaultValue={r?.expense_type_id ?? ""}><option value="">—</option>{(types ?? []).filter((x) => x.active || x.id === r?.expense_type_id).map((x) => <option key={x.id} value={x.id}>{(locale === "ar" && x.name_ar) || x.name_en}</option>)}</select></div>
       <div><label className="label" htmlFor={`ex-loc-${r?.id ?? "new"}`}>{E.place}</label>
         <select id={`ex-loc-${r?.id ?? "new"}`} name="location_id" className="input" defaultValue={r?.location_id ?? ""}><option value="">—</option>{(locs ?? []).map((x) => <option key={x.id} value={x.id}>{(locale === "ar" && x.name_ar) || x.name_en}</option>)}</select></div>
-      <div><label className="label" htmlFor={`ex-payee-${r?.id ?? "new"}`}>{E.payee}</label><input id={`ex-payee-${r?.id ?? "new"}`} name="payee" className="input" maxLength={120} defaultValue={r?.payee ?? ""} /></div>
+      <div><label className="label" htmlFor={`ex-payee-${r?.id ?? "new"}`}>{E.payee}</label><input id={`ex-payee-${r?.id ?? "new"}`} name="payee" list="staff-names" placeholder={E.staff.pick} className="input" maxLength={120} defaultValue={r?.payee ?? ""} /></div>
       <div className="sm:col-span-2 lg:col-span-4"><label className="label" htmlFor={`ex-notes-${r?.id ?? "new"}`}>{E.notes}</label><input id={`ex-notes-${r?.id ?? "new"}`} name="notes" className="input" maxLength={1000} defaultValue={r?.notes ?? ""} /></div>
       {r && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={r.active} /> {E.active}</label>}
     </div>
@@ -74,7 +77,15 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         <Link href="/purchasing/expenses/plan" className="btn-ghost no-print" data-testid="open-plan">{E.openPlan}</Link>
       </PageHeader>
       {err && <p className="alert-err mb-4">{err}</p>}
-      {sp.ok && <p className="alert-ok mb-4">{t.saved}</p>}
+      {sp.ok === "staff" ? <p className="alert-ok mb-4" data-testid="staff-added">{Number(sp.n) > 0 ? E.staff.added.replace("{n}", String(Number(sp.n))) : E.staff.none}</p> : sp.ok && <p className="alert-ok mb-4">{t.saved}</p>}
+      <datalist id="staff-names">{staffNames.map((n) => <option key={n} value={n} />)}</datalist>
+      {me.perms.has("purchasing.expense_staff") && (
+        <form action={addStaffSalariesAction} className="card no-print mb-4 flex flex-wrap items-center gap-3" data-testid="staff-salaries">
+          <input type="hidden" name="label" value={E.staff.salary} />
+          <div className="min-w-0 flex-1"><div className="font-semibold text-gray-900">{E.staff.title}</div><p className="hint">{E.staff.hint}</p></div>
+          <PendingButton className="btn-ghost" label={E.staff.add} pendingLabel={E.staff.add} />
+        </form>
+      )}
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="expense-totals">
         <div className="card"><div className="text-xs text-gray-500">{E.overdueTotal}</div><div className={`text-2xl font-semibold ${overdueTotal ? "text-red-700" : ""}`} dir="ltr">{f(overdueTotal)}</div></div>
         <div className="card"><div className="text-xs text-gray-500">{E.dueMonth}</div><div className="text-2xl font-semibold" dir="ltr">{f(dueMonth)}</div></div>

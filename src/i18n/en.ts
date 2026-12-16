@@ -565,6 +565,7 @@ const en: Dict = {
     limitNote: "Showing the first {n}. Narrow the dates or filters to see the rest.",
   },
   expenses: {
+    staff: { title: "Staff", hint: "Adds each employee (with a monthly salary on the pay settings page) as a monthly expense under their name, due on the 15th. Ones already added are skipped.", add: "Add staff salaries", salary: "Salary", added: "Staff salaries added: {n}.", none: "No new staff to add (already added, or no monthly salary set).", pick: "Pick an employee or type a name" },
     title: "Recurring expenses", subtitle: "Rent, internet, car instalments… what is due and what was paid",
     add: "New recurring expense", name: "Expense", type: "Type", place: "Branch / store", payee: "Paid to", amount: "Amount", frequency: "Every", dueDay: "Due day of the month",
     startOn: "From", endOn: "Until (empty = no end)", method: "Paid by", notes: "Notes", active: "Active", save: "Save", saving: "Saving…", edit: "Change", none: "No recurring expenses yet.",
@@ -1264,6 +1265,7 @@ const en: Dict = {
       "purchasing.receive": "Receive purchased goods",
       "purchasing.pay": "Supplier payments",
       "purchasing.expenses": "Recurring expenses",
+      "purchasing.expense_staff": "Add staff salaries to recurring expenses",
       "purchasing.approve_price": "Approve new (higher) purchase prices",
       "purchasing.edit_posted": "Correct prices of goods already received",
       "purchasing.tab_orders": "Purchases tab: purchase orders",

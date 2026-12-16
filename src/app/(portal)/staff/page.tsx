@@ -20,6 +20,9 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     db().from("profiles").select("id, all_locations"),
     db().from("staff_locations").select("user_id, location_id"),
   ]);
+  // salespeople (the "مندوب" box on the pay settings page): shown as such in the list
+  const { data: emps } = await db().from("employees").select("profile_id").eq("active", true).eq("is_salesperson", true);
+  const isSales = (id: string) => (emps ?? []).some((e) => e.profile_id === id);
   // filters: name or username (Arabic letters matched loosely), branch (or none), active / off, role
   const loose = looseArabic;
   const q = loose(sp.q ?? "");
@@ -142,7 +145,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 <tr key={s.id}>
                   <td className="cell-title font-medium">{s.full_name}</td>
                   <td data-label={t.staff.username} dir="ltr" className="text-start font-mono text-xs text-gray-500">{s.username}</td>
-                  <td data-label={t.staff.role}><span className={s.role === "owner" ? "badge-blue" : "badge-gray"}>{roleLabel(s.role)}</span></td>
+                  <td data-label={t.staff.role}><span className={s.role === "owner" ? "badge-blue" : "badge-gray"}>{roleLabel(s.role)}</span>{isSales(s.id) && <span className="badge-green ms-1" data-testid="salesperson-badge">{t.pay.salesperson}</span>}</td>
                   <td data-label={t.staff.branch}>{locName(s.branch_id)}</td>
                   <td data-label={t.staff.locations}>{locSummary(s)}</td>
                   <td data-label={t.staff.phone} dir="ltr" className="text-start">{s.phone ?? "—"}</td>
@@ -169,7 +172,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 <details key={s.id} className="group rounded-xl border border-[var(--line)]">
                   <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm">
                     <span className="font-medium text-gray-900">{s.full_name}</span>
-                    <span className="text-xs text-gray-500">{roleLabel(s.role)} ▾</span>
+                    <span className="text-xs text-gray-500">{roleLabel(s.role)}{isSales(s.id) ? ` · ${t.pay.salesperson}` : ""} ▾</span>
                   </summary>
                   <form action={updateStaffAction} className="border-t border-[var(--line)] p-4">
                     <input type="hidden" name="id" value={s.id} />

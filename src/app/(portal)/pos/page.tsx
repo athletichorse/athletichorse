@@ -22,6 +22,10 @@ export default async function PosPage() {
     db().from("settings").select("value").eq("key", "vat_rate").maybeSingle(),
     db().from("company").select("legal_name_en, legal_name_ar").eq("id", 1).maybeSingle(),
   ]);
+  // salesperson list: the staff marked "مندوب" (pay settings) and the person at the till; everyone if nobody is marked yet
+  const { data: reps } = await db().from("employees").select("profile_id").eq("active", true).eq("is_salesperson", true);
+  const repIds = new Set((reps ?? []).map((r) => r.profile_id));
+  const salesPeople = repIds.size ? (people ?? []).filter((x) => repIds.has(x.id) || x.id === me.id) : people ?? [];
   const [{ data: expenseTypes }, { data: suppliers }] = await Promise.all([
     db().from("expense_types").select("id, name_en, name_ar, is_supplier").eq("active", true).order("sort"),
     db().from("suppliers").select("id, name").eq("active", true).order("name").limit(2000),
@@ -49,7 +53,7 @@ export default async function PosPage() {
         locations={myLocs}
         shift={shift ? { id: shift.id, locationId: shift.location_id, openedAt: shift.opened_at, openingCash: String(shift.opening_cash) } : null}
         methods={(methods ?? []).map((m) => ({ code: m.code, name: locale === "ar" ? m.name_ar : m.name_en, kind: m.kind }))}
-        people={(people ?? []).map((x) => ({ id: x.id, name: x.full_name }))}
+        people={salesPeople.map((x) => ({ id: x.id, name: x.full_name }))}
         vatRate={typeof rate?.value === "string" ? rate.value : "15.00"}
         quotes={(quotes ?? []).map((q) => ({ no: q.quote_no, total: String(q.gross_total), at: q.created_at }))}
         can={{

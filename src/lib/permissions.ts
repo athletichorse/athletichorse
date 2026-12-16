@@ -57,6 +57,7 @@ export const PERMISSION_KEYS = [
   "purchasing.receive", // receive goods into a store
   "purchasing.pay", // supplier payments
   "purchasing.expenses", // recurring expenses (rent, internet…) and paying them
+  "purchasing.expense_staff", // add every employee's salary as a monthly recurring expense, by name
   "purchasing.approve_price", // approve an order whose prices are higher than the items' current cost
   "purchasing.edit_posted", // correct the price of goods already received
   "purchasing.return", // return received goods to the supplier
@@ -202,6 +203,7 @@ const FOLLOWS: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
   "staff.breaks": ["staff.salespeople"],
   "staff.break_settings": ["staff.payroll_edit"],
   "staff.sheet_upload": ["staff.payroll_edit"],
+  "purchasing.expense_staff": ["purchasing.expenses"],
   "login.remember_me": [...PERMISSION_KEYS],
 };
 const withFollowers = (keys: readonly PermissionKey[]): PermissionKey[] => {

@@ -102,3 +102,36 @@ export async function addOneOffExpenseAction(form: FormData) {
   revalidatePath("/purchasing/expenses");
   back();
 }
+
+/** Every active employee with a monthly salary → a monthly recurring expense under their name (due on the 15th).
+    Someone already added (same payee) is skipped. */
+export async function addStaffSalariesAction(form: FormData) {
+  const s = await staff();
+  if (!s.perms.has("purchasing.expense_staff")) redirect("/forbidden?k=purchasing.expense_staff");
+  const label = txt(form.get("label"), 40) || "Salary";
+  const [{ data: emps }, { data: people }, { data: existing }, { data: types }] = await Promise.all([
+    db().from("employees").select("profile_id, monthly_salary").eq("active", true),
+    db().from("profiles").select("id, full_name, branch_id").eq("active", true),
+    db().from("recurring_expenses").select("payee"),
+    db().from("expense_types").select("id, name_en, name_ar").eq("active", true),
+  ]);
+  const taken = new Set((existing ?? []).map((r) => String(r.payee ?? "").trim().toLowerCase()).filter(Boolean));
+  const salaryType = (types ?? []).find((x) => /salar|wage|payroll/i.test(x.name_en ?? "") || /رواتب|راتب|أجور/.test(x.name_ar ?? ""))?.id ?? null;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+  const rows = [];
+  for (const e of emps ?? []) {
+    const p = (people ?? []).find((x) => x.id === e.profile_id);
+    const amount = Number(e.monthly_salary);
+    if (!p || !(amount > 0) || taken.has(p.full_name.trim().toLowerCase())) continue;
+    taken.add(p.full_name.trim().toLowerCase());
+    rows.push({ name: `${label} - ${p.full_name}`.slice(0, 120), payee: p.full_name.slice(0, 120), amount: amount.toFixed(2), amount_kind: "fixed", frequency: "monthly", method: "bank",
+      due_day: 15, start_on: `${today.slice(0, 7)}-01`, expense_type_id: salaryType, location_id: p.branch_id ?? null, notes: "", created_by: s.id });
+  }
+  if (rows.length) {
+    const { error } = await db().from("recurring_expenses").insert(rows);
+    if (error) return back(error.message);
+    await audit(s.id, "expense.staff_salaries", "recurring_expense", null, { added: rows.length });
+  }
+  revalidatePath("/purchasing/expenses");
+  redirect(`/purchasing/expenses?ok=staff&n=${rows.length}`);
+}
