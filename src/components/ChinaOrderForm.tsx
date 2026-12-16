@@ -131,7 +131,14 @@ export function ChinaOrderForm({ t, locale, suppliers, locations, initial, edita
       lines: withPics.map(({ supplier_code, description, variant_id, cartons, per_carton, unit_price, carton_cbm, image_url }) => ({ supplier_code, description, variant_id, cartons, per_carton, unit_price, carton_cbm, image_url: image_url?.startsWith("https://") ? image_url : null })),
     }).catch(() => ({ ok: false as const, error: "network" }));
     setBusy(false);
-    if (!r.ok) return setMsg({ ok: false, text: (t.purchasing.errors as Record<string, string>)[r.error] ?? r.error });
+    if (!r.ok) {
+      // say where: line and box (price, carton size, …), not only "check the costs"
+      const base = (t.purchasing.errors as Record<string, string>)[r.error] ?? r.error;
+      const F = C.where as Record<string, string>;
+      const field = "field" in r && r.field ? F[r.field] ?? r.field : "";
+      const where = "line" in r && r.line ? `${F.line} ${r.line}${field ? ` — ${field}` : ""}` : field;
+      return setMsg({ ok: false, text: where ? `${base} ${where}: ${F.fix}` : base });
+    }
     setDirty(false);
     router.push(`/purchasing/china/${r.id}?ok=1`);
     router.refresh();
