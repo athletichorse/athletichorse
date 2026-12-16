@@ -565,6 +565,8 @@ const en: Dict = {
     limitNote: "Showing the first {n}. Narrow the dates or filters to see the rest.",
   },
   expenses: {
+    v2: { monthly: "Your monthly commitment", perMonth: "/ month", monthlyHint: "Every expense as a monthly amount (quarterly rent ÷ 3, yearly ÷ 12)", yearly: "Your yearly commitment", yearlyHint: "{n} regular expenses", dueThisMonth: "Due this month", paidLeft: "Paid {paid} · left {left}", overdue: "Overdue", allOnTime: "All on time ✓", where: "Where does your money go?", whereHint: "Per year · against the budget", budget: "Budget", noBudget: "No budget", setBudget: "Set budget", within: "Within budget ✓ {n} left", exact: "On budget ✓", over: "Over by {n}", soon: "Coming up", soonHint: "Next 45 days — pay here", inDays: "in {n} days", today: "today", heavy: "⚠️ {month} is the heaviest month: {n}. Get the money ready now.", months: "The next 12 months", monthsHint: "What is due each month", normal: "Normal month", heavyMonth: "Heavy month", avg: "Monthly average: {n}", quick: "New expense", quickHint: "4 boxes only", firstDue: "First payment date", more: "More details (group, branch, paid to, method, end date)", grouped: "Grouped by type", next: "Next due", monthlyCol: "Per month", other: "Other", budgetYear: "Budget {year}" },
+    staff: { title: "Staff", hint: "Adds each employee (with a monthly salary on the pay settings page) as a monthly expense under their name, due on the 15th. Ones already added are skipped.", add: "Add staff salaries", salary: "Salary", added: "Staff salaries added: {n}.", none: "No new staff to add (already added, or no monthly salary set).", pick: "Pick an employee or type a name" },
     title: "Recurring expenses", subtitle: "Rent, internet, car instalments… what is due and what was paid",
     add: "New recurring expense", name: "Expense", type: "Type", place: "Branch / store", payee: "Paid to", amount: "Amount", frequency: "Every", dueDay: "Due day of the month",
     startOn: "From", endOn: "Until (empty = no end)", method: "Paid by", notes: "Notes", active: "Active", save: "Save", saving: "Saving…", edit: "Change", none: "No recurring expenses yet.",
@@ -1264,6 +1266,8 @@ const en: Dict = {
       "purchasing.receive": "Receive purchased goods",
       "purchasing.pay": "Supplier payments",
       "purchasing.expenses": "Recurring expenses",
+      "purchasing.expense_budget": "Set expense budgets",
+      "purchasing.expense_staff": "Add staff salaries to recurring expenses",
       "purchasing.approve_price": "Approve new (higher) purchase prices",
       "purchasing.edit_posted": "Correct prices of goods already received",
       "purchasing.tab_orders": "Purchases tab: purchase orders",

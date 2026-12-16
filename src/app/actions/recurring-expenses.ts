@@ -31,7 +31,8 @@ export async function saveRecurringAction(form: FormData) {
   const start = day(form.get("start_on"));
   if (!start) return back("start");
   // occasional: once, on its date (its day is the due day); no end date
-  const dueDay = frequency === "occasional" ? Math.min(28, Number(start.slice(8, 10))) : Number(form.get("due_day"));
+  // the quick form has no due-day box: the first payment date gives the day (29–31 → 28)
+  const dueDay = frequency === "occasional" || form.get("due_day") === null ? Math.min(28, Number(start.slice(8, 10))) : Number(form.get("due_day"));
   if (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 28) return back("day");
   const end = frequency === "occasional" ? null : day(form.get("end_on"));
   if (end && end < start) return back("end");
@@ -99,6 +100,60 @@ export async function addOneOffExpenseAction(form: FormData) {
   });
   if (error && !/duplicate key/i.test(error.message)) return back(error.message);
   if (!error) await audit(s.id, "expense.one_off", "expense_payment", null, { name, amount });
+  revalidatePath("/purchasing/expenses");
+  back();
+}
+
+/** Every active employee with a monthly salary → a monthly recurring expense under their name (due on the 15th).
+    Someone already added (same payee) is skipped. */
+export async function addStaffSalariesAction(form: FormData) {
+  const s = await staff();
+  if (!s.perms.has("purchasing.expense_staff")) redirect("/forbidden?k=purchasing.expense_staff");
+  const label = txt(form.get("label"), 40) || "Salary";
+  const [{ data: emps }, { data: people }, { data: existing }, { data: types }] = await Promise.all([
+    db().from("employees").select("profile_id, monthly_salary").eq("active", true),
+    db().from("profiles").select("id, full_name, branch_id").eq("active", true),
+    db().from("recurring_expenses").select("payee"),
+    db().from("expense_types").select("id, name_en, name_ar").eq("active", true),
+  ]);
+  const taken = new Set((existing ?? []).map((r) => String(r.payee ?? "").trim().toLowerCase()).filter(Boolean));
+  const salaryType = (types ?? []).find((x) => /salar|wage|payroll/i.test(x.name_en ?? "") || /رواتب|راتب|أجور/.test(x.name_ar ?? ""))?.id ?? null;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+  const rows = [];
+  for (const e of emps ?? []) {
+    const p = (people ?? []).find((x) => x.id === e.profile_id);
+    const amount = Number(e.monthly_salary);
+    if (!p || !(amount > 0) || taken.has(p.full_name.trim().toLowerCase())) continue;
+    taken.add(p.full_name.trim().toLowerCase());
+    rows.push({ name: `${label} - ${p.full_name}`.slice(0, 120), payee: p.full_name.slice(0, 120), amount: amount.toFixed(2), amount_kind: "fixed", frequency: "monthly", method: "bank",
+      due_day: 15, start_on: `${today.slice(0, 7)}-01`, expense_type_id: salaryType, location_id: p.branch_id ?? null, notes: "", created_by: s.id });
+  }
+  if (rows.length) {
+    const { error } = await db().from("recurring_expenses").insert(rows);
+    if (error) return back(error.message);
+    await audit(s.id, "expense.staff_salaries", "recurring_expense", null, { added: rows.length });
+  }
+  revalidatePath("/purchasing/expenses");
+  redirect(`/purchasing/expenses?ok=staff&n=${rows.length}`);
+}
+
+/** The yearly budget of one expense group (its type, or "other"); empty = no budget. */
+export async function setExpenseBudgetAction(form: FormData) {
+  const s = await staff();
+  if (!s.perms.has("purchasing.expense_budget")) redirect("/forbidden?k=purchasing.expense_budget");
+  const year = Number(form.get("year"));
+  const key = String(form.get("type_key") ?? "");
+  if (!Number.isInteger(year) || year < 2000 || year > 2100 || !(key === "other" || isId(key))) return back("bad");
+  const raw = String(form.get("amount") ?? "").trim();
+  if (!raw) {
+    await db().from("expense_budgets").delete().eq("year", year).eq("type_key", key);
+  } else {
+    const amount = num(raw, 2, true);
+    if (amount === null) return back("amount");
+    const { error } = await db().from("expense_budgets").upsert({ year, type_key: key, amount, updated_by: s.id, updated_at: new Date().toISOString() });
+    if (error) return back(error.message);
+  }
+  await audit(s.id, "expense.budget", "expense_budget", null, { year, type: key, amount: raw || null });
   revalidatePath("/purchasing/expenses");
   back();
 }

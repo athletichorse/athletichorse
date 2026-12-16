@@ -58,3 +58,17 @@ export function yearPlan(r: Recurring, year: string): number[] {
   for (const p of periods(r, `${year}-12`)) if (p.startsWith(year)) months[Number(p.slice(5, 7)) - 1] += Number(r.amount);
   return months;
 }
+
+/** What is planned for each of the `n` months from `fromMonth` (YYYY-MM) on, from the active expenses' schedules. */
+export function nextMonths(items: Recurring[], fromMonth: string, n = 12): { month: string; amount: number }[] {
+  const out = Array.from({ length: n }, (_, i) => ({ month: addMonths(fromMonth, i), amount: 0 }));
+  const last = out[n - 1].month;
+  for (const r of items) {
+    if (!r.active) continue;
+    for (const p of periods(r, last)) {
+      const i = monthsBetween(fromMonth, ym(p));
+      if (i >= 0 && i < n) out[i].amount += Number(r.amount);
+    }
+  }
+  return out;
+}
