@@ -61,6 +61,13 @@ select.input { width: 100%; text-overflow: ellipsis; }
   .table.table-compact .input { padding: 0.3rem 0.5rem; font-size: 0.8125rem; }
 }
 
+/* ---------- Tables on tablets and computers: a line around every cell, text in the middle of its column ---------- */
+@media (min-width: 640px) {
+  .table { border-collapse: collapse; }
+  .table th, .table td { border: 1px solid var(--line); text-align: center; vertical-align: middle; }
+  .table td > .flex, .table th > .flex { justify-content: center; }
+}
+
 /* ---------- Tables become cards on phones ----------
    Each <td> carries data-label (its column name); .cell-title is the row's heading. */
 @media (max-width: 639px) {
