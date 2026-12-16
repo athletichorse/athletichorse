@@ -2,7 +2,7 @@ import { requireStaff } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { riyadhDate } from "@/lib/time";
+import { riyadhDate, showDate } from "@/lib/time";
 import { drawerReport } from "@/lib/shift-report";
 import { PageHeader } from "@/components/PageHeader";
 import { DrawerReportView } from "@/components/DrawerReportView";
@@ -32,7 +32,7 @@ export default async function EndOfDayPage({ searchParams }: { searchParams: Pro
   const counted = (shifts ?? []).every((s) => s.counted_cash !== null) && (shifts ?? []).length ? (shifts ?? []).reduce((a, s) => a + Number(s.counted_cash), 0) : null;
   return (
     <>
-      <PageHeader title={`${X.endOfDay} · ${day}`} t={t} filename={`end-of-day-${day}`} />
+      <PageHeader title={`${X.endOfDay} · ${showDate(day)}`} t={t} filename={`end-of-day-${day}`} />
       <form className="no-print card mb-4 flex flex-wrap items-end gap-3" action="/pos/day">
         <div><label className="label">{X.date}</label><input type="date" name="date" defaultValue={day} className="input" dir="ltr" /></div>
         <div><label className="label">{X.branch}</label><select name="loc" defaultValue={loc} className="input"><option value="">{X.allBranches}</option>{mine.map((l) => <option key={l.id} value={l.id}>{locale === "ar" ? l.name_ar : l.name_en}</option>)}</select></div>

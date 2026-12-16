@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { riyadhDate } from "@/lib/time";
+import { riyadhDate, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { PendingButton } from "@/components/PendingButton";
 import { addOneOffExpenseAction, payRecurringAction, saveRecurringAction } from "@/app/actions/recurring-expenses";
@@ -94,7 +94,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                 return (
                   <tr key={`${d.id}-${d.period}`} data-expense={r.name}>
                     <td className="cell-title">{r.name}<div className="text-xs text-gray-400">{lname(r.location_id)} · {E.period} {d.period.slice(0, 7)}</div></td>
-                    <td data-label={E.dueOn} dir="ltr">{d.dueOn} {d.overdue ? <span className="badge bg-red-50 text-red-700">{E.overdue}</span> : <span className="badge-gray">{E.upcoming}</span>}</td>
+                    <td data-label={E.dueOn} dir="ltr">{showDate(d.dueOn)} {d.overdue ? <span className="badge bg-red-50 text-red-700">{E.overdue}</span> : <span className="badge-gray">{E.upcoming}</span>}</td>
                     <td data-label={E.amount} dir="ltr" className="font-semibold">{r.amount_kind === "variable" ? "≈ " : ""}{f(d.amount)}{r.amount_kind === "variable" && <div className="text-xs font-normal text-gray-400">{E.estimate}</div>}</td>
                     <td className="no-print">
                       <details><summary className="btn-ghost cursor-pointer list-none py-1.5">{E.pay}</summary>
@@ -148,7 +148,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                   <td className="cell-title">{r.name}{!r.active && <span className="badge-gray ms-1">{t.inactive}</span>}{r.payee && <div className="text-xs text-gray-400">{r.payee}</div>}</td>
                   <td data-label={E.amount} dir="ltr" className="font-semibold">{r.amount_kind === "variable" ? "≈ " : ""}{f(Number(r.amount))}</td>
                   <td data-label={E.frequency}>{E.frequencies[r.frequency as Frequency]}</td>
-                  <td data-label={E.dueDay} dir="ltr">{r.frequency === "occasional" ? r.start_on : <>{r.due_day} <span className="text-xs text-gray-400">{r.start_on}{r.end_on ? ` → ${r.end_on}` : ""}</span></>}</td>
+                  <td data-label={E.dueDay} dir="ltr">{r.frequency === "occasional" ? showDate(r.start_on) : <>{r.due_day} <span className="text-xs text-gray-400">{showDate(r.start_on)}{r.end_on ? ` → ${showDate(r.end_on)}` : ""}</span></>}</td>
                   <td data-label={E.type}>{tname(r.expense_type_id)}</td>
                   <td data-label={E.place}>{lname(r.location_id)}</td>
                   <td className="no-print"><details><summary className="cursor-pointer text-sm underline">{E.edit}</summary>
@@ -170,7 +170,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
               <tbody>
                 {payList.slice(0, 200).map((p) => (
                   <tr key={p.id}>
-                    <td className="cell-title" dir="ltr">{p.paid_on}</td>
+                    <td className="cell-title" dir="ltr">{showDate(p.paid_on)}</td>
                     <td data-label={E.name}>{byId.get(p.recurring_id ?? "")?.name ?? p.name ?? "—"}{p.ref && <span className="text-xs text-gray-400" dir="ltr"> · {p.ref}</span>}</td>
                     <td data-label={E.period} dir="ltr">{p.period.slice(0, 7)}</td>
                     <td data-label={E.method}>{E.methods[p.method as keyof typeof E.methods] ?? p.method}</td>

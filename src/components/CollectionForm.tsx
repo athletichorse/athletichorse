@@ -6,6 +6,7 @@ import { readSheet } from "read-excel-file/browser";
 import type { Dict } from "@/i18n";
 import { readStatement } from "@/lib/courier-statement";
 import { saveCollectionAction } from "@/app/actions/collections";
+import { showDate } from "@/lib/time";
 
 export type Candidate = { id: string; name: string; courier: string; waybill: string; expected: string; date: string };
 type Line = { on: boolean; collected: string; fee: string };
@@ -100,7 +101,7 @@ export function CollectionForm({ t, candidates, collectedWaybills, couriers }: {
                     <td><input type="checkbox" className="h-4 w-4 accent-[var(--brand)]" aria-label={`${C.pick} ${c.name}`} checked={l.on} onChange={(e) => set(c.id, { on: e.target.checked }, c.expected)} /></td>
                     <td className="cell-title font-semibold" dir="ltr">{c.name}<span className="ms-2 text-xs font-normal text-gray-500">{c.courier}</span></td>
                     <td data-label={C.waybill} dir="ltr" className="font-mono text-xs">{c.waybill || "—"}</td>
-                    <td data-label={C.date} className="text-xs">{c.date}</td>
+                    <td data-label={C.date} className="text-xs">{showDate(c.date)}</td>
                     <td data-label={C.expected} dir="ltr">{c.expected}</td>
                     <td data-label={C.collected}><input className="input w-24 py-1" dir="ltr" inputMode="decimal" aria-label={`${C.collected} ${c.name}`} disabled={!l.on} value={l.collected} onChange={(e) => set(c.id, { collected: e.target.value }, c.expected)} /></td>
                     <td data-label={C.fee}><input className="input w-20 py-1" dir="ltr" inputMode="decimal" aria-label={`${C.fee} ${c.name}`} disabled={!l.on} value={l.fee} onChange={(e) => set(c.id, { fee: e.target.value }, c.expected)} /></td>

@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { ReportFilters } from "@/components/ReportFilters";
 import { reportAccess } from "@/lib/report-access";
 import { allRows, range } from "@/lib/report-range";
+import { showDate } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export default async function PurchasesReport({ searchParams }: { searchParams: 
   const f = (x: number) => x.toFixed(2);
   return (
     <>
-      <PageHeader title={P.cards.purchases[0]} subtitle={`${from} → ${to}`} t={t} filename={`purchases-report-${from}-${to}`}>
+      <PageHeader title={P.cards.purchases[0]} subtitle={`${showDate(from)} → ${showDate(to)}`} t={t} filename={`purchases-report-${from}-${to}`}>
         <Link href="/sales/reports" className="btn-ghost no-print">← {t.reports.allReports}</Link>
       </PageHeader>
       <ReportFilters t={t} action="/sales/reports/purchases" from={from} to={to} />
@@ -64,7 +65,7 @@ export default async function PurchasesReport({ searchParams }: { searchParams: 
             <tbody>
               {rcs.map((r) => (
                 <tr key={r.id}>
-                  <td className="cell-title" dir="ltr">{r.received_on}</td>
+                  <td className="cell-title" dir="ltr">{showDate(r.received_on)}</td>
                   <td data-label={P.supplier}>{sname.get(r.supplier_id) ?? "—"}</td>
                   <td data-label={t.purchasing.order}><Link href={`/purchasing/${r.order_id}`} className="underline" dir="ltr">PO-{poNo.get(r.order_id)}</Link></td>
                   <td data-label={P.billNo} dir="ltr">{r.bill_no || "—"}</td>

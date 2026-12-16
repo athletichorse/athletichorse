@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Dict } from "@/i18n";
 import { saveFollowAction } from "@/app/actions/orders";
 import type { FollowStatus } from "@/lib/order-follow";
+import { showDate } from "@/lib/time";
 
 export type FollowRow = {
   id: string; name: string; address: string; date: string; amount: string; paidOnline: boolean; web: string;
@@ -42,7 +43,7 @@ export function OrdersFollowTable({ t, rows, branches, couriers }: { t: Dict; ro
             <tr key={r.id} data-order={r.name}>
               <td className="cell-title whitespace-nowrap">
                 <Link href={`/sales/orders/${r.id}`} className="font-semibold text-[var(--brand)] underline-offset-2 hover:underline" dir="ltr" data-testid="order-link">{r.name}</Link>
-                <div className="text-xs font-normal text-gray-500">{r.date}</div>
+                <div className="text-xs font-normal text-gray-500">{showDate(r.date)}</div>
               </td>
               <td data-label={O.address} className="max-w-[14rem] text-sm leading-snug">{r.address || "—"}</td>
               <td data-label={O.courier} className="min-w-[9rem]">

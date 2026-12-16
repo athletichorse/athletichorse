@@ -3,7 +3,7 @@ import { ScanIntoForm } from "@/components/ScanIntoForm";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { formatDateTime } from "@/lib/time";
+import { formatDateTime, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { viewableLocations } from "@/components/StockTabs";
 import { docNumber } from "@/lib/doc-number";
@@ -79,7 +79,7 @@ export default async function ItemActivityPage({ searchParams }: { searchParams:
             <div className="overflow-x-auto"><table className="table table-compact" data-export data-testid="item-activity">
               <thead><tr><th>{A.when}</th><th>{A.type}</th><th>{A.store}</th><th>{A.in}</th><th>{A.out}</th><th>{A.balance}</th><th>{A.doc}</th><th>{A.by}</th></tr></thead>
               <tbody>
-                <tr><td className="cell-title text-xs" dir="ltr">{from}</td><td data-label={A.type} className="font-medium">{A.opening}</td><td data-label={A.store}>{loc ? lname(loc) : t.stock.allLocations}</td><td data-label={A.in}></td><td data-label={A.out}></td><td data-label={A.balance} dir="ltr" className="font-semibold">{opening}</td><td data-label={A.doc}></td><td data-label={A.by}></td></tr>
+                <tr><td className="cell-title text-xs" dir="ltr">{showDate(from)}</td><td data-label={A.type} className="font-medium">{A.opening}</td><td data-label={A.store}>{loc ? lname(loc) : t.stock.allLocations}</td><td data-label={A.in}></td><td data-label={A.out}></td><td data-label={A.balance} dir="ltr" className="font-semibold">{opening}</td><td data-label={A.doc}></td><td data-label={A.by}></td></tr>
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <td className="cell-title text-xs">{formatDateTime(new Date(r.at), locale)}</td>

@@ -7,6 +7,7 @@ import { PO_STATUSES, type PoStatus } from "@/lib/purchasing";
 import { FX_CURRENCIES, readRates } from "@/lib/fx";
 import { saveRatesAction } from "@/app/actions/purchasing";
 import { PendingButton } from "@/components/PendingButton";
+import { showDate } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -74,7 +75,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                   <td data-label={P.supplier}>{supName.get(o.supplier_id) ?? "—"}{o.supplier_ref && <div className="text-xs text-gray-400" dir="ltr">{o.supplier_ref}</div>}</td>
                   <td data-label={P.store}>{locName.get(o.location_id) ?? "—"}</td>
                   <td data-label={P.status}><span className={TONE[o.status as PoStatus]}>{P.statuses[o.status as PoStatus]}</span></td>
-                  <td data-label={P.expected}>{o.expected_on ?? "—"}</td>
+                  <td data-label={P.expected}>{showDate(o.expected_on)}</td>
                   <td data-label={P.total} dir="ltr" className="font-semibold">{Number(o.total).toFixed(2)} {o.currency}{o.currency !== "SAR" && <div className="text-xs font-normal text-gray-400">{(Number(o.total) * Number(o.rate)).toFixed(2)} SAR</div>}</td>
                 </tr>
               ))}

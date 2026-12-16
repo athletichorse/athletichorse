@@ -1,7 +1,7 @@
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { riyadhDate } from "@/lib/time";
+import { riyadhDate, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { PendingButton } from "@/components/PendingButton";
 import { addWebHoldsAction, endWebHoldAction } from "@/app/actions/web-offers";
@@ -45,7 +45,7 @@ export default async function WebOffersPage({ searchParams }: { searchParams: Pr
                   <td className="cell-title">{(locale === "ar" && x?.name_ar) || x?.name_en || "—"}{x?.option1 ? ` · ${[x.option1, x.option2].filter(Boolean).join(" / ")}` : ""}</td>
                   <td data-label="SKU" dir="ltr" className="font-mono text-xs">{x?.sku ?? "—"}</td>
                   <td data-label={W.portalPrice} dir="ltr">{x ? Number(x.price).toFixed(2) : "—"}</td>
-                  <td data-label={W.until} dir="ltr">{h.until}{over && <span className="badge-gray ms-1">{W.over}</span>}</td>
+                  <td data-label={W.until} dir="ltr">{showDate(h.until)}{over && <span className="badge-gray ms-1">{W.over}</span>}</td>
                   <td data-label={W.note}>{h.note}</td>
                   <td className="no-print"><form action={endWebHoldAction}><input type="hidden" name="variant_id" value={h.variant_id} /><button className="text-sm text-red-600 underline">{W.end}</button></form></td>
                 </tr>

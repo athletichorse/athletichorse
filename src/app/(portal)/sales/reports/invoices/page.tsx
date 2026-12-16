@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { formatDateTime } from "@/lib/time";
+import { formatDateTime, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { ReportFilters } from "@/components/ReportFilters";
 import { reportAccess } from "@/lib/report-access";
@@ -35,7 +35,7 @@ export default async function InvoicesReport({ searchParams }: { searchParams: P
   const mname = (codes: string | null) => (codes ?? "").split(", ").filter(Boolean).map((c) => { const m = methods?.find((x) => x.code === c); return m ? (locale === "ar" && m.name_ar) || m.name_en : c; }).join(" + ");
   return (
     <>
-      <PageHeader title={P.cards.invoices[0]} subtitle={`${from} → ${to}`} t={t} filename={`invoices-${from}-${to}`}>
+      <PageHeader title={P.cards.invoices[0]} subtitle={`${showDate(from)} → ${showDate(to)}`} t={t} filename={`invoices-${from}-${to}`}>
         <Link href="/sales/reports" className="btn-ghost no-print">← {t.reports.allReports}</Link>
       </PageHeader>
       <ReportFilters t={t} action="/sales/reports/invoices" from={from} to={to} loc={loc} branches={branches}>

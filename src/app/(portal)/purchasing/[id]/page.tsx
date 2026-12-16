@@ -11,6 +11,7 @@ import { approvePricesAction, fixPurchasePriceAction, setPurchaseStatusAction } 
 import { higherPrices } from "@/lib/purchase-price";
 import type { PoStatus } from "@/lib/purchasing";
 import { cartons, fill } from "@/lib/logistics";
+import { showDate } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -96,7 +97,7 @@ export default async function PurchasePage({ params, searchParams }: { params: P
           {row(P.currency, `${o.currency}${o.currency !== "SAR" ? ` · 1 = ${Number(o.rate)} SAR` : ""}`)}
           {row(P.total, <span dir="ltr">{Number(o.total).toFixed(2)} {o.currency}</span>)}
           {o.currency !== "SAR" && row(P.totalSar, <span dir="ltr">{(Number(o.total) * Number(o.rate)).toFixed(2)} SAR</span>)}
-          {row(P.expected, o.expected_on ?? "—")}
+          {row(P.expected, showDate(o.expected_on))}
           {o.supplier_ref && row(P.supplierRef, <span dir="ltr">{o.supplier_ref}</span>)}
           {o.notes && row(P.notes, o.notes)}
         </section>
@@ -155,7 +156,7 @@ export default async function PurchasePage({ params, searchParams }: { params: P
                 return (
                   <tr key={r.id}>
                     <td className="cell-title" dir="ltr">R-{r.return_no}</td>
-                    <td data-label={P.ret.on}>{r.returned_on}</td>
+                    <td data-label={P.ret.on}>{showDate(r.returned_on)}</td>
                     <td data-label={P.ret.reason}>{r.reason || "—"}</td>
                     <td data-label={P.stockDoc}>{d ? <Link href={`/stock/docs/${d.id}`} className="underline" dir="ltr">{d.doc_no}</Link> : "—"}</td>
                     <td data-label={P.amount} dir="ltr">{Number(r.amount).toFixed(2)} {o.currency}</td>
@@ -177,7 +178,7 @@ export default async function PurchasePage({ params, searchParams }: { params: P
                 const d = docs?.find((x) => x.id === r.stock_doc_id);
                 return (
                   <tr key={r.id}>
-                    <td className="cell-title">{r.received_on}</td>
+                    <td className="cell-title">{showDate(r.received_on)}</td>
                     <td data-label={P.billNo} dir="ltr">{r.bill_no || "—"}</td>
                     <td data-label={P.stockDoc}>{d ? <Link href={`/stock/docs/${d.id}`} className="underline" dir="ltr">{d.doc_no}</Link> : "—"}</td>
                     <td data-label={P.amount} dir="ltr">{Number(r.amount).toFixed(2)} {o.currency}</td>

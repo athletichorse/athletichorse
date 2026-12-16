@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { riyadhDate } from "@/lib/time";
+import { riyadhDate, showDate } from "@/lib/time";
 import { drawerReport } from "@/lib/shift-report";
 import { PageHeader } from "@/components/PageHeader";
 import { PendingButton } from "@/components/PendingButton";
@@ -71,7 +71,7 @@ export default async function CashSheetMonthPage({ searchParams }: { searchParam
             {rows.length === 0 && <tr><td colSpan={11} className="py-8 text-center text-gray-500">{C.none}</td></tr>}
             {rows.map((r) => (
               <tr key={r.d}>
-                <td className="cell-title" dir="ltr">{r.d}{r.ty && Number(r.ty.changes) > 0 && <span className="badge-gray ms-1">{C.changed} ×{r.ty.changes}</span>}</td>
+                <td className="cell-title" dir="ltr">{showDate(r.d)}{r.ty && Number(r.ty.changes) > 0 && <span className="badge-gray ms-1">{C.changed} ×{r.ty.changes}</span>}</td>
                 {KINDS.map((k) => <td key={k} data-label={C.fields[k]} dir="ltr">{r.ty ? Number(r.ty[k]).toFixed(2) : "—"}</td>)}
                 <td data-label={C.typedTotal} dir="ltr" className="font-semibold">{f2(r.tot)}</td>
                 <td data-label={C.expectedCash} dir="ltr">{f2(r.ex?.cash)}</td>

@@ -1,7 +1,7 @@
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { formatDateTime } from "@/lib/time";
+import { formatDateTime, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { CollectionForm, type Candidate } from "@/components/CollectionForm";
 import { codAmount } from "@/lib/order-follow";
@@ -63,7 +63,7 @@ export default async function CollectionsPage() {
                 const gross = ls.reduce((a, l) => a + Number(l.collected), 0);
                 return (
                   <tr key={c.id}>
-                    <td className="cell-title text-sm">{c.received_on}<div className="text-xs text-gray-400">{formatDateTime(new Date(c.created_at), locale)}</div></td>
+                    <td className="cell-title text-sm">{showDate(c.received_on)}<div className="text-xs text-gray-400">{formatDateTime(new Date(c.created_at), locale)}</div></td>
                     <td data-label={C.courier}>{c.courier}</td>
                     <td data-label={C.ref} dir="ltr">{c.ref || "—"}</td>
                     <td data-label={C.orders}>

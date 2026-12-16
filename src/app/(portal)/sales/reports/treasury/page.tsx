@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { riyadhDate } from "@/lib/time";
+import { riyadhDate, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { ReportFilters } from "@/components/ReportFilters";
 import { reportAccess } from "@/lib/report-access";
@@ -81,7 +81,7 @@ export default async function TreasuryReport({ searchParams }: { searchParams: P
             <tbody>
               {dayRows.map(([d, x]) => (
                 <tr key={d}>
-                  <td className="cell-title" dir="ltr">{d}</td>
+                  <td className="cell-title" dir="ltr">{showDate(d)}</td>
                   <td data-label={P.shifts}>{x.n}</td>
                   <td data-label={P.expected} dir="ltr">{f(x.exp)}</td>
                   <td data-label={P.counted} dir="ltr">{f(x.cnt)}</td>
