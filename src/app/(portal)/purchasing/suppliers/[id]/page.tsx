@@ -9,6 +9,7 @@ import { addSupplierPaymentAction, saveSupplierAction } from "@/app/actions/purc
 import { SUPPLIER_METHODS, withRunning, type PoStatus } from "@/lib/purchasing";
 import { SupplierFields } from "../SupplierFields";
 import { SupplierItems } from "@/components/SupplierItems";
+import { showDate } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +71,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
             <tbody>
               {lines.map((r, i) => (
                 <tr key={i}>
-                  <td className="cell-title">{r.on_date}</td>
+                  <td className="cell-title">{showDate(r.on_date)}</td>
                   <td data-label={P.entry}>
                     {r.kind === "receipt" ? P.receiptEntry : r.kind === "return" ? P.ret.entry : P.paymentEntry}
                     {r.order_id && poNo.get(r.order_id) && <> · <Link href={`/purchasing/${r.order_id}`} className="underline" dir="ltr">PO-{poNo.get(r.order_id)}</Link></>}

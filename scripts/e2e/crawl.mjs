@@ -1035,7 +1035,7 @@ await page.goto(BASE + "/purchasing/expenses", { waitUntil: "networkidle" });
   await page.locator("#ex-start-new").fill(soonDay);
   await Promise.all([page.waitForURL(/ok=1|err=/, { timeout: 20000 }), page.locator('form:has(#ex-name-new) button:text-is("Save")').click()]);
   const occ = await page.locator('[data-testid=expenses-due] tr[data-expense="Insurance renewal E2E"]').innerText().catch(() => "");
-  if (!occ.includes(soonDay) || !/≈ 1200\.00/.test(occ)) fail("expenses", `occasional estimate due on its date: ${occ.replace(/\s+/g, " ")}`);
+  if (!occ.includes(`${soonDay.slice(8, 10)}/${soonDay.slice(5, 7)}/${soonDay.slice(2, 4)}`) || !/≈ 1200\.00/.test(occ)) fail("expenses", `occasional estimate due on its date: ${occ.replace(/\s+/g, " ")}`);
   else ok("occasional expense with a changing amount: due once on its date, shown as an estimate (≈)");
   await page.goto(BASE + "/purchasing/expenses", { waitUntil: "networkidle" });
   await page.evaluate(() => document.querySelector("details:has([data-testid=one-off])")?.setAttribute("open", ""));

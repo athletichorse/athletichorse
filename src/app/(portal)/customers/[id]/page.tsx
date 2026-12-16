@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { formatDateTime } from "@/lib/time";
+import { formatDateTime, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { saveCustomerAction } from "@/app/actions/customers";
 import { CustomerFields, customerError, type CustomerRow } from "@/components/CustomerFields";
@@ -90,7 +90,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
         <div className="overflow-x-auto"><table className="table" data-export>
           <thead><tr><th>{X.date}</th><th>{t.customers.entry}</th><th>{S.debit}</th><th>{S.credit}</th><th>{X.balance}</th></tr></thead>
           <tbody>
-            {from && <tr><td className="cell-title text-xs" dir="ltr">{from}</td><td data-label={t.customers.entry} className="font-medium">{S.opening}</td><td data-label={S.debit}></td><td data-label={S.credit}></td><td data-label={X.balance} dir="ltr" className="font-semibold">{opening.toFixed(2)}</td></tr>}
+            {from && <tr><td className="cell-title text-xs" dir="ltr">{showDate(from)}</td><td data-label={t.customers.entry} className="font-medium">{S.opening}</td><td data-label={S.debit}></td><td data-label={S.credit}></td><td data-label={X.balance} dir="ltr" className="font-semibold">{opening.toFixed(2)}</td></tr>}
             {lines.length === 0 && <tr><td colSpan={5} className="py-8 text-center text-gray-500">{X.none}</td></tr>}
             {lines.map((r, i) => (
               <tr key={i}>

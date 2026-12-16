@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { formatDateTime, riyadhDate } from "@/lib/time";
+import { formatDateTime, riyadhDate, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { byBranch, byCustomer, byDay, byItem, byMethod, itemByBranch, bySalesperson, totals, type RInvoice, type RLine, type RPay } from "@/lib/report-calc";
 
@@ -100,7 +100,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title={R.salesTitle} subtitle={`${from} → ${to}`} t={t} filename={`reports-${from}-${to}`}>
+      <PageHeader title={R.salesTitle} subtitle={`${showDate(from)} → ${showDate(to)}`} t={t} filename={`reports-${from}-${to}`}>
         <Link href="/sales/reports" className="btn-ghost no-print">← {R.allReports}</Link>
       </PageHeader>
       <form className="card no-print mb-4 flex flex-wrap items-end gap-3" action="/sales/reports/sales">
@@ -121,7 +121,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <div className="card"><div className="text-xs text-gray-500">{R.count} / {R.returns}</div><div className="text-2xl font-semibold">{tot.invoices} / {tot.returns}</div></div>
       </div>
       <div className="space-y-4">
-        {card(R.byDay, table([R.day, ...H], byDay(invs).map((r) => sum4(r, r.key)), "day"), "day")}
+        {card(R.byDay, table([R.day, ...H], byDay(invs).map((r) => sum4(r, showDate(r.key))), "day"), "day")}
         {card(R.byBranch, table([R.branch, ...H], byBranch(invs).map((r) => sum4(r, lname(r.key))), "branch"), "branch")}
         {locIds.length > 1 && me.perms.has("reports.branch_compare") && (() => {
           const cmp = itemByBranch(invs, lines);

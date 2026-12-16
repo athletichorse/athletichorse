@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { formatDateTime } from "@/lib/time";
+import { formatDateTime, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { PendingButton } from "@/components/PendingButton";
 import { B2bStatusButtons } from "@/components/B2bStatusButtons";
@@ -67,7 +67,7 @@ export default async function B2bOrderPage({ params, searchParams }: { params: P
           {row("#", <span dir="ltr">{o.customer_no} · {o.phone}</span>)}
           {cust?.vat_number && row(t.purchasing.vatNo, <span dir="ltr">{cust.vat_number}</span>)}
           {row(B.store, (locale === "ar" && loc?.name_ar) || loc?.name_en || "—")}
-          {row(B.due, o.due_on ?? "—")}
+          {row(B.due, showDate(o.due_on))}
           {o.customer_ref && row(B.customerRef, <span dir="ltr">{o.customer_ref}</span>)}
           {o.invoice_ref && row(B.invoiceRef, <span dir="ltr">{o.invoice_ref}</span>)}
           {o.notes && row(B.notes, o.notes)}
@@ -112,7 +112,7 @@ export default async function B2bOrderPage({ params, searchParams }: { params: P
             <tbody>
               {(pays ?? []).map((p) => (
                 <tr key={p.id}>
-                  <td className="cell-title">{p.paid_on}</td>
+                  <td className="cell-title">{showDate(p.paid_on)}</td>
                   <td data-label={B.method}>{B.methods[p.method as keyof typeof B.methods] ?? p.method}</td>
                   <td data-label={B.ref} dir="ltr">{p.ref || "—"}</td>
                   <td data-label={B.amount} dir="ltr" className="font-semibold">{m(p.amount)}</td>

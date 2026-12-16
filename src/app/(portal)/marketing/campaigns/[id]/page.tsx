@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { riyadhDate } from "@/lib/time";
+import { riyadhDate, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { PendingButton } from "@/components/PendingButton";
 import { saveCampaignAction } from "@/app/actions/marketing";
@@ -39,7 +39,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   const box = (label: string, v: string) => <div className="card"><div className="text-xs text-gray-500">{label}</div><div className="text-xl font-semibold" dir="ltr">{v}</div></div>;
   return (
     <>
-      <PageHeader title={c.name} subtitle={`${M.channels[c.channel as keyof typeof M.channels] ?? c.channel} · ${M.statuses[c.status as keyof typeof M.statuses]} · ${start}${c.end_on ? ` → ${end}` : ""}`} t={t} filename="campaign">
+      <PageHeader title={c.name} subtitle={`${M.channels[c.channel as keyof typeof M.channels] ?? c.channel} · ${M.statuses[c.status as keyof typeof M.statuses]} · ${showDate(start)}${c.end_on ? ` → ${showDate(end)}` : ""}`} t={t} filename="campaign">
         <Link href="/marketing/campaigns" className="btn-ghost no-print">← {M.back}</Link>
       </PageHeader>
       {err && <p className="alert-err mb-4">{err}</p>}
@@ -61,7 +61,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
             <tbody>
               {(days ?? []).map((d) => (
                 <tr key={String(d.day)}>
-                  <td className="cell-title" dir="ltr">{String(d.day).slice(0, 10)}</td>
+                  <td className="cell-title" dir="ltr">{showDate(String(d.day).slice(0, 10))}</td>
                   <td data-label={M.spent} dir="ltr">{f(Number(d.spend))}</td>
                   <td data-label={M.impressions} dir="ltr">{Number(d.impressions).toLocaleString("en-US")}</td>
                   <td data-label={M.reach} dir="ltr">{Number(d.reach).toLocaleString("en-US")}</td>

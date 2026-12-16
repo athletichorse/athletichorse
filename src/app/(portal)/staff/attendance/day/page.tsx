@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { riyadhDate } from "@/lib/time";
+import { riyadhDate, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { PendingButton } from "@/components/PendingButton";
 import { DailyAttendance } from "@/components/DailyAttendance";
@@ -40,7 +40,7 @@ export default async function DailyAttendancePage({ searchParams }: { searchPara
   const canHol = me.perms.has("staff.holidays");
   return (
     <>
-      <PageHeader title={`${A.daily} · ${day}`} subtitle={A.dailyHint} t={t} filename={`attendance-${day}`}>
+      <PageHeader title={`${A.daily} · ${showDate(day)}`} subtitle={A.dailyHint} t={t} filename={`attendance-${day}`}>
         <Link href={`/staff/attendance?month=${day.slice(0, 7)}`} className="btn-ghost no-print">{A.monthSheet}</Link>
       </PageHeader>
       <form className="no-print mb-4 flex flex-wrap gap-2" action="/staff/attendance/day"><input type="date" name="day" defaultValue={day} className="input w-auto" dir="ltr" /><button className="btn-ghost">{t.reports.show}</button></form>
@@ -51,7 +51,7 @@ export default async function DailyAttendancePage({ searchParams }: { searchPara
         <h2 className="card-title">{A.holidays} {year}</h2>
         {(upcoming ?? []).length === 0 ? <p className="text-sm text-gray-500">{A.noHolidays}</p> : (
           <ul className="text-sm" data-testid="holidays">{(upcoming ?? []).map((h) => (
-            <li key={h.day} className="flex items-center gap-2 py-1"><span dir="ltr">{h.day}</span> · {h.name}
+            <li key={h.day} className="flex items-center gap-2 py-1"><span dir="ltr">{showDate(h.day)}</span> · {h.name}
               {canHol && <form action={holidayAction}><input type="hidden" name="day" value={h.day} /><input type="hidden" name="remove" value="1" /><button className="text-xs text-red-600 underline">{P.remove}</button></form>}</li>
           ))}</ul>
         )}

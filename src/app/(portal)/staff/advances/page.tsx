@@ -1,7 +1,7 @@
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { riyadhDate } from "@/lib/time";
+import { riyadhDate, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { addAdjustmentAction, addAdvanceAction, deletePayItemAction, updateAdvanceAction } from "@/app/actions/payroll";
 
@@ -53,7 +53,7 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
       <section className="card mb-4 overflow-hidden p-0"><h2 className="card-title px-5 pt-5">{P.advance}</h2><div className="overflow-x-auto"><table className="table" data-export>
         <thead><tr><th>{P.employee}</th><th>{P.amount}</th><th>{P.installment}</th><th>{P.given}</th><th>{P.advanceLeft}</th><th>{P.note}</th>{canEdit && <th className="no-print"></th>}</tr></thead>
         <tbody>{(adv ?? []).length === 0 && <tr><td colSpan={7} className="text-gray-500">{P.none}</td></tr>}
-          {(adv ?? []).map((a) => <tr key={a.id}><td className="cell-title">{name(a.profile_id)}</td><td data-label={P.amount} dir="ltr">{Number(a.amount).toFixed(2)}</td><td data-label={P.installment} dir="ltr">{Number(a.installment).toFixed(2)}</td><td data-label={P.given}>{String(a.given_on).slice(0, 10)}</td><td data-label={P.advanceLeft} dir="ltr">{owed(a.profile_id).toFixed(2)}</td><td data-label={P.note}>{a.note}</td>
+          {(adv ?? []).map((a) => <tr key={a.id}><td className="cell-title">{name(a.profile_id)}</td><td data-label={P.amount} dir="ltr">{Number(a.amount).toFixed(2)}</td><td data-label={P.installment} dir="ltr">{Number(a.installment).toFixed(2)}</td><td data-label={P.given}>{showDate(String(a.given_on).slice(0, 10))}</td><td data-label={P.advanceLeft} dir="ltr">{owed(a.profile_id).toFixed(2)}</td><td data-label={P.note}>{a.note}</td>
             {canEdit && <td className="no-print">
               <details data-testid="advance-edit"><summary className="cursor-pointer text-sm text-[var(--brand)]">{P.edit}</summary>
                 <form action={updateAdvanceAction} className="mt-2 grid min-w-56 gap-2">

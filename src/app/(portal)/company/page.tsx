@@ -8,6 +8,7 @@ import { saveWebsiteAction, websiteNowAction } from "@/app/actions/website";
 import { ordersConfig } from "@/lib/shopify-orders";
 import { PendingButton } from "@/components/PendingButton";
 import { POS_SETTING_KEYS, readPosSettings } from "@/lib/pos-settings";
+import { formatDateTime } from "@/lib/time";
 
 const WEB_KEYS = ["shopify_push_prices", "shopify_push_stock", "web_orders_to_quotes", "shopify_location_id", "shopify_push_last_prices", "shopify_push_last_stock", "shopify_push_last_webhooks", "shopify_push_last_import"];
 
@@ -29,7 +30,7 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
   const last = (k: string) => {
     const v = get(`shopify_push_last_${k}`) as { at?: string; ok?: boolean; error?: string | null; sent?: number } | undefined;
     if (!v?.at) return null;
-    const when = new Date(v.at).toLocaleString(locale === "ar" ? "ar-SA" : "en-GB", { timeZone: "Asia/Riyadh", dateStyle: "short", timeStyle: "short" });
+    const when = formatDateTime(new Date(v.at), locale);
     return <p className={`hint ${v.ok ? "" : "text-red-600"}`}>{w.last}: {when} · {v.ok ? `${w.ok}${v.sent !== undefined ? ` (${v.sent})` : ""}` : `${w.failed}: ${v.error ?? ""}`}</p>;
   };
   const err = sp.err === "vat" ? t.company.badVat : sp.err === "cr" ? t.company.badCr

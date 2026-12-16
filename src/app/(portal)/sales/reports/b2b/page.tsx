@@ -6,6 +6,7 @@ import { ReportFilters } from "@/components/ReportFilters";
 import { reportAccess } from "@/lib/report-access";
 import { allRows, range } from "@/lib/report-range";
 import { B2B_STATUSES, type B2bStatus } from "@/lib/purchasing";
+import { showDate } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export default async function B2bReport({ searchParams }: { searchParams: Promis
   const f = (x: number) => x.toFixed(2);
   return (
     <>
-      <PageHeader title={P.cards.b2b[0]} subtitle={`${from} → ${to}`} t={t} filename={`b2b-report-${from}-${to}`}>
+      <PageHeader title={P.cards.b2b[0]} subtitle={`${showDate(from)} → ${showDate(to)}`} t={t} filename={`b2b-report-${from}-${to}`}>
         <Link href="/sales/reports" className="btn-ghost no-print">← {t.reports.allReports}</Link>
       </PageHeader>
       <ReportFilters t={t} action="/sales/reports/b2b" from={from} to={to} />

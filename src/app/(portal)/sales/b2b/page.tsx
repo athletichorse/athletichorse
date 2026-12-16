@@ -4,6 +4,7 @@ import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
 import { PageHeader } from "@/components/PageHeader";
 import { B2B_STATUSES, B2B_TONE, type B2bStatus } from "@/lib/purchasing";
+import { showDate } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -44,10 +45,10 @@ export default async function B2bOrdersPage({ searchParams }: { searchParams: Pr
             <tbody>
               {rows.map((o) => (
                 <tr key={o.id} data-b2b={o.order_no}>
-                  <td className="cell-title"><Link href={`/sales/b2b/${o.id}`} className="font-medium underline" dir="ltr" data-testid="b2b-link">B2B-{o.order_no}</Link><div className="text-xs text-gray-400">{new Date(o.created_at).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" })}</div></td>
+                  <td className="cell-title"><Link href={`/sales/b2b/${o.id}`} className="font-medium underline" dir="ltr" data-testid="b2b-link">B2B-{o.order_no}</Link><div className="text-xs text-gray-400">{showDate(o.created_at)}</div></td>
                   <td data-label={B.customer}>{o.customer_name || "—"}<span className="text-xs text-gray-400" dir="ltr"> #{o.customer_no}</span>{o.customer_ref && <div className="text-xs text-gray-400" dir="ltr">{o.customer_ref}</div>}</td>
                   <td data-label={B.status}><span className={B2B_TONE[o.status as B2bStatus]}>{B.statuses[o.status as B2bStatus]}</span></td>
-                  <td data-label={B.due}>{o.due_on ?? "—"}</td>
+                  <td data-label={B.due}>{showDate(o.due_on)}</td>
                   <td data-label={B.total} dir="ltr" className="font-semibold">{Number(o.gross_total).toFixed(2)}</td>
                   <td data-label={B.due2} dir="ltr">{o.status === "cancelled" ? "—" : Number(o.due).toFixed(2)}</td>
                 </tr>

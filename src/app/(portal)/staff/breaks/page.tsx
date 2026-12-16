@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { riyadhDate } from "@/lib/time";
+import { riyadhDate, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { BreakBoard } from "@/components/BreakBoard";
 
@@ -58,7 +58,7 @@ export default async function BreaksPage({ searchParams }: { searchParams: Promi
           <section className="card mt-4 overflow-hidden p-0"><h2 className="card-title px-5 pt-5">{B.lateMonth}</h2><div className="overflow-x-auto"><table className="table table-compact" data-export data-testid="break-late">
             <thead><tr><th>{B.person}</th><th>{B.day}</th><th>{B.took}</th><th>{B.over}</th></tr></thead>
             <tbody>{lateOnes.length === 0 && <tr><td colSpan={4} className="text-gray-500">{B.none}</td></tr>}
-              {lateOnes.map((b) => <tr key={b.id}><td className="cell-title">{name(b.profile_id)}</td><td data-label={B.day} dir="ltr">{riyadhDate(new Date(b.started_at))}</td><td data-label={B.took}>{mins(b)} / {b.allowed_min}</td><td data-label={B.over} className="font-semibold text-red-600">{mins(b) - b.allowed_min}</td></tr>)}</tbody>
+              {lateOnes.map((b) => <tr key={b.id}><td className="cell-title">{name(b.profile_id)}</td><td data-label={B.day} dir="ltr">{showDate(b.started_at)}</td><td data-label={B.took}>{mins(b)} / {b.allowed_min}</td><td data-label={B.over} className="font-semibold text-red-600">{mins(b) - b.allowed_min}</td></tr>)}</tbody>
           </table></div></section>
         </>
       )}

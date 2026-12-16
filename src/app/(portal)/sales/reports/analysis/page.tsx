@@ -7,6 +7,7 @@ import { reportAccess } from "@/lib/report-access";
 import { allRows, range, toBuy } from "@/lib/report-range";
 import { cartons } from "@/lib/logistics";
 import { expectedSar, readRates } from "@/lib/fx";
+import { showDate } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 type SP = { from?: string; to?: string; loc?: string; ch?: string; cover?: string; buy?: string; q?: string };
@@ -73,7 +74,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
   const n = (x: number) => (Math.round(x * 1000) / 1000).toString();
   return (
     <>
-      <PageHeader title={P.cards.analysis[0]} subtitle={`${from} → ${to} · ${days} ${P.day}`} t={t} filename={`buy-plan-${from}-${to}`}>
+      <PageHeader title={P.cards.analysis[0]} subtitle={`${showDate(from)} → ${showDate(to)} · ${days} ${P.day}`} t={t} filename={`buy-plan-${from}-${to}`}>
         <Link href="/sales/reports" className="btn-ghost no-print">← {t.reports.allReports}</Link>
       </PageHeader>
       <ReportFilters t={t} action="/sales/reports/analysis" from={from} to={to} loc={loc} branches={branches}>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/locale";
 import { db } from "@/lib/supabase/admin";
-import { formatDateTime, riyadhDate } from "@/lib/time";
+import { formatDateTime, riyadhDate, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { PendingButton } from "@/components/PendingButton";
 import { saveCampaignAction, syncMetaAction } from "@/app/actions/marketing";
@@ -71,7 +71,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
               {rows.map((c) => (
                 <tr key={c.id} data-campaign={c.name}>
                   <td className="cell-title"><Link href={`/marketing/campaigns/${c.id}`} className="font-medium underline">{c.name}</Link>
-                    <div className="text-xs text-gray-400">{M.channels[c.channel as keyof typeof M.channels] ?? c.channel} · <span dir="ltr">{String(c.start_on).slice(0, 10)}{c.end_on ? ` → ${String(c.end_on).slice(0, 10)}` : ""}</span>{c.meta_campaign_id && <span className="badge-blue ms-1">{M.meta}</span>}</div></td>
+                    <div className="text-xs text-gray-400">{M.channels[c.channel as keyof typeof M.channels] ?? c.channel} · <span dir="ltr">{showDate(String(c.start_on).slice(0, 10))}{c.end_on ? ` → ${showDate(String(c.end_on).slice(0, 10))}` : ""}</span>{c.meta_campaign_id && <span className="badge-blue ms-1">{M.meta}</span>}</div></td>
                   <td data-label={M.status}>{M.statuses[c.status as keyof typeof M.statuses]}</td>
                   <td data-label={M.budget} dir="ltr">{Number(c.budget) ? f(Number(c.budget)) : "—"}</td>
                   <td data-label={M.spent} dir="ltr" className="font-semibold">{f(c.spend)}</td>

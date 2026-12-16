@@ -925,7 +925,7 @@ function ReturnView(p: Props & { off: OfflineTill; setMsg: (m: { ok: boolean; te
                     <li key={x.number}>
                       <button className="flex w-full flex-wrap justify-between gap-2 py-2 text-start hover:bg-gray-50" onClick={() => { setNumber(x.number); setPast(null); void findNo(x.number); }}>
                         <span dir="ltr" className="font-medium">{x.number}</span>
-                        <span className="text-gray-500">{new Date(x.issuedAt).toLocaleString(locale === "ar" ? "ar-SA" : "en-GB", { dateStyle: "short", timeStyle: "short" })}</span>
+                        <span className="text-gray-500">{formatDateTime(new Date(x.issuedAt), locale)}</span>
                         <span>{x.customer ?? "—"}</span><span dir="ltr">{x.total}</span>
                       </button>
                     </li>
