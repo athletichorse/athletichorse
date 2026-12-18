@@ -36,6 +36,8 @@ export default async function PosPage() {
   const { data: quotes } = shift
     ? await db().from("quotations").select("quote_no, gross_total, created_at").eq("location_id", shift.location_id).eq("status", "open").order("created_at", { ascending: false }).limit(30)
     : { data: [] };
+  // the number the next quotation should get (shown on the save button; the real one is shown after saving)
+  const { data: lastQuote } = await db().from("quotations").select("quote_no").order("quote_no", { ascending: false }).limit(1).maybeSingle();
   const p = (k: Parameters<typeof me.perms.has>[0]) => me.perms.has(k);
   return (
     <>
@@ -55,11 +57,13 @@ export default async function PosPage() {
         methods={(methods ?? []).map((m) => ({ code: m.code, name: locale === "ar" ? m.name_ar : m.name_en, kind: m.kind }))}
         people={salesPeople.map((x) => ({ id: x.id, name: x.full_name }))}
         vatRate={typeof rate?.value === "string" ? rate.value : "15.00"}
+        nextQuoteNo={Number(lastQuote?.quote_no ?? 0) + 1}
         quotes={(quotes ?? []).map((q) => ({ no: q.quote_no, total: String(q.gross_total), at: q.created_at }))}
         can={{
           shift: p("pos.shift"), sell: p("pos.collect") || p("pos.quick_sale"), desk: p("pos.desk"), collect: p("pos.collect"),
           ret: p("pos.return"), retNoReceipt: p("pos.return_no_receipt"), skipCustomer: p("pos.skip_customer"), discount: p("pos.discount"), priceChange: p("pos.price_change"), cashOut: p("pos.cash_out"), seeBasePrice: p("pos.see_base_price"),
           hold: p("pos.hold"), stockElsewhere: p("pos.stock_elsewhere"), pastReceipts: p("pos.past_receipts"), camera: p("pos.camera_scan"), finderMulti: p("pos.finder_multi"),
+          branchStock: p("pos.branch_stock"), pickSize: p("pos.pick_size"),
           addCustomer: p("customers.edit") || p("pos.collect") || p("pos.desk") || p("pos.quick_sale"),
         }}
         approval={{ discount: needsApproval(me.perms, "approval.discount"), ret: needsApproval(me.perms, "approval.return"), cashOut: needsApproval(me.perms, "approval.cash_out") }}

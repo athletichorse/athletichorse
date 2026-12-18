@@ -214,7 +214,7 @@ async function priceLines(s: Staff, lines: CartLine[], approver: { u?: string; p
 }
 
 // ---------------------------------------------------------------- quotation (desk)
-export async function saveQuotationAction(input: { clientId: string; locationId: string; salespersonId?: string; customerId?: string; lines: CartLine[]; approverUsername?: string; approverPin?: string; offlineTempNo?: string }): Promise<PosResult<{ quoteNo: number; quotationId: string }>> {
+export async function saveQuotationAction(input: { clientId: string; locationId: string; salespersonId?: string; customerId?: string; lines: CartLine[]; approverUsername?: string; approverPin?: string; offlineTempNo?: string; note?: string }): Promise<PosResult<{ quoteNo: number; quotationId: string }>> {
   const s = await requireStaff();
   if (!has(s, "pos.desk")) return { ok: false, error: "forbidden" };
   if (!isId(input.clientId) || !(await posLocationOk(s, input.locationId))) return { ok: false, error: "location_not_allowed" };
@@ -230,6 +230,7 @@ export async function saveQuotationAction(input: { clientId: string; locationId:
   if (error) return { ok: false, error: sqlError(error.message) };
   const temp = String(input.offlineTempNo ?? "");
   if (/^OFF-[A-Za-z0-9]{1,12}-[A-Z0-9]{4}-Q\d{4,6}$/.test(temp)) await db().from("quotations").update({ offline_temp_no: temp }).eq("id", data.quotation_id).is("offline_temp_no", null);
+  if (cleanNote(input.note)) await db().from("quotations").update({ note: cleanNote(input.note) }).eq("id", data.quotation_id);
   if (!data.duplicate) await audit(s.id, "pos.quotation", "quotation", data.quotation_id, { quote_no: data.quote_no, total: data.gross_total, offline: temp || null });
   revalidatePath("/pos");
   return { ok: true, quoteNo: Number(data.quote_no), quotationId: String(data.quotation_id) };
@@ -255,7 +256,7 @@ export async function cancelQuotationAction(quotationId: string): Promise<PosRes
 }
 
 /** Desk: change an open quotation (lines replaced and recomputed). */
-export async function updateQuotationAction(input: { quotationId: string; customerId?: string; salespersonId?: string; lines: CartLine[]; approverUsername?: string; approverPin?: string }): Promise<PosResult<{ quoteNo: number }>> {
+export async function updateQuotationAction(input: { quotationId: string; customerId?: string; salespersonId?: string; lines: CartLine[]; approverUsername?: string; approverPin?: string; note?: string }): Promise<PosResult<{ quoteNo: number }>> {
   const s = await requireStaff();
   if (!has(s, "pos.desk")) return { ok: false, error: "forbidden" };
   if (!isId(input.quotationId)) return { ok: false, error: "bad_request" };
@@ -267,17 +268,18 @@ export async function updateQuotationAction(input: { quotationId: string; custom
     p: { quotation_id: input.quotationId, lines: priced.lines, customer_id: isId(input.customerId) ? input.customerId : null, salesperson_id: isId(input.salespersonId) ? input.salespersonId : null },
   });
   if (error) return { ok: false, error: sqlError(error.message) };
+  if (input.note !== undefined) await db().from("quotations").update({ note: cleanNote(input.note) }).eq("id", input.quotationId);
   await audit(s.id, "pos.quotation_edit", "quotation", input.quotationId, { quote_no: data.quote_no, total: data.gross_total });
   revalidatePath("/pos");
   return { ok: true, quoteNo: Number(data.quote_no) };
 }
 
-export type QuoteForCashier = { id: string; quoteNo: number; total: string; customerId: string | null; customer: PosCustomer | null; salespersonId: string | null; lines: { variantId: string; name: string; options: string; sku: string | null; qty: string; unitPrice: string; discount: string }[] };
+export type QuoteForCashier = { note?: string; id: string; quoteNo: number; total: string; customerId: string | null; customer: PosCustomer | null; salespersonId: string | null; lines: { variantId: string; name: string; options: string; sku: string | null; qty: string; unitPrice: string; discount: string }[] };
 
 export async function loadQuotationAction(quoteNo: number, locale: "ar" | "en"): Promise<PosResult<{ quote: QuoteForCashier }>> {
   const s = await requireStaff();
   if (!has(s, "pos.collect", "pos.desk")) return { ok: false, error: "forbidden" };
-  const { data: q } = await db().from("quotations").select("id, quote_no, gross_total, customer_id, salesperson_id, location_id, status").eq("quote_no", Number(quoteNo)).maybeSingle();
+  const { data: q } = await db().from("quotations").select("id, quote_no, gross_total, customer_id, salesperson_id, location_id, status, note").eq("quote_no", Number(quoteNo)).maybeSingle();
   if (!q || q.status !== "open" || !canUseLocation(s, q.location_id)) return { ok: false, error: "quote_not_found" };
   const { data: lines } = await db().from("quotation_lines").select("line_no, variant_id, qty, unit_price, discount").eq("quotation_id", q.id).eq("active", true).order("line_no");
   const ids = (lines ?? []).map((l) => l.variant_id);
@@ -287,7 +289,7 @@ export async function loadQuotationAction(quoteNo: number, locale: "ar" | "en"):
   return {
     ok: true,
     quote: {
-      id: q.id, quoteNo: q.quote_no, total: String(q.gross_total), customerId: q.customer_id,
+      id: q.id, quoteNo: q.quote_no, total: String(q.gross_total), customerId: q.customer_id, note: q.note ?? "",
       customer: c ? { id: c.id, customerNo: c.customer_no, name: c.name, phone: c.phone, discountPct: Number(c.discount_pct ?? 0), balance: fmt(c.balance), creditLimit: c.credit_limit === null ? null : fmt(c.credit_limit) } : null, salespersonId: q.salesperson_id,
       lines: (lines ?? []).map((l) => {
         const n = nm.get(l.variant_id);
@@ -312,6 +314,8 @@ export type SaleInput = {
   quoteTempNo?: string;
   /** A new customer typed at the till (e.g. offline): found or created by mobile when the sale is saved. */
   customerPhone?: string; customerName?: string;
+  /** The cashier's comment on the receipt. */
+  note?: string;
 };
 
 export async function postSaleAction(input: SaleInput): Promise<PosResult<{ invoiceId: string; number: string; change: string; duplicate: boolean }>> {
@@ -375,6 +379,7 @@ export async function postSaleAction(input: SaleInput): Promise<PosResult<{ invo
     },
   });
   if (error) return { ok: false, error: sqlError(error.message) };
+  if (!data.duplicate && cleanNote(input.note)) await db().from("invoices").update({ note: cleanNote(input.note) }).eq("id", data.invoice_id);
   if (!data.duplicate) after(() => pushStockForInvoice(String(data.invoice_id), input.locationId));
   if (!data.duplicate) await audit(s.id, "pos.sale", "invoice", data.invoice_id, { number: data.number, total: data.gross_total, approved_by: approvedBy, offline: input.offlineTempNo ?? null });
   revalidatePath("/sales");
@@ -658,4 +663,66 @@ export async function shiftExpensesAction(shiftId: string, locale: "ar" | "en"):
     return { id: r.id, at: r.created_at, type: `${ty ? (locale === "ar" && ty.name_ar) || ty.name_en : ""}${sup ? ` · ${sup}` : ""}`, amount: fmt(r.amount), reason: r.reason ?? "", by: people?.find((x) => x.id === r.created_by)?.full_name ?? "" };
   });
   return { ok: true, items, total: formatDecimal(total) };
+}
+
+// ---------------------------------------------------------------- till: per-line extras
+const cleanNote = (v: unknown) => String(v ?? "").trim().slice(0, 500) || null;
+
+export type TillItemInfo = { stock: number | null; sizes: { variantId: string; options: string; sku: string | null; price: string; image: string | null; stock: number | null }[] };
+
+/**
+ * For the till's lines: the stock of each item in this branch (pos.branch_stock) and the other
+ * sizes / colours of the same item to switch to (pos.pick_size).
+ */
+export async function tillItemsInfoAction(variantIds: string[], locationId: string, locale: "ar" | "en" = "en"): Promise<Record<string, TillItemInfo>> {
+  const s = await requireStaff();
+  if (!has(s, "pos.collect", "pos.quick_sale", "pos.desk") || !isId(locationId) || !canUseLocation(s, locationId)) return {};
+  const ids = [...new Set((Array.isArray(variantIds) ? variantIds : []).filter(isId))].slice(0, 200);
+  if (!ids.length) return {};
+  const seeStock = s.perms.has("pos.branch_stock"), pick = s.perms.has("pos.pick_size");
+  const { data: own } = await db().from("variant_search").select("variant_id, product_id").in("variant_id", ids);
+  const products = [...new Set((own ?? []).map((r) => r.product_id))];
+  const { data: sibs } = pick && products.length
+    ? await db().from("variant_search").select("variant_id, product_id, sku, price, option1, option2, option3, image_url, name_en, name_ar").in("product_id", products).eq("active", true).order("sku")
+    : { data: [] as Record<string, never>[] };
+  const all = [...new Set([...ids, ...(sibs ?? []).map((r) => r.variant_id as string)])];
+  const { data: lv } = seeStock ? await db().from("stock_levels").select("variant_id, qty").eq("location_id", locationId).in("variant_id", all) : { data: [] as { variant_id: string; qty: number }[] };
+  const qty = (v: string) => (seeStock ? Number(lv?.find((x) => x.variant_id === v)?.qty ?? 0) : null);
+  void locale;
+  const out: Record<string, TillItemInfo> = {};
+  for (const r of own ?? []) {
+    const list = (sibs ?? []).filter((x) => x.product_id === r.product_id);
+    out[r.variant_id] = {
+      stock: qty(r.variant_id),
+      sizes: list.length > 1 ? list.map((x) => ({ variantId: String(x.variant_id), options: [x.option1, x.option2, x.option3].filter(Boolean).join(" / "), sku: (x.sku as string) ?? null, price: String(x.price), image: (x.image_url as string) ?? null, stock: qty(String(x.variant_id)) })) : [],
+    };
+  }
+  return out;
+}
+
+/**
+ * At the till, after picking a customer: their email, and their name when they have none yet
+ * (an existing name changes only for people who may edit customers).
+ */
+export async function updateTillCustomerAction(customerId: string, patch: { name?: string; email?: string }): Promise<PosResult> {
+  const s = await requireStaff();
+  if (!has(s, "customers.edit", "pos.collect", "pos.desk", "pos.quick_sale")) return { ok: false, error: "forbidden" };
+  if (!isId(customerId)) return { ok: false, error: "bad_request" };
+  const row: { name?: string; email?: string | null } = {};
+  if (patch.email !== undefined) {
+    const e = String(patch.email ?? "").trim().toLowerCase().slice(0, 200);
+    if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return { ok: false, error: "bad_email" };
+    row.email = e || null;
+  }
+  if (patch.name !== undefined) {
+    const n = String(patch.name ?? "").trim().slice(0, 200);
+    const { data: c } = await db().from("customers").select("name").eq("id", customerId).maybeSingle();
+    if (!c) return { ok: false, error: "bad_request" };
+    if (n && (!String(c.name ?? "").trim() || s.perms.has("customers.edit"))) row.name = n;
+  }
+  if (!Object.keys(row).length) return { ok: true };
+  const { error } = await db().from("customers").update(row).eq("id", customerId);
+  if (error) return { ok: false, error: "bad_request" };
+  await audit(s.id, "customer.email", "customer", customerId, row);
+  return { ok: true };
 }

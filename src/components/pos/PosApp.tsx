@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { Dict, Locale } from "@/i18n";
 import { computeTotals, formatDecimal, formatSAR, rateToBp, toHalalas, toMilliQty } from "@/lib/money";
@@ -15,7 +16,7 @@ import { searchVariantsAction, variantStockAction, type VariantHit } from "@/app
 import {
   cashMovementAction, closeShiftAction, findInvoiceForReturnAction, searchReceiptsAction, type PastReceipt, posLevelPricesAction, loadQuotationAction, openShiftAction,
   postReturnAction, postSaleAction, quickAddCustomerAction, quoteNoForTempAction, saveQuotationAction, searchCustomersAction, updateQuotationAction,
-  cancelQuotationAction, shiftExpensesAction, type ShiftExpense, type DrawerKind, type InvoiceForReturn, type PosCustomer,
+  cancelQuotationAction, shiftExpensesAction, tillItemsInfoAction, updateTillCustomerAction, type ShiftExpense, type DrawerKind, type InvoiceForReturn, type PosCustomer, type TillItemInfo,
 } from "@/app/actions/pos";
 
 /** base = the normal price; listPrice = the price for this customer (their price level), price = what is charged */
@@ -39,7 +40,9 @@ type Props = {
   shift: { id: string; locationId: string; openedAt: string; openingCash: string } | null;
   methods: Method[]; people: { id: string; name: string }[]; vatRate: string;
   quotes: { no: number; total: string; at: string }[];
-  can: { shift: boolean; sell: boolean; desk: boolean; collect: boolean; ret: boolean; retNoReceipt: boolean; skipCustomer: boolean; discount: boolean; priceChange: boolean; cashOut: boolean; addCustomer: boolean; seeBasePrice?: boolean; hold?: boolean; stockElsewhere?: boolean; pastReceipts?: boolean; camera?: boolean; finderMulti?: boolean };
+  /** the number the next quotation should get (the real one comes back when it is saved) */
+  nextQuoteNo?: number;
+  can: { shift: boolean; sell: boolean; desk: boolean; collect: boolean; ret: boolean; retNoReceipt: boolean; skipCustomer: boolean; discount: boolean; priceChange: boolean; cashOut: boolean; addCustomer: boolean; seeBasePrice?: boolean; hold?: boolean; stockElsewhere?: boolean; pastReceipts?: boolean; camera?: boolean; finderMulti?: boolean; branchStock?: boolean; pickSize?: boolean };
   approval: { discount: boolean; ret: boolean; cashOut: boolean };
 };
 
@@ -228,6 +231,7 @@ function ShiftView(p: Props & { tab: string; setTab: (t: "sell" | "desk" | "coll
           <button onClick={() => { setView("home"); p.setMsg(null); }} data-testid="tiles-back" className="flex items-center gap-1 rounded-full border border-[var(--line)] bg-white px-3 py-1.5 text-sm font-medium text-gray-700">
             <Icon name="back" className="h-4 w-4 rtl:rotate-180" />{t.pos.tiles.back}
           </button>
+          <span id="till-save-slot" className="contents" />
           {tiles.map((x) => {
             const on = (view === "sale" && p.tab === x.key) || view === x.key;
             return (
@@ -333,6 +337,8 @@ function ItemSearch({ t, locale, onPick, off, onSlip, locationId, camera = true,
   const ref = useRef<HTMLInputElement>(null);
   const pick = (h: VariantHit) => { onPick(h); setTerm(""); setHits(null); };
   const run = async (q: string) => {
+    // 0 (or Arabic ٠) then Enter opens / closes the search by columns
+    if (/^[0٠]$/.test(q.trim())) { setTerm(""); setHits(null); return setCols((c) => !c); }
     if (onSlip && (decodeQuoteQr(q) || /^OFF-[A-Za-z0-9-]+-Q\d+$/.test(q.trim()))) { setTerm(""); setHits(null); return onSlip(q); }
     let r: VariantHit[];
     if (off?.enabled && !off.online) r = off.searchLocal(q);
@@ -343,13 +349,13 @@ function ItemSearch({ t, locale, onPick, off, onSlip, locationId, camera = true,
     if (r.length === 1 || r[0]?.exact) pick(r[0]); else setHits(r);
   };
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <div className="flex gap-2">
-        <input ref={ref} autoFocus className="input" placeholder={t.pos.scan} value={term} onChange={(e) => setTerm(e.target.value)}
+        <input ref={ref} autoFocus data-code-box className="input min-w-0 sm:w-64" placeholder={t.pos.scan} aria-label={t.pos.scan} value={term} onChange={(e) => setTerm(e.target.value)}
           onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); void run(term); }} />
         {camera && <CameraScan label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} onCode={(c) => void run(c)} />}
         <button type="button" className={`btn-ghost shrink-0 whitespace-nowrap ${cols ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} aria-expanded={cols} data-testid="column-search-open" onClick={() => setCols(!cols)}>
-          ▦ <span className="hidden sm:inline">{t.pos.colSearch.open}</span>
+          ▦ <span className="hidden xl:inline">{t.pos.colSearch.open}</span>
         </button>
       </div>
       {cols && <div className="mt-2"><ColumnSearch t={t} locale={locale} locationId={locationId ?? null} off={off} multi={multi} onClose={() => setCols(false)} onPick={(h, q) => onPick(h, q)} /></div>}
@@ -393,6 +399,17 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
   const [held, setHeld] = useState<Held[] | null>(null); // the held (parked) sales list, when open
   const [stockOf, setStockOf] = useState<{ variantId: string; rows: { name: string; qty: number }[] | null } | null>(null);
   const clientId = useRef(uuid());
+  const [note, setNote] = useState("");
+  const [tool, setTool] = useState<"" | "disc" | "add" | "note">(""); // the small discount / addition / comment box
+  const [addAmt, setAddAmt] = useState("");
+  const [info, setInfo] = useState<Record<string, TillItemInfo>>({}); // branch stock + other sizes of each line's item
+  const [sizesOf, setSizesOf] = useState<string | null>(null);
+  const [nextNo, setNextNo] = useState(p.nextQuoteNo ?? 0);
+  const [editNo, setEditNo] = useState<number | null>(null);
+  const [email, setEmail] = useState("");
+  const [newName, setNewName] = useState("");
+  const [addMode, setAddMode] = useState(false); // offline: a new customer typed here (mobile + name), added when the sale is sent
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const locked = mode === "collect" || slipNo !== null;
   const heldKey = `pos-held:${s.locationId}`;
   function resume(h: Held) {
@@ -494,7 +511,7 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
     }));
     setPayments([]);
   }
-  function reset() { setLines([]); setCustomer(null); setPhone(""); setCustName(""); setPayments([]); setCashGiven(""); setMgr({ u: "", p: "" }); setQuoteId(null); setQuoteNo(""); setQuotes([]); setEditId(null); setRecDisc(""); setSlipNo(null); clientId.current = uuid(); }
+  function reset() { setLines([]); setCustomer(null); setPhone(""); setCustName(""); setPayments([]); setCashGiven(""); setMgr({ u: "", p: "" }); setQuoteId(null); setQuoteNo(""); setQuotes([]); setEditId(null); setRecDisc(""); setSlipNo(null); setNote(""); setTool(""); setAddAmt(""); setSizesOf(null); setEditNo(null); setEmail(""); setNewName(""); setAddMode(false); setCustNotFound(false); setCustHits(null); clientId.current = uuid(); }
 
   /** Every receipt needs the customer unless this person may skip it: a picked customer, or a mobile + name typed here. */
   const typedCustomer = !customer && phone.trim() && custName.trim() ? { customerPhone: phone.trim(), customerName: custName.trim() } : {};
@@ -523,7 +540,7 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
     if (!r.ok) return p.setMsg({ ok: false, text: err(r.error) });
     const q = r.quote;
     const mapped = q.lines.map((l) => ({ ...l, price: l.unitPrice, listPrice: l.unitPrice }));
-    if (mode === "desk") { setEditId(q.id); setLines(mapped); }
+    if (mode === "desk") { setEditId(q.id); setEditNo(q.quoteNo); setLines(mapped); setNote(q.note ?? ""); }
     else {
       if (quotes.some((x) => x.id === q.id)) return;
       setQuotes((qs) => [...qs, { id: q.id, no: q.quoteNo }]);
@@ -585,20 +602,21 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
 
   async function submitOnline(cart: { variantId: string; qty: string; unitPrice: string; discount: string }[]) {
     if (mode === "desk" && editId) {
-      const r = await updateQuotationAction({ quotationId: editId, customerId: customer?.id, salespersonId: salesperson, lines: cart, approverUsername: mgr.u, approverPin: mgr.p });
+      const r = await updateQuotationAction({ quotationId: editId, customerId: customer?.id, salespersonId: salesperson, lines: cart, approverUsername: mgr.u, approverPin: mgr.p, note });
       setBusy(false);
       if (r.ok) { p.setMsg({ ok: true, text: `${t.pos.extra.quoteUpdated} ${r.quoteNo}`, href: `/sales/quotes/${editId}?print=1`, hrefLabel: t.pos.printQuote }); reset(); p.router.refresh(); } else p.setMsg({ ok: false, text: err(r.error) });
       return;
     }
     if (mode === "desk") {
-      const r = await saveQuotationAction({ clientId: clientId.current, locationId: s.locationId, salespersonId: salesperson, customerId: customer?.id, lines: cart, approverUsername: mgr.u, approverPin: mgr.p });
+      const r = await saveQuotationAction({ clientId: clientId.current, locationId: s.locationId, salespersonId: salesperson, customerId: customer?.id, lines: cart, approverUsername: mgr.u, approverPin: mgr.p, note });
       setBusy(false);
+      if (r.ok) setNextNo((n) => Math.max(n, r.quoteNo) + 1);
       if (r.ok) { p.setMsg({ ok: true, text: `${t.pos.quoteSaved} ${r.quoteNo}`, href: `/sales/quotes/${r.quotationId}?print=1`, hrefLabel: t.pos.printQuote }); reset(); p.router.refresh(); } else p.setMsg({ ok: false, text: err(r.error) });
       return;
     }
     const r = await postSaleAction({
       clientId: clientId.current, locationId: s.locationId, shiftId: s.id, salespersonId: salesperson, customerId: customer?.id, ...typedCustomer,
-      quotationId: quoteId ?? undefined, quotationIds: quotes.map((q) => q.id), lines: cart, payments: pays, cashTendered: cashGiven || undefined, approverUsername: mgr.u, approverPin: mgr.p,
+      quotationId: quoteId ?? undefined, quotationIds: quotes.map((q) => q.id), lines: cart, payments: pays, cashTendered: cashGiven || undefined, approverUsername: mgr.u, approverPin: mgr.p, note,
     });
     setBusy(false);
     if (r.ok) {
@@ -614,14 +632,124 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
     e.preventDefault();
     if (!busy && lines.length && totals && !(payments.length > 0 && paidH !== totalH)) void submit();
   };
+  // ---- the till's helpers (lines, customer, keys)
+  const TL = t.pos.till;
+  const ids = lines.map((l) => l.variantId).join(",");
+  useEffect(() => {
+    if (!(p.can.branchStock || p.can.pickSize) || !ids || !p.off.online) return;
+    let live = true;
+    tillItemsInfoAction(ids.split(","), s.locationId, locale).then((r) => { if (live) setInfo((x) => ({ ...x, ...r })); }).catch(() => {});
+    return () => { live = false; };
+  }, [ids, p.can.branchStock, p.can.pickSize, p.off.online, s.locationId, locale]);
+  useEffect(() => { queueMicrotask(() => setSlot(document.getElementById("till-save-slot"))); }, []);
+  const codeBox = () => document.querySelector<HTMLInputElement>("[data-code-box]");
+  /** A full Saudi mobile (05XXXXXXXX, 5XXXXXXXX, +9665XXXXXXXX), Arabic digits too. */
+  const westernDigits = (v: string) => v.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[\s-]/g, "");
+  const fullPhone = (v: string) => /^(\+?966|0)?5\d{8}$/.test(westernDigits(v));
+  async function lookCustomer(term: string) {
+    const r = await findCustomers(term, p.off);
+    if (!r.ok) return p.setMsg({ ok: false, text: err(r.error) });
+    const digits = westernDigits(term).replace(/^\+?966|^0/, "");
+    const exact = fullPhone(term) ? r.customers.filter((c) => westernDigits(c.phone).endsWith(digits)) : [];
+    if (exact.length === 1) { pickCustomer(exact[0]); setPhone(""); setCustHits(null); return; }
+    if (r.customers.length === 1 && !fullPhone(term)) { pickCustomer(r.customers[0]); setPhone(""); setCustHits(null); return; }
+    if (r.customers.length && !fullPhone(term)) return setCustHits(r.customers);
+    setCustHits(null); setCustNotFound(true);
+  }
+  // the whole mobile typed: the customer comes up on its own (or "+ Add" when new)
+  useEffect(() => {
+    if (customer || !fullPhone(phone)) return;
+    const id = setTimeout(() => void lookCustomer(phone), 250);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phone, customer]);
+  async function addNewCustomer() {
+    if (!p.off.online) { setAddMode(true); return; }
+    try {
+      const r = await quickAddCustomerAction(phone, custName);
+      if (r.ok) { pickCustomer(r.customer); setPhone(""); setCustNotFound(false); } else p.setMsg({ ok: false, text: err(r.error) });
+    } catch (e) { if (looksOffline(e)) setAddMode(true); else p.setMsg({ ok: false, text: String(e) }); }
+  }
+  async function saveCustomer(patch: { name?: string; email?: string }) {
+    if (!customer) return;
+    try {
+      const r = await updateTillCustomerAction(customer.id, patch);
+      if (!r.ok) return p.setMsg({ ok: false, text: err(r.error) });
+      if (patch.name) setCustomer({ ...customer, name: patch.name });
+      p.setMsg({ ok: true, text: TL.saved });
+    } catch (e) { p.setMsg({ ok: false, text: looksOffline(e) ? t.pos.offline.needsOnline : String(e) }); }
+  }
+  /** Addition on the receipt: spread over the lines by value into their unit prices (rounded down to the halala). */
+  function applyAddition(amount: string) {
+    const d = safeH(amount);
+    if (d === null || d <= 0n || !totals) return p.setMsg({ ok: false, text: err("bad_amount") });
+    const gross = lines.map((l) => (safeH(l.price) ?? 0n) * (safeQ(l.qty) ?? 0n) / 1000n);
+    const sum = gross.reduce((a, b) => a + b, 0n);
+    if (sum <= 0n) return p.setMsg({ ok: false, text: err("bad_amount") });
+    let left = d;
+    setLines((ls) => ls.map((l, i) => {
+      const q = safeQ(l.qty) ?? 1000n;
+      const part = i === ls.length - 1 ? left : (d * gross[i]) / sum;
+      const perUnit = (part * 1000n) / q;
+      left -= (perUnit * q) / 1000n;
+      return { ...l, price: formatDecimal((safeH(l.price) ?? 0n) + perUnit), usual: false };
+    }));
+    setPayments([]); setTool(""); setAddAmt("");
+  }
+  /** Tap an item → its other sizes / colours; picking one swaps the line (same quantity). */
+  function swapSize(i: number, v: TillItemInfo["sizes"][number]) {
+    setLines((ls) => {
+      const cur = ls[i];
+      const pr = priceFor(v.price, v.variantId, level);
+      const next = withUsual({ ...cur, variantId: v.variantId, options: v.options, sku: v.sku, image: v.image ?? cur.image, price: pr, listPrice: pr, base: v.price, discount: "0", usual: false }, customer);
+      const j = ls.findIndex((x, k) => k !== i && x.variantId === v.variantId);
+      if (j >= 0) return ls.map((x, k) => (k === j ? withUsual({ ...x, qty: String(Number(x.qty) + Number(cur.qty)) }, customer) : x)).filter((_, k) => k !== i);
+      return ls.map((x, k) => (k === i ? next : x));
+    });
+    setInfo((x) => ({ ...x, [v.variantId]: { stock: v.stock, sizes: info[lines[i].variantId]?.sizes ?? [] } }));
+    setSizesOf(null); setPayments([]);
+  }
+  const lineTotal = (l: Line) => { try { return formatDecimal((toHalalas(l.price) * toMilliQty(l.qty || "0")) / 1000n - toHalalas(l.discount || "0")); } catch { return "—"; } };
+  const discH = lines.reduce((a, l) => a + (safeH(l.discount) ?? 0n), 0n);
+  const addH = lines.reduce((a, l) => { const d = ((safeH(l.price) ?? 0n) - (safeH(l.listPrice) ?? 0n)) * (safeQ(l.qty) ?? 0n) / 1000n; return d > 0n ? a + d : a; }, 0n);
+  const stockTone = (n: number) => (n <= 0 ? "bg-red-50 text-red-700" : n <= 3 ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700");
+  const canSave = !busy && lines.length > 0 && !!totals && !(mode !== "desk" && payments.length > 0 && paidH !== totalH);
+  const saveLabel = busy ? t.pos.paying : mode === "desk" ? `${t.pos.saveQuote} #${editNo ?? nextNo}` : `${t.pos.pay} ${totals ? formatSAR(totalH, locale) : ""}`;
+  // F2 or F6 saves / pays from anywhere on the till (presses the visible save button, so its checks apply)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "F2" && e.key !== "F6") return;
+      e.preventDefault();
+      const b = [...document.querySelectorAll<HTMLButtonElement>("[data-testid=till-save]")].find((x) => x.offsetParent !== null);
+      if (b && !b.disabled) b.click();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const saveButton = (cls: string) => (
+    <button type="button" data-testid="till-save" className={`btn-primary items-center gap-2 whitespace-nowrap ${cls}`} disabled={!canSave} onClick={() => void submit()}>
+      <span>{saveLabel}</span>
+      {mode === "desk" && totals && <span className="text-xs font-normal opacity-85" dir="ltr">{formatDecimal(totalH)}</span>}
+      <kbd className="hidden rounded border border-white/40 px-1 text-[10px] font-normal sm:inline">F6</kbd>
+    </button>
+  );
+
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
-      <section className="card space-y-3">
-        {mode === "collect" || mode === "desk" ? (
-          <div className="space-y-3">
-            {mode === "desk" && <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} onPick={add} off={p.off} locationId={s.locationId} />}
+    <div className="space-y-3 pb-24 sm:pb-0">
+      {slot ? createPortal(saveButton("hidden sm:inline-flex ms-auto py-1.5 text-sm"), slot) : null}
+      <div className="fixed inset-x-0 bottom-16 z-30 px-3 sm:hidden">{saveButton("flex w-full justify-between py-3 text-base shadow-lg")}</div>
+
+      {/* the details: one row (code · camera · search · customer · salesperson), then a thin line */}
+      <section className="card space-y-2 p-3" data-testid="till-top">
+        <div className="flex flex-wrap items-start gap-2">
+          {mode !== "collect" && (
+            <div className="min-w-0 flex-1 sm:flex-none">
+              <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} onPick={add} off={p.off} locationId={s.locationId} onSlip={mode === "sell" ? (x) => void fromSlip(x) : undefined} />
+            </div>
+          )}
+          {(mode === "collect" || mode === "desk") && (
             <div className="flex gap-2">
-              <input className="input" dir="ltr" inputMode="numeric" data-quote-box placeholder={mode === "desk" ? t.pos.extra.editQuote : t.pos.quoteNo} value={quoteNo} onChange={(e) => setQuoteNo(e.target.value)}
+              <input className="input w-36" dir="ltr" inputMode="numeric" data-quote-box placeholder={mode === "desk" ? t.pos.extra.editQuote : t.pos.quoteNo} value={quoteNo} onChange={(e) => setQuoteNo(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") { e.preventDefault(); (e.currentTarget.nextSibling as HTMLButtonElement)?.click(); }
                   if (e.key === "ArrowDown") { const first = document.querySelector<HTMLElement>("[data-waiting]"); if (first) { e.preventDefault(); first.focus(); } }
@@ -631,62 +759,148 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
                 await loadQuote(Number(quoteNo));
               }}>{mode === "desk" ? t.pos.extra.load : quotes.length ? t.pos.extra.addQuote : t.pos.loadQuote}</button>
             </div>
-            {(quotes.length > 0 || editId) && (
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                {quotes.length > 0 && <span className="text-gray-600">{t.pos.extra.quotesOnReceipt}:</span>}
-                {quotes.map((q) => <span key={q.id} className="badge-blue">#{q.no}</span>)}
-                {editId && <span className="badge-blue">{t.pos.extra.editQuote}</span>}
-                <button className="text-xs text-red-600 underline" onClick={async () => {
-                  for (const id of editId ? [editId] : quotes.map((q) => q.id)) await cancelQuotationAction(id);
-                  p.setMsg({ ok: true, text: t.pos.extra.quoteCancelled }); reset(); p.router.refresh();
-                }}>{t.pos.extra.cancelQuote}</button>
+          )}
+          <div className="relative min-w-0" data-testid="till-customer">
+            {customer ? (
+              <div className="flex items-center gap-2 rounded-full border border-[var(--line)] bg-gray-50 px-3 py-1.5 text-sm" data-testid="customer">
+                <span aria-hidden>👤</span><b className="max-w-48 truncate">{customer.name || <span dir="ltr">{customer.phone}</span>}</b>
+                {customer.levelName && <span className="badge-green" data-testid="customer-level">{customer.levelName}</span>}
+                {!locked && <button type="button" className="text-xs text-[var(--brand)] underline" onClick={() => pickCustomer(null)}>{TL.change}</button>}
+              </div>
+            ) : (
+              <div className="flex gap-1.5">
+                <input className="input w-44" placeholder={t.pos.extra.searchCustomer} aria-label={t.pos.customer} value={phone} disabled={locked}
+                  onChange={(e) => { setPhone(e.target.value); setCustNotFound(false); setCustHits(null); setAddMode(false); }}
+                  onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); if (custNotFound && p.can.addCustomer) void addNewCustomer(); else if (phone.trim()) void lookCustomer(phone); }} />
+                {custNotFound && fullPhone(phone) && p.can.addCustomer
+                  ? <button type="button" className="shrink-0 rounded-full border border-dashed border-[var(--brand)] px-2.5 text-xs font-semibold text-[var(--brand)]" data-testid="add-customer" onClick={() => void addNewCustomer()}>{TL.add}</button>
+                  : <button type="button" className="btn-ghost shrink-0" disabled={locked || !phone.trim()} onClick={() => void lookCustomer(phone)}>{t.pos.findCustomer}</button>}
               </div>
             )}
-            {mode === "collect" && !quotes.length && (
-              <div className="text-sm">
-                <div className="mb-1 font-medium text-gray-700">{t.pos.openQuotes}</div>
-                {p.quotes.length === 0 ? <p className="text-gray-500">{t.pos.noQuotes}</p> : (
-                  <div className="flex flex-wrap gap-2">
-                    {p.quotes.map((q) => <button key={q.no} className="btn-ghost" data-waiting onClick={() => { setQuoteNo(String(q.no)); void loadQuote(q.no); }} onKeyDown={moveAmong("[data-waiting]", "[data-quote-box]")}>#{q.no} · {q.total}</button>)}
-                  </div>
-                )}
+            {custHits && !customer && (
+              <div className="absolute z-20 mt-1 max-h-60 w-72 overflow-y-auto rounded-lg border border-[var(--line)] bg-white shadow-lg">
+                {custHits.map((c) => <button key={c.id} type="button" onClick={() => { pickCustomer(c); setCustHits(null); setPhone(""); }} className="block w-full px-3 py-2 text-start text-sm hover:bg-gray-50">{c.name || "—"} · <span dir="ltr">{c.phone}</span></button>)}
               </div>
             )}
-          </div>        ) : (
-          <div className="space-y-2">
-            <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} onPick={add} off={p.off} locationId={s.locationId} onSlip={(x) => void fromSlip(x)} />
-            <div className="flex flex-wrap gap-2">
-              {p.can.hold && lines.length > 0 && <button type="button" className="btn-ghost" onClick={hold} data-testid="hold-sale">⏸ {t.pos.held.hold}</button>}
-              {p.can.hold && <button type="button" className="btn-ghost" onClick={() => setHeld(held ? null : readHeld(heldKey))} data-testid="held-open">{t.pos.held.list}</button>}
-            </div>
-            {held && (
-              <div className="rounded-lg border border-[var(--line)]" data-testid="held-list">
-                {held.length === 0 ? <p className="p-3 text-sm text-gray-500">{t.pos.held.none}</p> : held.map((h) => (
-                  <div key={h.id} className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] px-3 py-2 text-sm last:border-0">
-                    <span className="min-w-0 flex-1">{formatDateTime(new Date(h.at), locale)} · {h.lines.length} {t.pos.held.items}{h.customer ? ` · ${h.customer.name}` : ""} · <b dir="ltr">{h.total}</b></span>
-                    <button type="button" className="btn-primary" onClick={() => resume(h)} disabled={lines.length > 0} data-testid="held-resume">{t.pos.held.resume}</button>
-                    <button type="button" className="text-xs text-red-600 underline" onClick={() => { const left = readHeld(heldKey).filter((x) => x.id !== h.id); writeHeld(heldKey, left); setHeld(left); }}>{t.stock.remove}</button>
-                  </div>
-                ))}
+          </div>
+          <label className="flex items-center gap-1.5 text-sm text-gray-600">
+            <span aria-hidden>🧑‍💼</span><span className="sr-only">{t.pos.salesperson}</span>
+            <select className="input w-auto py-1.5" aria-label={t.pos.salesperson} value={salesperson} onChange={(e) => setSalesperson(e.target.value)}>{p.people.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          </label>
+        </div>
+
+        {/* new customer: the name (and offline the mobile + name go with the sale); a picked customer: email */}
+        {!customer && addMode && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <input className="input w-56" placeholder={TL.namePh} value={custName} onChange={(e) => setCustName(e.target.value)} />
+            <span className="hint">{TL.offlineAdd}</span>
+          </div>
+        )}
+        {customer && !locked && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            {!customer.name && (
+              <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (newName.trim()) void saveCustomer({ name: newName.trim() }); }}>
+                <input className="input w-48 py-1" placeholder={TL.namePh} value={newName} onChange={(e) => setNewName(e.target.value)} data-testid="customer-name" />
+                <button className="btn-ghost py-1">{TL.save}</button>
+              </form>
+            )}
+            <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); void saveCustomer({ email }); }}>
+              <input className="input w-56 py-1" type="email" dir="ltr" placeholder={TL.email} aria-label={TL.email} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="customer-email" />
+              <button className="btn-ghost py-1" disabled={!email.trim()}>{TL.save}</button>
+            </form>
+          </div>
+        )}
+
+        {(quotes.length > 0 || editId) && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            {quotes.length > 0 && <span className="text-gray-600">{t.pos.extra.quotesOnReceipt}:</span>}
+            {quotes.map((q) => <span key={q.id} className="badge-blue">#{q.no}</span>)}
+            {editId && <span className="badge-blue">{t.pos.extra.editQuote}{editNo}</span>}
+            <button className="text-xs text-red-600 underline" onClick={async () => {
+              for (const id of editId ? [editId] : quotes.map((q) => q.id)) await cancelQuotationAction(id);
+              p.setMsg({ ok: true, text: t.pos.extra.quoteCancelled }); reset(); p.router.refresh();
+            }}>{t.pos.extra.cancelQuote}</button>
+          </div>
+        )}
+        {mode === "collect" && !quotes.length && (
+          <div className="text-sm">
+            <div className="mb-1 font-medium text-gray-700">{t.pos.openQuotes}</div>
+            {p.quotes.length === 0 ? <p className="text-gray-500">{t.pos.noQuotes}</p> : (
+              <div className="flex flex-wrap gap-2">
+                {p.quotes.map((q) => <button key={q.no} className="btn-ghost" data-waiting onClick={() => { setQuoteNo(String(q.no)); void loadQuote(q.no); }} onKeyDown={moveAmong("[data-waiting]", "[data-quote-box]")}>#{q.no} · {q.total}</button>)}
               </div>
             )}
           </div>
         )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[var(--line)] pt-2 text-xs text-gray-500" data-testid="till-line">
+          <span>
+            <b className="text-gray-900">{TL.items.replace("{n}", String(lines.length))}</b> · {t.pos.total} <b className="text-gray-900" dir="ltr">{totals ? formatDecimal(totalH) : "—"}</b>
+            {discH > 0n && <> · {TL.discount} <b className="text-red-700" dir="ltr">− {formatDecimal(discH)}</b></>}
+            {addH > 0n && <> · {TL.addition} <b className="text-emerald-700" dir="ltr">+ {formatDecimal(addH)}</b></>}
+            {note && <> · 💬 <span className="text-gray-700">{note}</span></>}
+          </span>
+          <span className="flex flex-wrap gap-1">
+            {p.can.discount && !locked && lines.length > 0 && <button type="button" className={`rounded-md border px-2 py-0.5 ${tool === "disc" ? "border-[var(--brand)] text-[var(--brand)]" : "border-[var(--line)] bg-white"}`} onClick={() => setTool(tool === "disc" ? "" : "disc")} data-testid="tool-discount">{TL.discount}</button>}
+            {p.can.priceChange && !locked && lines.length > 0 && <button type="button" className={`rounded-md border px-2 py-0.5 ${tool === "add" ? "border-[var(--brand)] text-[var(--brand)]" : "border-[var(--line)] bg-white"}`} onClick={() => setTool(tool === "add" ? "" : "add")} data-testid="tool-addition">{TL.addition}</button>}
+            {mode !== "collect" && <button type="button" className={`rounded-md border px-2 py-0.5 ${tool === "note" ? "border-[var(--brand)] text-[var(--brand)]" : "border-[var(--line)] bg-white"}`} onClick={() => setTool(tool === "note" ? "" : "note")} data-testid="tool-note">{TL.note}</button>}
+            {mode === "sell" && p.can.hold && lines.length > 0 && <button type="button" className="rounded-md border border-[var(--line)] bg-white px-2 py-0.5" onClick={hold} data-testid="hold-sale">⏸ {t.pos.held.hold}</button>}
+            {mode === "sell" && p.can.hold && <button type="button" className="rounded-md border border-[var(--line)] bg-white px-2 py-0.5" onClick={() => setHeld(held ? null : readHeld(heldKey))} data-testid="held-open">{t.pos.held.list}</button>}
+            {!locked && lines.length > 0 && <button type="button" className="rounded-md border border-[var(--line)] bg-white px-2 py-0.5 text-red-700" onClick={() => { if (window.confirm(TL.clearAsk)) reset(); }} data-testid="tool-clear">{TL.clear}</button>}
+          </span>
+        </div>
+        {tool === "disc" && (
+          <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); applyReceiptDiscount(recDisc); setTool(""); }}>
+            <input className="input w-56" dir="ltr" inputMode="decimal" autoFocus placeholder={TL.discountPh} aria-label={TL.discountPh} value={recDisc} onChange={(e) => setRecDisc(e.target.value)} />
+            <button className="btn-ghost">{TL.apply}</button>
+          </form>
+        )}
+        {tool === "add" && (
+          <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); applyAddition(addAmt); }}>
+            <input className="input w-56" dir="ltr" inputMode="decimal" autoFocus placeholder={TL.additionPh} aria-label={TL.additionPh} value={addAmt} onChange={(e) => setAddAmt(e.target.value)} />
+            <button className="btn-ghost">{TL.apply}</button>
+          </form>
+        )}
+        {tool === "note" && (
+          <input className="input" autoFocus maxLength={500} placeholder={TL.notePh} aria-label={TL.notePh} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setTool(""); codeBox()?.focus(); } }} data-testid="till-note" />
+        )}
+        {held && (
+          <div className="rounded-lg border border-[var(--line)]" data-testid="held-list">
+            {held.length === 0 ? <p className="p-3 text-sm text-gray-500">{t.pos.held.none}</p> : held.map((h) => (
+              <div key={h.id} className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] px-3 py-2 text-sm last:border-0">
+                <span className="min-w-0 flex-1">{formatDateTime(new Date(h.at), locale)} · {h.lines.length} {t.pos.held.items}{h.customer ? ` · ${h.customer.name}` : ""} · <b dir="ltr">{h.total}</b></span>
+                <button type="button" className="btn-primary" onClick={() => resume(h)} disabled={lines.length > 0} data-testid="held-resume">{t.pos.held.resume}</button>
+                <button type="button" className="text-xs text-red-600 underline" onClick={() => { const left = readHeld(heldKey).filter((x) => x.id !== h.id); writeHeld(heldKey, left); setHeld(left); }}>{t.stock.remove}</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* the items */}
+      <section className="card overflow-hidden p-0">
         {lines.length === 0 ? <p className="py-8 text-center text-sm text-gray-500">{t.pos.cartEmpty}</p> : (
-          <table className="table">
-            <thead><tr><th>{t.stock.item}</th><th>{t.pos.qty}</th><th>{t.pos.price}</th>{p.can.discount && <th>{t.pos.discount}</th>}<th></th></tr></thead>
+          <div className="overflow-x-auto"><table className="table table-compact" data-testid="till-lines">
+            <thead><tr><th className="!text-start">{TL.item}</th>{p.can.branchStock && <th>{TL.stock}</th>}<th>{TL.unit}</th><th>{TL.qty}</th><th>{TL.total}</th><th></th></tr></thead>
             <tbody>
-              {lines.map((l, i) => {
+              {lines.flatMap((l, i) => {
                 const set = (patch: Partial<Line>) => { setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x))); setPayments([]); };
-                return (
-                  <tr key={l.variantId}>
+                const setQty = (v: string) => set(l.usual ? { qty: v, discount: usualDiscount(l.price, v, customer?.discountPct) } : { qty: v });
+                const inf = info[l.variantId];
+                const sizes = p.can.pickSize && !locked ? inf?.sizes ?? [] : [];
+                const was = l.base ?? l.listPrice;
+                const rows = [
+                  <tr key={l.variantId} data-line={l.sku ?? l.variantId}>
                     <td className="cell-title">
-                      <div className="flex items-start gap-2">
+                      <div className={`flex items-center gap-2 text-start ${sizes.length ? "cursor-pointer" : ""}`} onClick={() => sizes.length && setSizesOf(sizesOf === l.variantId ? null : l.variantId)} data-testid="line-item">
+                        <span className="w-4 shrink-0 text-xs font-normal text-gray-400">{i + 1}</span>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {l.image && <img src={l.image} alt="" className="h-10 w-10 shrink-0 rounded border border-[var(--line)] bg-white object-contain" data-testid="cart-picture" />}
+                        {l.image ? <img src={l.image} alt="" className="h-9 w-9 shrink-0 rounded border border-[var(--line)] bg-white object-contain" data-testid="cart-picture" /> : <span className="h-9 w-9 shrink-0 rounded bg-gray-100" />}
                         <div className="min-w-0">
-                          {l.name}{(l.options || l.sku) && <div className="text-xs text-gray-500">{l.options} <span dir="ltr">{l.sku ?? ""}</span></div>}
-                          {p.can.stockElsewhere && <button type="button" className="text-xs font-normal text-[var(--brand)] underline" onClick={() => void showStock(l.variantId)} data-testid="stock-elsewhere">{t.pos.held.stockAll}</button>}
+                          <div className="truncate">{l.name}</div>
+                          <div className="text-xs font-normal text-gray-500"><span dir="ltr">{l.sku ?? ""}</span>{l.options && <> · {l.options}</>}{sizes.length > 0 && <span className="ms-1 font-semibold text-amber-700">· {TL.pickSize} ▾</span>}</div>
+                          {p.can.seeBasePrice && Number(was) !== Number(l.price) && <div className="text-xs font-normal text-amber-700" data-testid="base-price">{TL.was} <s dir="ltr">{Number(was).toFixed(2)}</s></div>}
+                          {p.can.stockElsewhere && <button type="button" className="text-xs font-normal text-[var(--brand)] underline" onClick={(e) => { e.stopPropagation(); void showStock(l.variantId); }} data-testid="stock-elsewhere">{t.pos.held.stockAll}</button>}
                           {stockOf?.variantId === l.variantId && (
                             <div className="mt-1 rounded border border-[var(--line)] bg-gray-50 px-2 py-1 text-xs font-normal" data-testid="stock-elsewhere-list">
                               {stockOf.rows === null ? "…" : stockOf.rows.length === 0 ? t.pos.held.noStock : stockOf.rows.map((r) => <div key={r.name} className="flex justify-between gap-3"><span>{r.name}</span><b dir="ltr">{r.qty}</b></div>)}
@@ -695,71 +909,49 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
                         </div>
                       </div>
                     </td>
-                    <td data-label={t.pos.qty}><input data-qty={l.variantId} className="input w-20" dir="ltr" inputMode="decimal" value={l.qty} disabled={locked} onChange={(e) => set(l.usual ? { qty: e.target.value, discount: usualDiscount(l.price, e.target.value, customer?.discountPct) } : { qty: e.target.value })} /></td>
-                    <td data-label={t.pos.price}>
-                      <input className="input w-24" dir="ltr" inputMode="decimal" value={l.price} disabled={locked || !p.can.priceChange} onChange={(e) => set({ price: e.target.value })} />
-                      {/* the normal price, when this customer pays a different one; and the price per piece after the discount */}
-                      {p.can.seeBasePrice && l.base && Number(l.base) !== Number(l.price) && <div className="mt-0.5 text-xs text-gray-500" data-testid="base-price">{t.pos.basePrice}: <s dir="ltr">{Number(l.base).toFixed(2)}</s></div>}
-                      {p.can.seeBasePrice && Number(l.discount) > 0 && Number(l.qty) > 0 && <div className="mt-0.5 text-xs text-emerald-700" data-testid="after-discount">{t.pos.afterDiscount}: <span dir="ltr">{((Number(l.price) * Number(l.qty) - Number(l.discount)) / Number(l.qty)).toFixed(2)}</span></div>}
+                    {p.can.branchStock && <td data-label={TL.stock}>{inf?.stock === null || inf?.stock === undefined ? "—" : <span className={`rounded px-2 py-0.5 text-sm font-semibold ${stockTone(inf.stock)}`} data-testid="line-stock" dir="ltr">{inf.stock}</span>}</td>}
+                    <td data-label={TL.unit} dir="ltr" data-unit={l.price}>{Number(l.price).toFixed(2)}</td>
+                    <td data-label={TL.qty}>
+                      <span className="inline-flex items-center gap-1">
+                        {!locked && <button type="button" tabIndex={-1} aria-label="−" className="h-7 w-7 rounded border border-[var(--line)] bg-white" onClick={() => setQty(String(Math.max(1, Number(l.qty) - 1)))}>−</button>}
+                        <input data-qty={l.variantId} className="input w-16 text-center" dir="ltr" inputMode="decimal" value={l.qty} disabled={locked} aria-label={`${TL.qty} ${l.sku ?? l.name}`}
+                          onChange={(e) => setQty(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); codeBox()?.focus(); } }} />
+                        {!locked && <button type="button" tabIndex={-1} aria-label="+" className="h-7 w-7 rounded border border-[var(--line)] bg-white" onClick={() => setQty(String(Number(l.qty) + 1))}>+</button>}
+                      </span>
                     </td>
-                    {p.can.discount && <td data-label={t.pos.discount}><input className="input w-20" dir="ltr" inputMode="decimal" value={l.discount} disabled={locked} onChange={(e) => set({ discount: e.target.value, usual: false })} /></td>}
-                    <td>{!locked && <button className="text-sm text-red-600 hover:underline" onClick={() => { setLines((ls) => ls.filter((_, j) => j !== i)); setPayments([]); }}>{t.stock.remove}</button>}</td>
-                  </tr>
+                    <td data-label={TL.total} dir="ltr" className="font-semibold">{lineTotal(l)}</td>
+                    <td>{!locked && <button type="button" className="text-gray-400 hover:text-red-600" aria-label={TL.remove} title={TL.remove} onClick={() => { setLines((ls) => ls.filter((_, j) => j !== i)); setPayments([]); }}>✕</button>}</td>
+                  </tr>,
+                ];
+                if (sizesOf === l.variantId && sizes.length) rows.push(
+                  <tr key={`${l.variantId}-sizes`} className="bg-emerald-50/50" data-testid="line-sizes">
+                    <td colSpan={p.can.branchStock ? 6 : 5} className="!text-start">
+                      <span className="me-2 text-xs text-gray-500">{TL.sizes}:</span>
+                      {sizes.map((z) => (
+                        <button key={z.variantId} type="button" onClick={() => swapSize(i, z)} disabled={z.variantId === l.variantId}
+                          className={`m-0.5 rounded-md border px-2.5 py-1 text-sm ${z.variantId === l.variantId ? "border-[var(--brand)] bg-[var(--brand)] text-white" : z.stock !== null && z.stock <= 0 ? "border-[var(--line)] bg-white text-gray-400 line-through" : "border-[var(--line)] bg-white"}`}>
+                          {z.options || z.sku}{z.stock !== null && <span className="ms-1 text-xs opacity-75" dir="ltr">({z.stock})</span>}
+                        </button>
+                      ))}
+                    </td>
+                  </tr>,
                 );
+                return rows;
               })}
             </tbody>
-          </table>
+          </table></div>
         )}
+        <p className="hidden px-4 py-2 text-xs text-gray-500 sm:block" data-testid="till-keys">{TL.keys}</p>
       </section>
 
-      <aside className="space-y-4">
-        <section className="card space-y-2 text-sm">
+      {/* totals, payment and approval */}
+      <div className="grid gap-3 lg:grid-cols-2">
+        <section className="card space-y-2 text-sm" data-testid="till-summary">
           <div className="flex justify-between"><span className="text-gray-500">{t.pos.net}</span><span dir="ltr">{totals ? formatSAR(totals.net, locale) : "—"}</span></div>
           <div className="flex justify-between"><span className="text-gray-500">{t.pos.vat} ({p.vatRate}%)</span><span dir="ltr">{totals ? formatSAR(totals.vat, locale) : "—"}</span></div>
           <div className="flex justify-between border-t border-[var(--line)] pt-2 text-lg font-semibold"><span>{t.pos.total}</span><span dir="ltr">{totals ? formatSAR(totalH, locale) : "—"}</span></div>
-          {p.can.discount && !locked && lines.length > 0 && (
-            <div className="flex gap-2 pt-2">
-              <input className="input" dir="ltr" inputMode="decimal" placeholder={t.pos.extra.receiptDiscount} value={recDisc} onChange={(e) => setRecDisc(e.target.value)} />
-              <button type="button" className="btn-ghost" onClick={() => applyReceiptDiscount(recDisc)}>{t.pos.extra.apply}</button>
-            </div>
-          )}
-        </section>
-
-        <section className="card space-y-2">
-          <label className="label">{t.pos.customer}</label>
-          {customer ? (
-            <CustomerPicker t={t} value={customer} onPick={pickCustomer} err={err} setMsg={p.setMsg} disabled={locked} off={p.off} />
-          ) : (
-            <>
-              <div className="flex gap-2">
-                <input className="input" placeholder={t.pos.extra.searchCustomer} value={phone} onChange={(e) => { setPhone(e.target.value); setCustNotFound(false); setCustHits(null); }} />
-                <button className="btn-ghost" onClick={async () => {
-                  const r = await findCustomers(phone, p.off);
-                  if (!r.ok) return p.setMsg({ ok: false, text: err(r.error) });
-                  if (r.customers.length === 1) pickCustomer(r.customers[0]);
-                  else if (r.customers.length > 1) setCustHits(r.customers);
-                  else setCustNotFound(true);
-                }}>{t.pos.findCustomer}</button>
-              </div>
-              {custHits && (
-                <div className="max-h-48 overflow-y-auto rounded-lg border border-[var(--line)]">
-                  {custHits.map((c) => <button key={c.id} type="button" onClick={() => { pickCustomer(c); setCustHits(null); }} className="block w-full px-3 py-2 text-start text-sm hover:bg-gray-50">{c.name} · <span dir="ltr">{c.phone}</span> · #{c.customerNo}</button>)}
-                </div>
-              )}
-              {(custNotFound || (!p.can.skipCustomer && phone.trim() !== "")) && p.can.addCustomer && (
-                <div className="flex gap-2">
-                  <input className="input" placeholder={t.pos.customerName} value={custName} onChange={(e) => setCustName(e.target.value)} />
-                  <button className="btn-ghost" onClick={async () => {
-                    const r = await quickAddCustomerAction(phone, custName);
-                    if (r.ok) pickCustomer(r.customer); else p.setMsg({ ok: false, text: err(r.error) });
-                  }}>{t.pos.addCustomer}</button>
-                </div>
-              )}
-              <p className="hint">{p.can.skipCustomer || mode === "desk" ? t.pos.walkIn : t.pos.errors.customer_required}</p>
-            </>
-          )}
-          <label className="label pt-2">{t.pos.salesperson}</label>
-          <select className="input" value={salesperson} onChange={(e) => setSalesperson(e.target.value)}>{p.people.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          {mode !== "desk" && !customer && <p className="hint">{p.can.skipCustomer ? t.pos.walkIn : t.pos.errors.customer_required}</p>}
         </section>
 
         {mode !== "desk" && lines.length > 0 && (
@@ -797,12 +989,8 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
           </section>
         )}
 
-        {changed && p.approval.discount && !locked && <section className="card"><Approval t={t} mgr={mgr} setMgr={setMgr} /></section>}
-
-        <button className="btn-primary w-full py-3 text-base" disabled={busy || !lines.length || !totals || (mode !== "desk" && payments.length > 0 && paidH !== totalH)} onClick={submit}>
-          {busy ? t.pos.paying : mode === "desk" ? t.pos.saveQuote : `${t.pos.pay} ${totals ? formatSAR(totalH, locale) : ""}`}
-        </button>
-      </aside>
+        {changed && p.approval.discount && !locked && <section className="card lg:col-span-2"><Approval t={t} mgr={mgr} setMgr={setMgr} /></section>}
+      </div>
     </div>
   );
 }

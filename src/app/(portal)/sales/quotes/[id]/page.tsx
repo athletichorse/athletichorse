@@ -55,6 +55,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
           {row(t.sales.total, <span dir="ltr" className="text-[var(--brand)]">{m(q.gross_total)} SAR</span>)}
         </section>
       </div>
+      {q.note && <p className="card mb-4 text-sm" data-testid="quote-note">💬 {t.pos.till.note}: {q.note}</p>}
       <section className="card overflow-hidden p-0">
         <h2 className="card-title px-5 pt-5">{t.sales.items} ({lines.length})</h2>
         <div className="overflow-x-auto"><table className="table table-compact" data-export data-testid="quote-lines">
