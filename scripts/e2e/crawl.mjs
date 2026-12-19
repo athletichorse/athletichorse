@@ -952,6 +952,28 @@ await page.goto(BASE + "/purchasing/china/new", { waitUntil: "networkidle" });
   else ok("the China order is a purchase order: shipped, ready to receive (landed cost becomes the item cost)");
   await page.goto(BASE + "/purchasing/china", { waitUntil: "networkidle" });
   if (!/Dec container E2E/.test(await page.locator("[data-testid=cn-table]").innerText().catch(() => ""))) fail("china", "China orders list doesn't show the order");
+  // turn the China order into a purchase invoice in SAR: our code, qty, landed cost per piece, no pictures
+  where = "china convert";
+  await page.goto(cnUrl, { waitUntil: "networkidle" });
+  await page.click("[data-testid=cn-convert]");
+  await page.waitForURL(/\/purchasing\/china\/[0-9a-f-]{36}\/convert$/, { timeout: 20000 });
+  const cvRows = (await page.locator("[data-testid=convert-lines] tbody").innerText()).replace(/\s+/g, " ");
+  const cvGrand = await page.locator("[data-testid=convert-grand]").innerText();
+  if (!/E2E-SKU-001/.test(cvRows) || !/\b20\b/.test(cvRows) || !/11\.19/.test(cvRows) || !/223\.80/.test(cvRows) || !/223\.80 SAR/.test(cvGrand)
+    || (await page.locator('[data-testid=convert-lines] tr[data-linked="0"]').count()) !== 1 || (await page.locator("[data-testid=convert-lines] img").count())) fail("china convert", `review: ${cvRows} | ${cvGrand}`);
+  else ok("convert review: our code, 20 pcs × 11.19 SAR = 223.80, the unlinked line marked red, no pictures");
+  // without ticking "skip", the unlinked line stops it
+  if (await page.locator("#cv-sup").count()) await page.locator("#cv-sup").selectOption({ index: 1 });
+  await Promise.all([page.waitForURL(/\/convert\?err=unlinked/, { timeout: 20000 }), page.click("[data-testid=convert-form] button")]).catch(() => fail("china convert", "unlinked lines should stop the conversion"));
+  if (await page.locator("#cv-sup").count()) await page.locator("#cv-sup").selectOption({ index: 1 });
+  await page.check('input[name="skip_unlinked"]');
+  await Promise.all([page.waitForURL(/\/purchasing\/[0-9a-f-]{36}\?ok=converted/, { timeout: 20000 }), page.click("[data-testid=convert-form] button")]).catch(() => fail("china convert", "conversion didn't open the purchase invoice"));
+  const inv = (await page.locator("main").innerText()).replace(/\s+/g, " ");
+  if (!(await page.locator("[data-testid=po-converted]").count()) || !(await page.locator("[data-testid=po-from-china]").count()) || !/E2E-SKU-001/.test(inv) || !/11\.19/.test(inv) || !(await page.locator("[data-testid=receive]").count())) fail("china convert", `purchase invoice: ${inv.slice(0, 300)}`);
+  else ok("China order → purchase invoice in SAR, ready to receive, links back to the China order");
+  await page.goto(cnUrl, { waitUntil: "networkidle" });
+  if (!(await page.locator("[data-testid=cn-converted]").count()) || (await page.locator("[data-testid=cn-save]").count()) || (await page.locator("[data-testid=cn-convert]").count())) fail("china convert", "converted China order should be locked and link to the invoice");
+  else ok("the converted China order is locked and links to its purchase invoice");
 }
 
 // B2B: business order → deliver (out of stock, on the customer's account) → payment → invoiced

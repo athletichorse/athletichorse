@@ -68,6 +68,7 @@ export const PERMISSION_KEYS = [
   "purchasing.reorder", // supplier reorder: a draft purchase order from what is short
   "purchasing.tab_orders", // Purchases tabs, each can be closed on its own (start open for whoever has purchasing.view)
   "purchasing.tab_china",
+  "purchasing.china_convert", // turn a China order into a purchase invoice in SAR
   "purchasing.tab_suppliers",
   // Stock / المخازن
   "stock.view",
@@ -191,6 +192,7 @@ const FOLLOWS: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
   "purchasing.return": ["purchasing.receive"],
   "purchasing.item_links": ["purchasing.edit"],
   "purchasing.reorder": ["purchasing.edit"],
+  "purchasing.china_convert": ["purchasing.edit"],
   "stock.grid": ["stock.all_locations"],
   "stock.item_activity": ["stock.view"],
   "stock.map": ["stock.receive"],

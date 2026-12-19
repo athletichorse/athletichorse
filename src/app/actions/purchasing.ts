@@ -13,7 +13,7 @@ type R<T = object> = ({ ok: true } & T) | { ok: false; error: string; line?: num
 const isId = (v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 const day = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "")) ? String(v) : null);
 const txt = (v: unknown, max: number) => String(v ?? "").trim().replace(/\s+/g, " ").slice(0, max);
-const PO_ERRORS = ["price_approval", "bad_line", "not_enough_stock", "no_lines", "bad_supplier", "bad_rate", "bad_qty", "bad_cost", "bad_item", "locked", "too_many", "not_found", "bad_status"] as const;
+const PO_ERRORS = ["converted", "unlinked", "price_approval", "bad_line", "not_enough_stock", "no_lines", "bad_supplier", "bad_rate", "bad_qty", "bad_cost", "bad_item", "locked", "too_many", "not_found", "bad_status"] as const;
 
 async function staffWith(key: "purchasing.edit" | "purchasing.receive" | "purchasing.pay" | "purchasing.return") {
   const s = await requireStaff();
@@ -148,8 +148,9 @@ export async function receivePurchaseAction(input: ReceiveInput): Promise<R<{ do
   const s = await staffWith("purchasing.receive");
   if (!s) return { ok: false, error: "forbidden" };
   if (!isId(input.clientId) || !isId(input.orderId)) return { ok: false, error: "not_found" };
-  const { data: o } = await db().from("purchase_orders").select("id, po_no, location_id, price_ok_at").eq("id", input.orderId).maybeSingle();
+  const { data: o } = await db().from("purchase_orders").select("id, po_no, location_id, price_ok_at, converted_to").eq("id", input.orderId).maybeSingle();
   if (!o) return { ok: false, error: "not_found" };
+  if (o.converted_to) return { ok: false, error: "converted" }; // received from its purchase invoice
   if (!canUseLocation(s, o.location_id)) return { ok: false, error: "forbidden" };
   const lines = [];
   for (const l of input.lines ?? []) {
@@ -286,6 +287,10 @@ export async function saveChinaOrderAction(input: CnInput): Promise<R<{ id: stri
   if (input.supplierId && !isId(input.supplierId)) return { ok: false, error: "bad_supplier" };
   if (!["draft", "ordered", "shipped"].includes(input.status)) return { ok: false, error: "bad_status" };
   if (!["", "20ft", "40ft", "40hc"].includes(input.container ?? "")) return { ok: false, error: "bad_status" };
+  if (input.id) {
+    const { data: was } = await db().from("purchase_orders").select("converted_to").eq("id", input.id).maybeSingle();
+    if (was?.converted_to) return { ok: false, error: "converted" };
+  }
   const rate = num(input.rate, 6);
   if (!rate) return { ok: false, error: "bad_rate" };
   const paid = latin(input.ratePaid) ? num(input.ratePaid, 6) : "";
@@ -411,4 +416,26 @@ export async function uploadChinaImagesAction(form: FormData): Promise<string[]>
     } catch { out.push(""); }
   }
   return out;
+}
+
+/**
+ * A China order → a purchase invoice in SAR: linked lines, qty = cartons × pieces, cost per piece =
+ * price in yuan × the landed rate at the order's rate. Unlinked lines are refused unless skipped.
+ */
+export async function convertChinaOrderAction(form: FormData) {
+  const s = await requireStaff();
+  const id = String(form.get("order_id") ?? "");
+  const back = (err: string) => redirect(`/purchasing/china/${isId(id) ? id : ""}/convert?err=${encodeURIComponent(err)}`);
+  if (!s.perms.has("purchasing.china_convert")) redirect("/forbidden?k=purchasing.china_convert");
+  if (!isId(id) || !isId(String(form.get("client_id") ?? ""))) back("not_found");
+  const sup = String(form.get("supplier_id") ?? "");
+  const { data, error } = await db().rpc("convert_china_order", {
+    p: { order_id: id, client_id: String(form.get("client_id")), user_id: s.id, supplier_id: isId(sup) ? sup : null, skip_unlinked: form.get("skip_unlinked") === "1" },
+  });
+  if (error || !data) back(errCode(error?.message, PO_ERRORS));
+  const r = data as { id: string; po_no: number; duplicate: boolean; lines?: number; total?: number; skipped?: number };
+  if (!r.duplicate) await audit(s.id, "china.convert", "purchase_order", id, { purchase: r.po_no, lines: r.lines, total: r.total, skipped: r.skipped });
+  revalidatePath("/purchasing");
+  revalidatePath("/purchasing/china");
+  redirect(`/purchasing/${r.id}?ok=converted`);
 }

@@ -599,6 +599,7 @@ const en: Dict = {
     errors: { name: "Type the campaign name.", channel: "Choose a channel.", start: "Choose the start date.", end: "The end date is before the start.", amount: "Check the amounts.", forbidden: "You don't have permission." },
   },
   cn: {
+    convert: { button: "Turn into a purchase invoice", title: "Turn into a purchase invoice", hint: "Each linked line becomes a line of a purchase invoice in SAR: quantity = cartons × pieces per carton, cost per piece = price in yuan × the landed rate, worked out at the order's rate. No pictures.", rate: "Order rate (SAR per yuan)", factor: "Landed rate", ourCode: "Our code", item: "Item", qty: "Qty", cost: "Cost per piece (SAR)", total: "Total (SAR)", grand: "Invoice total", goods: "Goods (at the order rate)", fees: "Shipping, customs and other", unlinked: "Not linked to an item — link it on the China order first, or skip it", skip: "Skip the lines that are not linked", supplier: "Supplier", pickSupplier: "Choose the supplier", go: "Make the purchase invoice", converted: "Turned into purchase invoice", from: "From China order", done: "Purchase invoice made from the China order. Receive the goods from here.", rounding: "Costs are rounded to the halala, so the total can differ by a few halalas.", errors: { converted: "This China order was already turned into a purchase invoice.", unlinked: "Some lines are not linked to an item. Link them, or tick “skip”.", bad_supplier: "Choose the supplier.", locked: "Something was already received on this order.", no_lines: "No linked lines to turn into an invoice.", not_found: "Order not found." } },
     where: { line: "Line", cartons: "cartons", per: "pieces per carton", price: "unit price", cbm: "carton size (CBM)", shipping: "shipping cost", customs: "customs cost", other: "other costs", fix: "write a number only (e.g. 12.5)." },
     linkTitle: "Link supplier code {code} to one of our items", linkHint: "Search by our code or the item's name and pick it. The link is saved for this supplier, so the next sheet links by itself.", linkTypeHint: "Type a code or a name…", find: "Search", 
     feeCurrency: "Fees currency", currencies: { SAR: "SAR", USD: "USD $", CNY: "Yuan ¥" }, feesInSar: "Fees in SAR", 
@@ -1275,6 +1276,7 @@ const en: Dict = {
       "purchasing.edit_posted": "Correct prices of goods already received",
       "purchasing.tab_orders": "Purchases tab: purchase orders",
       "purchasing.tab_china": "Purchases tab: China orders",
+      "purchasing.china_convert": "China orders: turn into a purchase invoice (SAR)",
       "purchasing.tab_suppliers": "Purchases tab: suppliers",
       "purchasing.item_links": "Link items to suppliers",
       "purchasing.reorder": "Supplier reorder (draft purchase order)",
