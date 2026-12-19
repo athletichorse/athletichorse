@@ -64,7 +64,7 @@ const ok = (cond, msg) => { results.push(`${cond ? '✓' : '✗'} ${msg}`); cons
   await p.waitForTimeout(300);
   const qty = await p.locator('table input').first().inputValue().catch(() => '');
   ok(qty === '2', `offline scan from the device price list (qty ${qty})`);
-  const unit = await p.locator('table input').nth(1).inputValue().catch(() => '0');
+  const unit = (await p.locator('table [data-unit]').first().getAttribute('data-unit').catch(() => '0')) ?? '0';
   const total = (Number(unit) * 2).toFixed(2);
 
   const [popup] = await Promise.all([

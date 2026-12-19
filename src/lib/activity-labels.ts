@@ -13,6 +13,7 @@ export const ACTIVITY_LABELS: Record<string, { en: string; ar: string }> = {
   "collection.create": { en: "Courier collection added", ar: "إضافة تحصيل شركة شحن" },
   "company.update": { en: "Company details changed", ar: "تعديل بيانات الشركة" },
   "customer.create": { en: "Customer added", ar: "إضافة عميل" },
+  "customer.email": { en: "Customer name / email set at the till", ar: "تسجيل اسم / إيميل عميل من الكاشير" },
   "customer.update": { en: "Customer changed", ar: "تعديل عميل" },
   "employee.update": { en: "Employee details changed", ar: "تعديل بيانات موظف" },
   "evaluation.save": { en: "Staff evaluation saved", ar: "حفظ تقييم الموظفين" },

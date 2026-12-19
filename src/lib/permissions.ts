@@ -43,6 +43,8 @@ export const PERMISSION_KEYS = [
   "pos.past_receipts", // returns: search old receipts by number, name or mobile
   "pos.camera_scan", // scan barcodes with the camera (till, stores, products)
   "pos.finder_multi", // item finder: tick several items and add them together
+  "pos.branch_stock", // at the till: each line shows this branch's stock (green / yellow / red)
+  "pos.pick_size", // at the till: tap an item to switch it to another size / colour
   // Sales / المبيعات
   "sales.view",
   "sales.view_all_branches",
@@ -183,6 +185,8 @@ const FOLLOWS: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
   "pos.past_receipts": ["pos.return"],
   "pos.camera_scan": ["pos.quick_sale", "pos.desk", "pos.return", "stock.view", "products.view"],
   "pos.finder_multi": ["pos.quick_sale", "pos.desk"],
+  "pos.branch_stock": ["pos.quick_sale", "pos.desk"],
+  "pos.pick_size": ["pos.quick_sale", "pos.desk"],
   "reports.branch_compare": ["reports.view"],
   "purchasing.return": ["purchasing.receive"],
   "purchasing.item_links": ["purchasing.edit"],

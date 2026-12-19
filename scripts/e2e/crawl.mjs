@@ -1146,13 +1146,13 @@ await scan("E2E-ROPE-1"); // second scan → qty 2
 await page.waitForFunction(() => document.querySelector("main table tbody tr input")?.value === "2", null, { timeout: 10000 }).catch(() => {});
 const qtyVal = await page.locator("main table tbody tr input").first().inputValue();
 if (qtyVal !== "2") fail("pos", `scanning twice should give qty 2, got ${qtyVal}`); else ok("scan adds items; scanning again increases the quantity");
-const totalTxt = await page.locator("main aside").innerText();
+const totalTxt = await page.locator("[data-testid=till-summary]").innerText();
 if (!/70\.00/.test(totalTxt)) fail("pos", `total should be 70.00 (2 × 35): ${totalTxt.replace(/\s+/g, " ").slice(0, 160)}`); else ok("cart total 70.00 incl. VAT (net 60.87 + VAT 9.13)");
+// the whole mobile typed → the customer comes up by itself (no Enter, no button)
 await page.locator('input[placeholder="Mobile, name or customer no."]').first().fill("0551234567");
-await page.click('button:text-is("Find")');
-await page.waitForSelector("text=+966551234567", { timeout: 10000 }).catch(() => fail("pos", "customer not found by mobile"));
+await page.waitForSelector("[data-testid=customer]", { timeout: 10000 }).then(() => ok("customer: typing the whole mobile brings them up by itself")).catch(() => fail("pos", "customer not found by mobile"));
 await page.locator('label:has-text("Cash given") + input').fill("100");
-await page.click('button:has-text("Pay SAR")');
+await page.click('button:has-text("Pay SAR") >> visible=true');
 await page.waitForSelector(".alert-ok, .alert-err", { timeout: 20000 });
 const saleMsg = await page.locator(".alert-ok, .alert-err").first().innerText();
 if (!/Sale complete — invoice BR01-\d{6}/.test(saleMsg) || !/Change: 30\.00/.test(saleMsg)) fail("pos", `sale: ${saleMsg}`);
@@ -1206,17 +1206,16 @@ await page.waitForFunction(() => [...document.querySelectorAll("main table tbody
 await cs.locator('button:text-is("Close the finder")').click();
 // the VIP customer: the rope's price changes to the VIP price, the server accepts it
 await page.locator('input[placeholder="Mobile, name or customer no."]').first().fill("0559876543");
-await page.click('button:text-is("Find")');
 await page.waitForSelector("[data-testid=customer-level]", { timeout: 10000 }).catch(() => fail("pos", "customer's price level not shown"));
-await page.waitForFunction(() => /90\.00/.test(document.querySelector("main aside")?.textContent ?? ""), null, { timeout: 10000 })
-  .then(() => ok("customer on VIP level: 3 × 30.00 = 90.00 at the till")).catch(async () => fail("pos", `VIP total: ${(await page.locator("main aside").innerText()).replace(/\s+/g, " ").slice(0, 160)}`));
+await page.waitForFunction(() => /90\.00/.test(document.querySelector("[data-testid=till-summary]")?.textContent ?? ""), null, { timeout: 10000 })
+  .then(() => ok("customer on VIP level: 3 × 30.00 = 90.00 at the till")).catch(async () => fail("pos", `VIP total: ${(await page.locator("[data-testid=till-summary]").innerText()).replace(/\s+/g, " ").slice(0, 160)}`));
 {
   const bp = await page.locator("[data-testid=base-price]").first().innerText().catch(() => "");
-  if (!/Normal price: 35\.00/.test(bp)) fail("pos", `the normal price should show under the VIP price: "${bp}"`);
+  if (!/was 35\.00/.test(bp)) fail("pos", `the normal price should show under the VIP price: "${bp}"`);
   else ok("the till shows the normal price (35.00, crossed out) under the customer's price");
 }
 await page.locator('label:has-text("Cash given") + input').fill("90");
-await page.click('button:has-text("Pay SAR")');
+await page.click('button:has-text("Pay SAR") >> visible=true');
 await page.waitForSelector(".alert-ok, .alert-err", { timeout: 20000 });
 const vipMsg = await page.locator(".alert-ok, .alert-err").first().innerText();
 if (!/Sale complete/.test(vipMsg)) fail("pos", `VIP sale: ${vipMsg}`); else ok("VIP sale accepted by the server at the level price");
@@ -1242,9 +1241,48 @@ await page.click("[data-testid=hold-sale]"); // park it again so the shift's cas
 
 // quotation at the desk → collect at the cashier
 await page.click('button:text-is("Quotation")');
+{
+  // the save button sits next to "All" with the quotation number it should take and the total
+  const sb = await page.locator("[data-testid=till-save] >> visible=true").innerText().catch(() => "");
+  if (!/Save quotation #\d+/.test(sb)) fail("pos", `save button without the next quotation number: "${sb}"`);
+  else ok(`desk: save button next to "All" shows the next quotation number (${sb.match(/#\d+/)[0]})`);
+}
 await scan("E2E-ROPE-1");
-await page.click('button:text-is("Save quotation")');
-await page.waitForSelector(".alert-ok, .alert-err", { timeout: 20000 });
+{
+  // after a scan the quantity box of that line has the focus; Enter goes back to the code box
+  const focusedQty = await page.evaluate(() => document.activeElement?.hasAttribute("data-qty"));
+  await page.keyboard.press("Enter");
+  const backToCode = await page.evaluate(() => document.activeElement?.hasAttribute("data-code-box"));
+  if (!focusedQty || !backToCode) fail("pos", `qty in the line after a scan (${focusedQty}), Enter back to the code (${backToCode})`);
+  else ok("after a scan: type the quantity in the line, Enter goes back to the code box");
+  // 0 then Enter opens the search by columns (and closes it again)
+  await page.locator("[data-code-box]").fill("0");
+  await page.locator("[data-code-box]").press("Enter");
+  const opened = await page.locator("[data-testid=column-search]").isVisible().catch(() => false);
+  await page.locator("[data-code-box]").fill("0");
+  await page.locator("[data-code-box]").press("Enter");
+  if (!opened || (await page.locator("[data-testid=column-search]").isVisible().catch(() => false))) fail("pos", "0 then Enter should open / close the search by columns");
+  else ok("0 then Enter opens and closes the search by columns");
+  // this branch's stock on the line (coloured), and a comment on the quotation
+  if (!(await page.locator("[data-testid=line-stock]").count())) fail("pos", "the branch stock is not shown on the line");
+  else ok("each line shows this branch's stock");
+  // a new mobile: "+ Add" registers the customer, then their name is typed under it
+  await page.locator('input[placeholder="Mobile, name or customer no."]').first().fill("0501239876");
+  await page.waitForSelector("[data-testid=add-customer]", { timeout: 10000 }).catch(() => {});
+  if (!(await page.locator("[data-testid=add-customer]").count())) fail("pos", "new mobile: no \"+ Add\"");
+  else {
+    await page.click("[data-testid=add-customer]");
+    await page.locator("[data-testid=customer-name]").fill("New Customer E2E");
+    await page.locator('[data-testid=customer-name] + button').click();
+    await page.waitForFunction(() => /New Customer E2E/.test(document.querySelector("[data-testid=customer]")?.textContent ?? ""), null, { timeout: 10000 })
+      .then(() => ok("new mobile → \"+ Add\" → the customer is added, then their name (only the name shows)")).catch(() => fail("pos", "new customer: name not saved"));
+  }
+  await page.click("[data-testid=tool-note]");
+  await page.locator("[data-testid=till-note]").fill("deliver Thursday e2e");
+}
+const qSaveTxt = await page.locator("[data-testid=till-save] >> visible=true").innerText().catch(() => "");
+await page.keyboard.press("F6"); // F6 saves
+await page.waitForSelector('.alert-ok:has-text("number"), .alert-err', { timeout: 20000 });
 const qMsg = await page.locator(".alert-ok, .alert-err").first().innerText();
 const qNo = qMsg.match(/number (\d+)/)?.[1];
 if (!qNo) fail("pos", `quotation: ${qMsg}`); else ok(`desk quotation saved (#${qNo})`);
@@ -1260,6 +1298,8 @@ if (!qNo) fail("pos", `quotation: ${qMsg}`); else ok(`desk quotation saved (#${q
     const pics = await qp.locator("[data-testid=quote-lines] tbody td.cell-media").count();
     const printed = await qp.evaluate(() => Boolean(window.__printed));
     if (!/E2E-ROPE-1/.test(txt) || pics < 1 || !/Picture/i.test(txt) || !printed) fail("pos", `quotation page: ${txt.replace(/\s+/g, " ").slice(0, 200)} pics=${pics} printed=${printed}`);
+    else if (!/deliver Thursday e2e/.test(await qp.locator("[data-testid=quote-note]").innerText().catch(() => ""))) fail("pos", "the comment typed at the till is not on the quotation");
+    else if (!qSaveTxt.includes(`#${qNo}`)) fail("pos", `the save button said "${qSaveTxt}" but the quotation got #${qNo}`);
     else ok("quotation opens on the website with a picture column and prints (A4 / PDF / Excel from the Print menu)");
     await qp.goto(BASE + "/sales?tab=quotes", { waitUntil: "networkidle" });
     if (!(await qp.locator("[data-testid=quotes-list]").innerText()).includes(`#${qNo}`)) fail("sales", "quotation not in Sales → Quotations"); else ok("Sales → Quotations lists it");
@@ -1270,7 +1310,7 @@ await page.click('button:text-is("Collect")');
 await page.locator('input[placeholder="Quotation #"]').fill(qNo ?? "0");
 await page.click('button:text-is("Load")');
 await page.waitForSelector("table tbody tr", { timeout: 15000 });
-await page.click('button:has-text("Pay SAR")');
+await page.click('button:has-text("Pay SAR") >> visible=true');
 await page.waitForSelector(".alert-ok, .alert-err", { timeout: 20000 });
 const cMsg = await page.locator(".alert-ok, .alert-err").first().innerText();
 if (!/Sale complete/.test(cMsg)) fail("pos", `collect: ${cMsg}`); else ok("quotation collected at the cashier → invoice");
