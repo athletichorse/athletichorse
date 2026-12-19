@@ -73,8 +73,9 @@ function readJson<T>(st: Store, key: string, fallback: T): T {
 }
 
 // ------------------------------------------------------------ device switch
-export const isOfflineEnabled = (st: Store) => st.get(K.enabled) === "1";
-export const setOfflineEnabled = (st: Store, on: boolean) => (on ? st.set(K.enabled, "1") : st.remove(K.enabled));
+/** Selling without internet is on by itself on every till device; a manager can turn it off on one device ("0"). */
+export const isOfflineEnabled = (st: Store) => st.get(K.enabled) !== "0";
+export const setOfflineEnabled = (st: Store, on: boolean) => st.set(K.enabled, on ? "1" : "0");
 
 /** Short id for this device, used inside temporary numbers. */
 export function deviceId(st: Store, random: () => string = () => crypto.randomUUID()): string {

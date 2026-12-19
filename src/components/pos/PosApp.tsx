@@ -123,6 +123,7 @@ function ShiftView(p: Props & { tab: string; setTab: (t: "sell" | "desk" | "coll
     }
   };
 
+  const offScreens = p.tabs.filter((k) => k !== "returns").map((k) => ({ key: k as "sell" | "desk" | "collect", label: k === "sell" ? t.pos.sell : k === "desk" ? t.pos.desk : t.pos.collect }));
   const T = t.pos.tiles, O = p.otherTiles;
   const tiles: { key: "sell" | "desk" | "collect" | "returns" | "cash" | "close" | "expenses"; icon: IconName; label: string; other: string; chip: string }[] = [
     ...p.tabs.map((k) => ({
@@ -144,8 +145,7 @@ function ShiftView(p: Props & { tab: string; setTab: (t: "sell" | "desk" | "coll
         <a href={`/pos/shifts/${s.id}`} className="btn-ghost">{t.pos.extra.shiftReport}</a>
       </div>
 
-      <OfflineBar t={t} locale={locale} off={off} canManage={p.canManageOffline} err={err}
-        screens={p.tabs.filter((k) => k !== "returns").map((k) => ({ key: k as "sell" | "desk" | "collect", label: k === "sell" ? t.pos.sell : k === "desk" ? t.pos.desk : t.pos.collect }))} />
+      <OfflineBar t={t} locale={locale} off={off} canManage={p.canManageOffline} err={err} screens={offScreens} />
 
       {panel === "cash" && (
         <section className="card grid gap-3 sm:grid-cols-2">
@@ -247,6 +247,7 @@ function ShiftView(p: Props & { tab: string; setTab: (t: "sell" | "desk" | "coll
       {view === "sale" && (p.tab === "sell" || p.tab === "desk") && <SaleView key={p.tab} {...p} mode={p.tab} off={off} />}
       {view === "sale" && p.tab === "collect" && <SaleView key="collect" {...p} mode="collect" off={off} />}
       {view === "sale" && p.tab === "returns" && <ReturnView {...p} off={off} />}
+      <OfflineBar t={t} locale={locale} off={off} canManage={p.canManageOffline} err={err} screens={offScreens} place="bottom" />
     </div>
   );
 }

@@ -8,7 +8,11 @@ import { encodeQuoteQr, type QrLine, type QueuedOp, type QueuedSale } from "@/li
 import type { OfflineTill } from "./useOfflineTill";
 
 /** Status of the offline till on this device: connection, price list, sales waiting to be sent. */
-export function OfflineBar({ t, locale, off, canManage, err, screens }: { t: Dict; locale: Locale; off: OfflineTill; canManage: boolean; err: (c: string) => string; screens: { key: "sell" | "desk" | "collect"; label: string }[] }) {
+/**
+ * place "top": the connection bar, only while there is no internet, something waits to be sent or was refused.
+ * place "bottom": otherwise, the device's settings folded under a small link at the bottom of the till.
+ */
+export function OfflineBar({ t, locale, off, canManage, err, screens, place = "top" }: { t: Dict; locale: Locale; off: OfflineTill; canManage: boolean; err: (c: string) => string; screens: { key: "sell" | "desk" | "collect"; label: string }[]; place?: "top" | "bottom" }) {
   const o = t.pos.offline;
   const refused = [...off.queue.filter((x) => x.error).map((x) => ({ id: x.clientId, no: x.tempNo, total: x.total, error: x.error })),
     ...off.ops.filter((x) => x.error).map((x) => ({ id: x.clientId, no: x.kind === "drawer" ? "" : x.tempNo, total: x.label, error: x.error }))];
@@ -16,9 +20,10 @@ export function OfflineBar({ t, locale, off, canManage, err, screens }: { t: Dic
   // seconds without a connection (the switch to offline is automatic)
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (off.online) return; const id = window.setInterval(() => setNow(Date.now()), 1_000); return () => window.clearInterval(id); }, [off.online]);
-  if (!off.enabled && off.online && !waiting && !canManage) return null;
-  return (
-    <section className={`card space-y-3 p-4 ${off.online ? "" : "border-amber-300 bg-amber-50"}`} data-testid="offline-bar">
+  const quiet = off.online && !waiting && refused.length === 0;
+  if (place === "top" ? quiet : !quiet || !canManage) return null;
+  const body = (
+    <>
       <div className="flex flex-wrap items-center gap-3">
         <span className={off.online ? "badge-green" : "badge bg-amber-100 text-amber-800"} data-testid="conn">{off.online ? o.online : o.offline}</span>
         {!off.online && off.offlineSince && <span className="text-xs text-amber-800">{o.offlineFor} {Math.max(0, Math.round((now - off.offlineSince) / 1000))}{o.seconds}</span>}
@@ -65,7 +70,7 @@ export function OfflineBar({ t, locale, off, canManage, err, screens }: { t: Dic
       )}
 
       {off.sent.length > 0 && (
-        <details className="text-sm">
+        <details className="text-sm" data-testid="last-sent">
           <summary className="cursor-pointer text-gray-600">{o.lastSent} ({off.sent.length})</summary>
           <ul className="mt-2 space-y-1">
             {off.sent.slice(0, 10).map((x) => (
@@ -76,8 +81,15 @@ export function OfflineBar({ t, locale, off, canManage, err, screens }: { t: Dic
           </ul>
         </details>
       )}
-    </section>
+    </>
   );
+  if (quiet) return (
+    <details className="no-print text-sm" data-testid="offline-bar">
+      <summary className="cursor-pointer text-xs text-gray-400" data-testid="device-settings">⚙ {o.deviceSettings}</summary>
+      <div className="card mt-2 space-y-3 p-4">{body}</div>
+    </details>
+  );
+  return <section className={`card space-y-3 p-4 ${off.online ? "" : "border-amber-300 bg-amber-50"}`} data-testid="offline-bar">{body}</section>;
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
