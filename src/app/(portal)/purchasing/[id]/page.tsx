@@ -51,7 +51,7 @@ export default async function PurchasePage({ params, searchParams }: { params: P
   const hasReceipts = (rcs ?? []).length > 0;
   const china = o.kind === "china";
   const canEdit = me.perms.has("purchasing.edit") && ["draft", "ordered"].includes(status) && !hasReceipts && !china;
-  const canReceive = me.perms.has("purchasing.receive") && ["draft", "ordered", "shipped", "partial"].includes(status) && (me.locations === "all" || me.locations.includes(o.location_id));
+  const canReceive = me.perms.has("purchasing.receive") && ["draft", "ordered", "shipped", "partial"].includes(status) && (me.locations === "all" || me.locations.includes(o.location_id)) && !o.converted_to;
   const left = (ls ?? []).map((l) => ({ lineNo: l.line_no, name: nameOf(l.variant_id), sku: v(l.variant_id)?.sku ?? null, left: Number(l.qty) - Number(l.received_qty) })).filter((l) => l.left > 0);
   const hi = canReceive || me.perms.has("purchasing.approve_price") ? await higherPrices(o.id) : [];
   const needsOk = hi.length > 0 && !o.price_ok_at;
@@ -85,7 +85,9 @@ export default async function PurchasePage({ params, searchParams }: { params: P
         </div>
       </PageHeader>
       {err && <p className="alert-err mb-4">{err}</p>}
-      {sp.ok && <p className="alert-ok mb-4">{t.saved}</p>}
+      {sp.ok && <p className="alert-ok mb-4" data-testid={sp.ok === "converted" ? "po-converted" : undefined}>{sp.ok === "converted" ? t.cn.convert.done : t.saved}</p>}
+      {o.source_id && <p className="mb-4 text-sm" data-testid="po-from-china"><Link className="underline" href={`/purchasing/china/${o.source_id}`}>{t.cn.convert.from}</Link></p>}
+      {o.converted_to && <p className="alert-ok mb-4" data-testid="po-is-converted"><Link className="underline" href={`/purchasing/${o.converted_to}`}>{t.cn.convert.converted}</Link></p>}
       <div className="mb-4 grid gap-4 md:grid-cols-2">
         <section className="card">
           {row(P.supplier, sup ? <Link href={`/purchasing/suppliers/${sup.id}`} className="underline">{sup.name}</Link> : "—")}

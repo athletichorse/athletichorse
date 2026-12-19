@@ -30,7 +30,7 @@ export default async function ChinaOrderPage({ params, searchParams }: { params:
   const vids = (ls ?? []).map((l) => l.variant_id).filter(Boolean) as string[];
   const { data: vs } = vids.length ? await db().from("variant_search").select("variant_id, sku, name_en, name_ar, option1, option2, image_url").in("variant_id", vids) : { data: [] };
   const v = (vid: string | null) => vs?.find((x) => x.variant_id === vid);
-  const editable = me.perms.has("purchasing.edit") && ["draft", "ordered", "shipped"].includes(o.status) && !(count ?? 0);
+  const editable = me.perms.has("purchasing.edit") && ["draft", "ordered", "shipped"].includes(o.status) && !(count ?? 0) && !o.converted_to;
   const locations = (locs ?? []).map((l) => ({ id: l.id, name: (locale === "ar" && l.name_ar) || l.name_en }));
   const n = (x: unknown) => (x === null || x === undefined ? "" : String(Number(x)));
   return (
@@ -38,7 +38,10 @@ export default async function ChinaOrderPage({ params, searchParams }: { params:
       <PageHeader title={o.title || `${C.title} · PO-${o.po_no}`} subtitle={`PO-${o.po_no} · ${C.statuses[o.status as keyof typeof C.statuses] ?? o.status}`} t={t} filename={`china-${o.po_no}`}>
         <div className="no-print flex flex-wrap gap-2">
           <Link href="/purchasing/china" className="btn-ghost">← {C.title}</Link>
-          <Link href={`/purchasing/${o.id}`} className="btn-ghost" data-testid="cn-open-po">{C.openPo}</Link>
+          {!o.converted_to && <Link href={`/purchasing/${o.id}`} className="btn-ghost" data-testid="cn-open-po">{C.openPo}</Link>}
+          {o.converted_to
+            ? <Link href={`/purchasing/${o.converted_to}`} className="btn-ghost" data-testid="cn-converted">✓ {C.convert.converted}</Link>
+            : me.perms.has("purchasing.china_convert") && ["draft", "ordered", "shipped"].includes(o.status) && !(count ?? 0) && <Link href={`/purchasing/china/${o.id}/convert`} className="btn-primary" data-testid="cn-convert">{C.convert.button}</Link>}
           {me.perms.has("purchasing.edit") && <Link href={`/purchasing/china/new?from=${o.id}`} className="btn-ghost" data-testid="cn-reorder">↻ {C.reorder}</Link>}
         </div>
       </PageHeader>
