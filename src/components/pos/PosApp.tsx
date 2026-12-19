@@ -769,12 +769,12 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
               </div>
             ) : (
               <div className="flex gap-1.5">
-                <input className="input w-44" placeholder={t.pos.extra.searchCustomer} aria-label={t.pos.customer} value={phone} disabled={locked}
+                <input className="input w-44" placeholder={t.pos.extra.searchCustomer} aria-label={t.pos.customer} value={phone}
                   onChange={(e) => { setPhone(e.target.value); setCustNotFound(false); setCustHits(null); setAddMode(false); }}
                   onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); if (custNotFound && p.can.addCustomer) void addNewCustomer(); else if (phone.trim()) void lookCustomer(phone); }} />
                 {custNotFound && fullPhone(phone) && p.can.addCustomer
                   ? <button type="button" className="shrink-0 rounded-full border border-dashed border-[var(--brand)] px-2.5 text-xs font-semibold text-[var(--brand)]" data-testid="add-customer" onClick={() => void addNewCustomer()}>{TL.add}</button>
-                  : <button type="button" className="btn-ghost shrink-0" disabled={locked || !phone.trim()} onClick={() => void lookCustomer(phone)}>{t.pos.findCustomer}</button>}
+                  : <button type="button" className="btn-ghost shrink-0" disabled={!phone.trim()} onClick={() => void lookCustomer(phone)}>{t.pos.findCustomer}</button>}
               </div>
             )}
             {custHits && !customer && (
