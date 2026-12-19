@@ -23,6 +23,7 @@ if (await p.locator('[data-tile=sell]').count()) await p.click('[data-tile=sell]
 if (!(await p.waitForSelector('[data-testid=offline-bar]', { timeout: 20000 }).catch(() => null))) {
   console.log(`✗ offline bar does not show\npage: ${p.url()}\n${(await p.locator('body').innerText()).slice(0, 1500)}`); await b.close(); process.exit(1);
 }
+await p.evaluate(() => document.querySelectorAll('[data-testid=offline-bar] details, details[data-testid=offline-bar]').forEach((d) => { d.open = true; }));
 const box = p.locator('[data-testid=offline-bar] input[type=checkbox]').first();
 if (!(await box.isChecked())) await box.check();
 await p.waitForFunction(() => /Price list on this device: \d+ items/.test(document.body.innerText), null, { timeout: 30000 });
@@ -79,11 +80,13 @@ await ex.locator('input[inputmode=decimal]').fill('3');
 await ex.getByRole('button', { name: 'Save expense' }).click();
 await p.waitForSelector('text=/Saved on this device/');
 ok(/waiting for internet/.test(await ex.innerText()), 'expense saved offline and listed as waiting');
+await p.evaluate(() => document.querySelectorAll('[data-testid=offline-bar] details, details[data-testid=offline-bar]').forEach((d) => { d.open = true; }));
 ok(/Waiting to send: 3/.test(await p.locator('[data-testid=offline-bar]').innerText()), 'three things waiting (quotation, sale, expense)');
 
 // back online → everything is sent
 await ctx.setOffline(false);
 await p.waitForFunction(() => !/Waiting to send/.test(document.querySelector('[data-testid=offline-bar]')?.innerText ?? ''), null, { timeout: 60000 }).catch(() => {});
+await p.evaluate(() => document.querySelectorAll('[data-testid=offline-bar] details, details[data-testid=offline-bar]').forEach((d) => { d.open = true; }));
 const left = await p.locator('[data-testid=offline-bar]').innerText();
 ok(!/Waiting to send/.test(left), 'all sent when the connection is back ' + (left.match(/Not accepted.*/)?.[0] ?? ''));
 console.log(`QUOTE_TEMP=${tempNo} SALE_TEMP=${saleNo}`);

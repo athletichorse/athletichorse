@@ -834,6 +834,7 @@ const en: Dict = {
     },
     offline: {
       title: "Offline till",
+      deviceSettings: "Settings of this device",
       deviceScreen: "Opens on this device",
       screenDefault: "Default",
       enable: "Allow offline sales on this device",

@@ -831,6 +831,7 @@ const ar = {
     },
     offline: {
       title: "الكاشير بدون إنترنت",
+      deviceSettings: "إعدادات الجهاز",
       deviceScreen: "الشاشة على هذا الجهاز",
       screenDefault: "الافتراضية",
       enable: "السماح بالبيع بدون إنترنت على هذا الجهاز",

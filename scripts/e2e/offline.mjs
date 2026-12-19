@@ -36,9 +36,11 @@ const ok = (cond, msg) => { results.push(`${cond ? '✓' : '✗'} ${msg}`); cons
   if (!barShown) { console.log(`page: ${p.url()}\n${(await p.locator('body').innerText()).slice(0, 1500)}`); await b.close(); process.exit(1); }
 
   // turn on offline for this device → price list is downloaded
+  await p.evaluate(() => document.querySelectorAll('[data-testid=offline-bar] details, details[data-testid=offline-bar]').forEach((d) => { d.open = true; }));
   const box = p.locator('[data-testid=offline-bar] input[type=checkbox]');
   if (!(await box.isChecked())) await box.check();
   await p.waitForFunction(() => /Price list on this device: \d+ items/.test(document.body.innerText), null, { timeout: 30000 });
+  await p.evaluate(() => document.querySelectorAll('[data-testid=offline-bar] details, details[data-testid=offline-bar]').forEach((d) => { d.open = true; }));
   const listText = await p.locator('[data-testid=offline-bar]').innerText();
   ok(/Price list on this device: \d+ items/.test(listText), `price list saved on device (${listText.match(/\d+ items/)?.[0]})`);
 
@@ -81,6 +83,7 @@ const ok = (cond, msg) => { results.push(`${cond ? '✓' : '✗'} ${msg}`); cons
     ok(rt.includes('Temporary receipt') && rt.includes(temp) && rt.includes(total), `temporary receipt opens for printing (number, total ${total}, note)`);
     await popup.close();
   } else ok(false, 'temporary receipt window opened');
+  await p.evaluate(() => document.querySelectorAll('[data-testid=offline-bar] details, details[data-testid=offline-bar]').forEach((d) => { d.open = true; }));
   ok(/Waiting to send: 1/.test(await p.locator('[data-testid=offline-bar]').innerText()), 'queue shows 1 sale waiting');
 
   // closing the shift is blocked while a sale waits
@@ -94,14 +97,18 @@ const ok = (cond, msg) => { results.push(`${cond ? '✓' : '✗'} ${msg}`); cons
   await ctx.setOffline(false);
   await p.evaluate(() => window.dispatchEvent(new Event('online')));
   await p.waitForFunction(() => /Sent offline sales \(\d+\)/.test(document.body.innerText) && !/Waiting to send/.test(document.body.innerText), null, { timeout: 30000 }).catch(() => {});
+  await p.evaluate(() => document.querySelectorAll('[data-testid=offline-bar] details, details[data-testid=offline-bar]').forEach((d) => { d.open = true; }));
   const bar = await p.locator('[data-testid=offline-bar]').innerText();
   ok(/Sent offline sales \(\d+\)/.test(bar) && !/Waiting to send/.test(bar), 'sent automatically when the internet is back');
-  await p.locator('[data-testid=offline-bar] summary').click();
-  const link = await p.locator('[data-testid=offline-bar] details a').first().innerText();
+  await p.evaluate(() => document.querySelectorAll('[data-testid=offline-bar] details, details[data-testid=offline-bar]').forEach((d) => { d.open = true; }));
+  await p.locator('[data-testid=last-sent] summary').click();
+  await p.evaluate(() => document.querySelectorAll('[data-testid=offline-bar] details, details[data-testid=offline-bar]').forEach((d) => { d.open = true; }));
+  const link = await p.locator('[data-testid=last-sent] a').first().innerText();
   ok(/^BR0\d-\d{6}$/.test(link), `temporary number linked to the real tax invoice ${link}`);
   console.log('TEMP=' + temp + ' INV=' + link);
 
   // ---- return without internet, using the copy of recent receipts kept on this device
+  await p.evaluate(() => document.querySelectorAll('[data-testid=offline-bar] details, details[data-testid=offline-bar]').forEach((d) => { d.open = true; }));
   await p.locator('[data-testid=offline-bar]').getByRole('button', { name: 'Update price list' }).click();
   await p.waitForSelector('[data-testid=receipts-copy]', { timeout: 30000 }).catch(() => {});
   ok(await p.locator('[data-testid=receipts-copy]').isVisible(), 'recent receipts copied to this device');
@@ -138,7 +145,8 @@ const ok = (cond, msg) => { results.push(`${cond ? '✓' : '✗'} ${msg}`); cons
   await ctx.setOffline(false);
   await p.evaluate(() => window.dispatchEvent(new Event('online')));
   await p.waitForFunction(() => !/Waiting to send/.test(document.querySelector('[data-testid=offline-bar]')?.textContent ?? ''), null, { timeout: 30000 }).catch(() => {});
-  await p.evaluate(() => { const d = document.querySelector('[data-testid=offline-bar] details'); if (d) d.open = true; });
+  await p.evaluate(() => { document.querySelectorAll('[data-testid=offline-bar] details, details[data-testid=offline-bar]').forEach((d) => { d.open = true; }); });
+  await p.evaluate(() => document.querySelectorAll('[data-testid=offline-bar] details, details[data-testid=offline-bar]').forEach((d) => { d.open = true; }));
   const sentTxt = await p.locator('[data-testid=offline-bar]').innerText();
   ok(!/Waiting to send/.test(sentTxt) && /BR0\d-CN-\d{6}/.test(sentTxt), `return sent when the internet is back → credit note ${sentTxt.match(/BR0\d-CN-\d{6}/)?.[0]}`);
 
