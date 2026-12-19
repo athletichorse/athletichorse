@@ -838,7 +838,7 @@ const en: Dict = {
       deviceScreen: "Opens on this device",
       screenDefault: "Default",
       enable: "Allow offline sales on this device",
-      enableHint: "Turn on only for the shop's own tills. Sales made without internet are saved here and sent automatically when it is back.",
+      enableHint: "On by itself on every till. Sales made without internet are saved here and sent automatically when it is back. Turn it off only on a device that is not the shop's.",
       online: "Online",
       offline: "No internet — sales are saved on this device",
       priceList: "Price list on this device",
