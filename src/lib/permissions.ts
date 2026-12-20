@@ -129,6 +129,8 @@ export const PERMISSION_KEYS = [
   "audit.view",
   "reports.view",
   "login.remember_me", // may stay signed in after closing the browser
+  "local.devices", // register shop computers that keep a copy of the program (works without internet), or cancel them
+  "local.settings", // on a shop computer: when its data is updated, update now, backups
   // Manager approval (username + PIN)
   "approval.approve", // may approve others with own PIN
   "approval.discount", // discounts & price changes need approval
@@ -164,6 +166,8 @@ export const PERMISSION_GROUPS: Record<string, readonly PermissionKey[]> = {
     "upload.import",
     "audit.view",
     "login.remember_me",
+    "local.devices",
+    "local.settings",
   ],
   approval: PERMISSION_KEYS.filter((k) => k.startsWith("approval.")),
 };
@@ -193,6 +197,8 @@ const FOLLOWS: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
   "purchasing.item_links": ["purchasing.edit"],
   "purchasing.reorder": ["purchasing.edit"],
   "purchasing.china_convert": ["purchasing.edit"],
+  "local.devices": ["settings.edit"],
+  "local.settings": ["settings.edit"],
   "stock.grid": ["stock.all_locations"],
   "stock.item_activity": ["stock.view"],
   "stock.map": ["stock.receive"],

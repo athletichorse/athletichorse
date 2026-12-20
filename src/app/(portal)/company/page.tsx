@@ -13,7 +13,7 @@ import { formatDateTime } from "@/lib/time";
 const WEB_KEYS = ["shopify_push_prices", "shopify_push_stock", "web_orders_to_quotes", "shopify_location_id", "shopify_push_last_prices", "shopify_push_last_stock", "shopify_push_last_webhooks", "shopify_push_last_import"];
 
 export default async function CompanyPage({ searchParams }: { searchParams: Promise<{ err?: string; ok?: string; done?: string; n?: string }> }) {
-  await requirePermission("settings.edit");
+  const me = await requirePermission("settings.edit");
   const { t, locale } = await getDict();
   const sp = await searchParams;
   const [{ data: c }, { data: settings }, { data: locs }] = await Promise.all([
@@ -55,6 +55,7 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader title={t.company.title} t={t}>
         <Link href="/company/backup" className="btn-ghost no-print" data-testid="open-backups">{t.company.backup.open}</Link>
+        {me.perms.has("local.devices") && <Link href="/company/local" className="btn-ghost no-print" data-testid="open-local">{t.local.title}</Link>}
       </PageHeader>
       {err && <p className="alert-err">{err}</p>}
       {sp.ok && <p className="alert-ok">{t.saved}</p>}

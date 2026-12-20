@@ -12,6 +12,8 @@ export const ACTIVITY_LABELS: Record<string, { en: string; ar: string }> = {
   "cash_sheet.set_pin": { en: "Cash sheet PIN set", ar: "تعيين رمز كشف النقدية" },
   "collection.create": { en: "Courier collection added", ar: "إضافة تحصيل شركة شحن" },
   "company.update": { en: "Company details changed", ar: "تعديل بيانات الشركة" },
+  "local.device_add": { en: "Shop computer registered (copy without internet)", ar: "تسجيل كمبيوتر محل (نسخة بدون نت)" },
+  "local.device_cancel": { en: "Shop computer cancelled", ar: "إلغاء كمبيوتر محل" },
   "china.convert": { en: "China order turned into a purchase invoice", ar: "تحويل طلب صين لفاتورة مشتريات" },
     "customer.create": { en: "Customer added", ar: "إضافة عميل" },
   "customer.email": { en: "Customer name / email set at the till", ar: "تسجيل اسم / إيميل عميل من الكاشير" },

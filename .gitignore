@@ -6,3 +6,6 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 .vercel
+
+# shop-computer copy: data, secrets and backups of that computer
+/local/data/
