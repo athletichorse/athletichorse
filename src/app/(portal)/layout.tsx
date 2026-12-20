@@ -17,6 +17,8 @@ import { SideNav } from "@/components/SideNav";
 import { PageSearch, type PageEntry } from "@/components/PageSearch";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { readZoom } from "@/lib/zoom";
+import { isLocalCopy } from "@/lib/local";
+import { LocalBar } from "@/components/LocalBar";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +37,8 @@ export default async function PortalLayout({ children }: { children: React.React
   for (const s of sections) for (const x of s.tabs) if (!pages.some((e) => e.href === x.href)) pages.push({ href: x.href, label: x.label, section: s.label });
   if (settings) pages.push({ href: settings.href, label: settings.label, section: settings.label });
   pages.push({ href: "/more", label: N.more, section: N.more });
+  const local = isLocalCopy();
+  if (local && staff.perms.has("local.settings")) pages.push({ href: "/local", label: t.local.settingsTitle, section: t.local.settingsTitle });
   return (
     <div className="min-h-screen lg:flex">
       <ReloadOnStaleVersion />
@@ -52,6 +56,7 @@ export default async function PortalLayout({ children }: { children: React.React
         labels={{ home: t.menu.home, logout: t.logout, sections: t.nav.main, more: t.nav.more, back: t.nav.back, pages: t.nav.pages, search: N.search }}
         logout={logoutAction}
       />
+        {local && <LocalBar t={t} locale={locale} canSettings={staff.perms.has("local.settings")} />}
         <main className="mx-auto max-w-6xl px-4 pt-4 pb-44 sm:py-6 lg:px-8 lg:py-6">
           <Suspense fallback={null}><Breadcrumb sections={sections} label={N.where} /></Suspense>
           {/* A4 / PDF: logo and company on every printed page (not on the 80 mm receipt) */}

@@ -7,7 +7,7 @@ import { SESSION_ONLY_COOKIE, sessionOnly } from "@/lib/session-cookie";
 export async function authClient(opts: { sessionOnly?: boolean } = {}) {
   const store = await cookies();
   const temp = opts.sessionOnly ?? store.get(SESSION_ONLY_COOKIE)?.value === "1";
-  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  return createServerClient((process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)!, (process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!, {
     cookies: {
       getAll: () => store.getAll(),
       setAll: (list) => {

@@ -9,6 +9,10 @@
  *   /storage/v1/bucket[/id], /storage/v1/object/<bucket>/<path>, /storage/v1/object/public/<bucket>/<path> (kept in memory)
  * Like the real project (RLS on, no policies), only the service-role key can read data.
  *
+ * LOCAL_MODE=1 (the shop-computer copy, see local/): every change made through it is also written to
+ * local.outbox, in the same transaction, so it can be sent to the online program later; staff logins
+ * can't be created or changed here (that needs the internet).
+ *
  * Usage: DATABASE_URL=postgres://… JWT_SECRET=… PORT=54321 node scripts/e2e/fake-supabase.mjs
  *        node scripts/e2e/fake-supabase.mjs --keys   (prints anon + service keys for the secret)
  */
@@ -176,7 +180,7 @@ function pgErrToHttp(e) {
   return { status, body: { code: e.code || "PGRST000", message: e.message, details: e.detail ?? null, hint: e.hint ?? null } };
 }
 
-async function rest(req, url, body) {
+async function rest(req, url, body, cx = pool) {
   const auth = verify((req.headers.authorization || "").replace(/^Bearer /, "")) || verify(req.headers.apikey);
   if (!auth || auth.role !== "service_role") {
     // RLS on, no policies: anon/authenticated see nothing and can change nothing.
@@ -199,14 +203,14 @@ async function rest(req, url, body) {
     });
     const call = `public.${fn}(${names.map((n, i) => `${q(n)} => $${i + 1}`).join(", ")})`;
     // functions that return rows (returns table / setof) answer with an array, like PostgREST
-    const set = await pool.query("select bool_or(proretset) as s from pg_proc where proname = $1 and pronamespace = 'public'::regnamespace", [path.slice(4)]);
+    const set = await cx.query("select bool_or(proretset) as s from pg_proc where proname = $1 and pronamespace = 'public'::regnamespace", [path.slice(4)]);
     if (set.rows[0]?.s) {
       const lim = Number(url.searchParams.get("limit")), off = Number(url.searchParams.get("offset"));
       const page = `${Number.isFinite(lim) && lim > 0 ? ` limit ${Math.floor(lim)}` : ""}${off > 0 ? ` offset ${Math.floor(off)}` : ""}`;
-      const r = await pool.query(`select * from ${call}${page}`, vals);
+      const r = await cx.query(`select * from ${call}${page}`, vals);
       return { status: 200, body: r.rows };
     }
-    const r = await pool.query(`select ${call} as r`, vals);
+    const r = await cx.query(`select ${call} as r`, vals);
     return { status: 200, body: r.rows[0]?.r ?? null };
   }
 
@@ -221,10 +225,10 @@ async function rest(req, url, body) {
     const order = buildOrder(sp.get("order"));
     const limit = sp.get("limit") ? `limit ${Number(sp.get("limit"))}` : "";
     const offset = sp.get("offset") ? `offset ${Number(sp.get("offset"))}` : "";
-    const r = await pool.query(`select ${sel} from public.${q(table)} ${where} ${order} ${limit} ${offset}`, args);
+    const r = await cx.query(`select ${sel} from public.${q(table)} ${where} ${order} ${limit} ${offset}`, args);
     const headers = {};
     if (prefer.includes("count=exact")) {
-      const c = await pool.query(`select count(*)::int as n from public.${q(table)} ${where}`, args);
+      const c = await cx.query(`select count(*)::int as n from public.${q(table)} ${where}`, args);
       const from = Number(sp.get("offset") || 0);
       headers["content-range"] = `${r.rows.length ? `${from}-${from + r.rows.length - 1}` : "*"}/${c.rows[0].n}`;
     }
@@ -259,7 +263,7 @@ async function rest(req, url, body) {
         ? `on conflict (${target.map(q).join(", ")}) do nothing`
         : `on conflict (${target.map(q).join(", ")}) do update set ${updates.map((c) => `${q(c)} = excluded.${q(c)}`).join(", ")}`;
     }
-    const r = await pool.query(
+    const r = await cx.query(
       `insert into public.${q(table)} (${colList}) select ${colList} from json_populate_recordset(null::public.${q(table)}, $1) ${conflict} ${returning}`,
       [JSON.stringify(rows)]);
     return finish(r.rows);
@@ -270,17 +274,42 @@ async function rest(req, url, body) {
     const cols = Object.keys(data);
     if (!cols.length) return finish([]);
     args.push(JSON.stringify(data));
-    const r = await pool.query(
+    const r = await cx.query(
       `update public.${q(table)} set (${cols.map(q).join(", ")}) = (select ${cols.map(q).join(", ")} from json_populate_record(null::public.${q(table)}, $${args.length})) ${where} ${returning}`,
       args);
     return finish(r.rows);
   }
 
   if (req.method === "DELETE") {
-    const r = await pool.query(`delete from public.${q(table)} ${where} ${returning}`, args);
+    const r = await cx.query(`delete from public.${q(table)} ${where} ${returning}`, args);
     return finish(r.rows);
   }
   throw httpErr(405, "method not allowed");
+}
+
+/**
+ * Shop-computer copy: run the change in a transaction and, if it changed anything (a transaction id
+ * was given) and worked, keep it in local.outbox to send to the online program later.
+ */
+const LOCAL = process.env.LOCAL_MODE === "1";
+async function restLogged(req, url, body) {
+  const cx = await pool.connect();
+  try {
+    await cx.query("begin");
+    const out = await rest(req, url, body, cx);
+    const x = await cx.query("select pg_current_xact_id_if_assigned() as x");
+    if (out.status < 400 && x.rows[0].x !== null) {
+      await cx.query("insert into local.outbox (method, path, query, body, prefer, op) values ($1, $2, $3, $4, $5, $6)",
+        [req.method, url.pathname.replace(/^\/rest\/v1\//, ""), url.search, body || null, String(req.headers.prefer || "") || null, String(req.headers["x-local-op"] || "") || null]);
+    }
+    await cx.query("commit");
+    return out;
+  } catch (e) {
+    await cx.query("rollback").catch(() => {});
+    throw e;
+  } finally {
+    cx.release();
+  }
 }
 
 // ---------------------------------------------------------------- GoTrue
@@ -319,6 +348,7 @@ async function authApi(req, url, body) {
   if (p === "/logout") return { status: 204, body: undefined };
 
   if (p.startsWith("/admin/users")) {
+    if (LOCAL && req.method !== "GET") return { status: 503, body: { code: "needs_internet", msg: "needs_internet" } };
     if (!isService) return { status: 401, body: { msg: "service role required" } };
     const id = p.split("/")[3];
     if (req.method === "POST" && !id) {
@@ -398,7 +428,8 @@ const server = http.createServer((req, res) => {
       res.writeHead(out.status, { "content-type": "application/json" }); res.end(JSON.stringify(out.body)); return;
     }
     try {
-      if (url.pathname.startsWith("/rest/v1/")) out = await rest(req, url, body);
+      if (url.pathname.startsWith("/rest/v1/") && LOCAL && req.method !== "GET" && req.method !== "HEAD") out = await restLogged(req, url, body);
+      else if (url.pathname.startsWith("/rest/v1/")) out = await rest(req, url, body);
       else if (url.pathname.startsWith("/auth/v1/")) out = await authApi(req, url, body);
       else out = { status: 404, body: { msg: "not found" } };
     } catch (e) {
