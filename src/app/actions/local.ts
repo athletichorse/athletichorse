@@ -71,6 +71,12 @@ export async function localBackupNowAction() {
   done(await localCommand("/backup", { reason: "manual" }), "backup");
 }
 
+/** Switch to the new program version now (the program restarts by itself). */
+export async function localUpdateAction() {
+  await onComputer();
+  done(await localCommand("/update"), "updating");
+}
+
 export async function localRestoreAction(form: FormData) {
   await onComputer();
   if (form.get("sure") !== "1") redirect("/local?err=confirm");

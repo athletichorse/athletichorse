@@ -10,10 +10,18 @@
  *    in another folder, e.g. a USB stick, when one is set);
  *  - answers the program on 127.0.0.1 only, with a shared token.
  *
- * Env: DATABASE_URL, LOCAL_HOME (data folder), LOCAL_AGENT_PORT (3999), LOCAL_AGENT_TOKEN.
+ *  - keeps the program itself up to date (installed with the Windows installer only, LOCAL_APP_ROOT set):
+ *    checks every hour, downloads a new version in the background, and switches to it at night
+ *    (2–5 am), when the program is opened, or on "Update the program now" — never while work made
+ *    here is waiting to be sent. Switching = a backup, then current.txt, then exit code 3 (the
+ *    launcher starts the new version).
+ *
+ * Env: DATABASE_URL, LOCAL_HOME (data folder), LOCAL_AGENT_PORT (3999), LOCAL_AGENT_TOKEN, LOCAL_APP_ROOT.
  * Settings live in LOCAL_HOME/config.json: { cloudUrl, deviceKey, mode, backupDir2 }.
  */
 import http from "node:http";
+import crypto from "node:crypto";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,11 +38,15 @@ const PORT = Number(process.env.LOCAL_AGENT_PORT || 3999);
 const KEEP_DAYS = 14;
 const DUE = { auto: 5 * 60e3, daily: 24 * 3600e3, weekly: 7 * 24 * 3600e3, manual: Infinity };
 const TICK = Number(process.env.LOCAL_TICK_MS || 30e3);
+const APP_ROOT = process.env.LOCAL_APP_ROOT ? path.resolve(process.env.LOCAL_APP_ROOT) : null;
+const PROGRAM = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const STARTED = Date.now();
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return d; } };
 const writeJson = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v, null, 2)); };
 const config = () => ({ mode: "auto", backupDir2: null, ...readJson(CONFIG, {}) });
+const VERSION = readJson(path.join(PROGRAM, "version.json"), {}).version || "dev";
 let state = { lastPullAt: null, lastPullError: null, lastBackupAt: null, ...readJson(STATE, {}) };
 const save = (patch) => { state = { ...state, ...patch }; writeJson(STATE, state); };
 let online = false, busy = false;
@@ -206,6 +218,83 @@ async function restore(name) {
   }
 }
 
+// ---------------------------------------------------------------- the program's own updates
+const upd = { atStart: false, available: null, ready: null, error: null, checkedAt: null, downloading: false, applying: false };
+const appDir = (v) => path.join(APP_ROOT, "app", v);
+const safeVer = (v) => /^[0-9A-Za-z][0-9A-Za-z._-]{0,60}$/.test(String(v));
+
+async function checkUpdate() {
+  if (!APP_ROOT || !config().deviceKey || upd.downloading) return;
+  upd.downloading = true;
+  try {
+    const info = await cloud("/api/local/app");
+    upd.checkedAt = new Date().toISOString();
+    upd.error = null;
+    if (!safeVer(info.version) || info.version === VERSION) { upd.available = null; upd.ready = null; return; }
+    upd.available = info.version;
+    const dir = appDir(info.version);
+    if (fs.existsSync(path.join(dir, "version.json"))) upd.atStart ||= Date.now() - STARTED < 5 * 60e3;
+    else {
+      const parts = [];
+      for (const u of info.parts) {
+        const r = await fetch(u, { signal: AbortSignal.timeout(15 * 60e3) });
+        if (!r.ok) throw new Error(`download: HTTP ${r.status}`);
+        parts.push(Buffer.from(await r.arrayBuffer()));
+      }
+      const buf = Buffer.concat(parts);
+      if (crypto.createHash("sha256").update(buf).digest("hex") !== info.sha256) throw new Error("download: damaged file");
+      const dl = path.join(APP_ROOT, "downloads");
+      fs.mkdirSync(dl, { recursive: true });
+      const file = path.join(dl, `${info.version}.tar.gz`);
+      fs.writeFileSync(file, buf);
+      const tmp = `${dir}.tmp`;
+      fs.rmSync(tmp, { recursive: true, force: true });
+      fs.mkdirSync(tmp, { recursive: true });
+      const t = spawnSync("tar", ["-xzf", file, "-C", tmp], { encoding: "utf8" });
+      if (t.status !== 0) throw new Error(`unpack: ${t.stderr || t.error?.message || t.status}`);
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.renameSync(tmp, dir);
+      fs.rmSync(file, { force: true });
+      log("program update downloaded", info.version);
+    }
+    upd.ready = info.version;
+    // older versions are not needed (keep this one and the new one)
+    for (const v of fs.readdirSync(path.join(APP_ROOT, "app"))) if (v !== VERSION && v !== info.version) fs.rmSync(appDir(v), { recursive: true, force: true });
+  } catch (e) {
+    upd.error = e.code === "device" ? "device" : String(e.message || e).slice(0, 200);
+    if (!String(e.message).includes("no_program")) log("program update", upd.error);
+  } finally {
+    upd.downloading = false;
+  }
+}
+
+async function applyUpdate() {
+  if (!APP_ROOT || !upd.ready) return { error: "no_update" };
+  if (busy || upd.applying) return { error: "busy" };
+  if ((await pending()) > 0) return { error: "waiting_to_send" };
+  upd.applying = true;
+  try {
+    if (Number((await pool.query("select count(*)::int as n from public.profiles")).rows[0].n) > 0) await backup("before-program-update");
+    fs.writeFileSync(path.join(APP_ROOT, "current.txt"), upd.ready);
+    log("switching the program to", upd.ready);
+    setTimeout(() => process.exit(3), 500);
+    return { ok: true };
+  } catch (e) {
+    upd.applying = false;
+    return { error: "failed", detail: String(e.message || e) };
+  }
+}
+
+let lastUpdateCheck = 0;
+async function updateTick() {
+  if (!APP_ROOT || !online) return;
+  if (Date.now() - lastUpdateCheck >= 3600e3) { lastUpdateCheck = Date.now(); await checkUpdate(); }
+  if (!upd.ready || upd.applying) return;
+  const hour = new Date().getHours();
+  // right after the program is opened (if it was already downloaded: nobody is working yet), or at night
+  if (upd.atStart || (hour >= 2 && hour < 5)) await applyUpdate();
+}
+
 async function tick() {
   await checkOnline();
   const c = config();
@@ -219,6 +308,7 @@ async function tick() {
   if (online && due && !busy && c.deviceKey) await pull();
   const lastB = state.lastBackupAt ? Date.parse(state.lastBackupAt) : 0;
   if (!busy && state.lastPullAt && Date.now() - lastB >= 24 * 3600e3) await backup("daily").catch((e) => log("backup failed", e.message));
+  await updateTick().catch((e) => log("program update", e.message));
 }
 
 // ---------------------------------------------------------------- control (this computer only)
@@ -233,12 +323,17 @@ const server = http.createServer((req, res) => {
     try {
       if (req.method === "GET" && req.url === "/status") {
         const c = config();
-        return send(200, { online, mode: c.mode, busy, pending: await pending(), review: await review(), lastPullAt: state.lastPullAt, lastPullError: state.lastPullError, lastBackupAt: state.lastBackupAt, backupDir2: c.backupDir2, backups: listBackups() });
+        return send(200, { online, mode: c.mode, busy, pending: await pending(), review: await review(), lastPullAt: state.lastPullAt, lastPullError: state.lastPullError, lastBackupAt: state.lastBackupAt, backupDir2: c.backupDir2, backups: listBackups(),
+          program: { version: VERSION, canUpdate: !!APP_ROOT, available: upd.available, ready: upd.ready, downloading: upd.downloading, error: upd.error, checkedAt: upd.checkedAt } });
       }
       if (req.method === "GET" && req.url === "/review") return send(200, { items: await reviewList() });
       if (req.method !== "POST") return send(404, { error: "not_found" });
       if (req.url === "/review") return send(200, await reviewAct(String(body.uid || ""), body.action === "retry" ? "retry" : "cancel"));
       if (req.url === "/push") return send(200, await push());
+      if (req.url === "/update") {
+        if (!upd.ready) { lastUpdateCheck = Date.now(); await checkUpdate(); }
+        return send(200, upd.ready ? await applyUpdate() : { error: upd.error ? "failed" : "no_update", detail: upd.error ?? undefined });
+      }
       if (req.url === "/pull") return send(200, await pull({ force: false }));
       if (req.url === "/backup") return send(200, { ok: true, name: await backup(body.reason === "manual" ? "manual" : "daily") });
       if (req.url === "/restore") return send(200, await restore(body.name));

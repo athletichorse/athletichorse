@@ -459,6 +459,17 @@ function storageApi(req, url, raw) {
     const f = files.get(decodeURIComponent(pub[1]));
     return f ? { status: 200, raw: f.data, headers: { "content-type": f.type } } : { status: 404, body: { message: "not found" } };
   }
+  // signed links (private buckets): POST /object/sign/<bucket> {paths, expiresIn} → GET /object/sign/<bucket>/<path>?token=
+  const sign = /^\/object\/sign\/([^/]+)(?:\/(.+))?$/.exec(p);
+  if (sign && req.method === "POST" && !sign[2]) {
+    const b = JSON.parse(raw.toString() || "{}");
+    return { status: 200, body: (b.paths || []).map((x) => files.has(`${sign[1]}/${x}`) ? { path: x, signedURL: `/object/sign/${sign[1]}/${x}?token=e2e`, error: null } : { path: x, signedURL: null, error: "not found" }) };
+  }
+  const got = sign && req.method === "GET" ? `${sign[1]}/${decodeURIComponent(sign[2] || "")}` : req.method === "GET" ? /^\/object\/(?:authenticated\/)?(.+)$/.exec(p)?.[1] : null;
+  if (got) {
+    const f = files.get(decodeURIComponent(got));
+    return f ? { status: 200, raw: f.data, headers: { "content-type": f.type } } : { status: 404, body: { statusCode: "404", error: "not_found", message: "Object not found" } };
+  }
   const obj = /^\/object\/(.+)$/.exec(p);
   if (obj && (req.method === "POST" || req.method === "PUT")) {
     const key = decodeURIComponent(obj[1]);

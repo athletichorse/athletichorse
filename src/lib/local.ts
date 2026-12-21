@@ -21,6 +21,8 @@ export type LocalStatus = {
   lastBackupAt: string | null;
   backupDir2: string | null;
   backups: { name: string; size: number }[];
+  /** the program itself: its version and a newer one (installed with the Windows installer only) */
+  program?: { version: string; canUpdate: boolean; available: string | null; ready: string | null; downloading: boolean; error: string | null; checkedAt: string | null };
 };
 
 const agentUrl = () => process.env.LOCAL_AGENT_URL || "http://127.0.0.1:3999";

@@ -28,6 +28,13 @@ psql -q "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into web_orders (shopify_o
   (90002, '#E2E2', now() - interval '2 days', now(), 'paid', 'fulfilled', 'Web Buyer 2', '+966500000002', 'Jeddah', 'Makkah Region', '', 99) on conflict do nothing" >/dev/null
 psql -q "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into web_order_lines (order_id, shopify_line_id, name, sku, qty, current_qty, unit_price, line_total) select id, 'gid-e2e-1', 'Web Test Item', 'WEB-SKU-1', 2, 2, 115, 230 from web_orders where name = '#E2E1' on conflict do nothing" >/dev/null
 
+step "computer copy package (the program for the shop computer, as the Windows installer downloads it)"
+node scripts/local-bundle.mjs --out "$OUT-bundle" > "$OUT-bundle.log" 2>&1 || { tail -20 "$OUT-bundle.log"; exit 1; }
+tail -1 "$OUT-bundle.log"
+for f in server.js version.json local/start.mjs local/agent.mjs scripts/e2e/fake-supabase.mjs node_modules/pg/package.json; do
+  tar -tzf "$OUT-bundle/program.tar.gz" "./$f" >/dev/null 2>&1 || { echo "missing in the package: $f"; exit 1; }
+done
+
 step "build and start (website app looks connected, so its buttons are tested too)"
 pkill -f fake-supabase || true; pkill -f next-server || true; pkill -f "next start" || true
 (PORT=54321 nohup node scripts/e2e/fake-supabase.mjs > "$OUT-fake.log" 2>&1 &)

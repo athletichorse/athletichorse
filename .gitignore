@@ -9,3 +9,5 @@ next-env.d.ts
 
 # shop-computer copy: data, secrets and backups of that computer
 /local/data/
+/.next-local/
+/.local-bundle/

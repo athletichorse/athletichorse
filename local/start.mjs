@@ -9,7 +9,9 @@
  * Env: DATABASE_URL (this computer's Postgres), LOCAL_HOME (data folder, default local/data),
  *      first run only: LOCAL_CLOUD_URL (the online program's address) and LOCAL_DEVICE_KEY (from
  *      Company → Computer copy). Optional: LOCAL_PORT (3000), LOCAL_DB_PORT (54321), LOCAL_AGENT_PORT (3999),
- *      LOCAL_NEXT_CMD (how to start the program, e.g. "node server.js").
+ *      LOCAL_NEXT_CMD (how to start the program, e.g. "node server.js"), LOCAL_APP_ROOT (set by the
+ *      Windows launcher: where the program versions live, turns on program updates), LOCAL_OPEN_BROWSER=1.
+ * Exit code 3 = a new program version was chosen: the launcher (start.cmd) starts it.
  * Secrets made for this computer stay in LOCAL_HOME/secrets.json (never in the repo).
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -44,6 +46,11 @@ if (!config.cloudUrl || !config.deviceKey) console.warn("No online address / com
 // ---------------------------------------------------------------- 1. database structure
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
 await pool.query(`
+  do $$ begin
+    if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
+    if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
+    if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if;
+  end $$;
   create schema if not exists extensions;
   create extension if not exists pgcrypto schema extensions;
   create schema if not exists auth;
@@ -78,13 +85,22 @@ function run(name, cmd, args, env) {
   const out = fs.openSync(path.join(logs, `${name}.log`), "a");
   const p = spawn(cmd, args, { cwd: ROOT, env: { ...process.env, ...env }, stdio: ["ignore", out, out] });
   kids.push(p);
-  p.on("exit", (code) => { console.log(`${name} stopped (${code})`); if (!stopping) setTimeout(() => run(name, cmd, args, env), 3000); });
+  p.on("exit", (code) => {
+    console.log(`${name} stopped (${code})`);
+    if (name === "sync" && code === 3) return stop(3); // switching to the new program version
+    if (!stopping) setTimeout(() => run(name, cmd, args, env), 3000);
+  });
   return p;
 }
 let stopping = false;
-const stop = () => { stopping = true; for (const k of kids) k.kill(); setTimeout(() => process.exit(0), 500); };
-process.on("SIGINT", stop);
-process.on("SIGTERM", stop);
+function stop(code = 0) {
+  if (stopping) return;
+  stopping = true;
+  for (const k of kids) k.kill();
+  setTimeout(() => process.exit(code), 1500);
+}
+process.on("SIGINT", () => stop(0));
+process.on("SIGTERM", () => stop(0));
 
 const dbUrl = `http://127.0.0.1:${DB_PORT}`;
 run("database", process.execPath, [path.join(ROOT, "scripts", "e2e", "fake-supabase.mjs")], { DATABASE_URL, PORT: String(DB_PORT), JWT_SECRET: secrets.jwt, LOCAL_MODE: "1" });
@@ -101,3 +117,13 @@ if (custom) run("program", custom.split(" ")[0], custom.split(" ").slice(1), app
 else if (fs.existsSync(path.join(ROOT, "server.js"))) run("program", process.execPath, [path.join(ROOT, "server.js")], appEnv);
 else run("program", process.execPath, [path.join(ROOT, "node_modules", "next", "dist", "bin", "next"), "start", "-p", String(PORT)], appEnv);
 console.log(`The program: http://localhost:${PORT}`);
+// open the program in the browser once it answers (the Windows shortcut)
+if (process.env.LOCAL_OPEN_BROWSER === "1") {
+  const open = async (n = 0) => {
+    try { await fetch(`http://127.0.0.1:${PORT}/api/ping`, { signal: AbortSignal.timeout(2000) }); } catch { if (n < 120) setTimeout(() => open(n + 1), 1000); return; }
+    const url = `http://localhost:${PORT}`;
+    if (process.platform === "win32") spawn("cmd", ["/c", "start", "", url], { detached: true, stdio: "ignore" }).unref();
+    else spawn("xdg-open", [url], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+  };
+  open();
+}
