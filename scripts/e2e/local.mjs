@@ -15,6 +15,8 @@ const ok = (cond, msg) => { results.push(`${cond ? "✓" : "✗"} ${msg}`); cons
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const LDB = process.env.DATABASE_URL.replace(/\/[^/]+$/, "/portal_local");
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "local-copy-"));
+const APP_ROOT = path.join(HOME, "install"); // like %LOCALAPPDATA%\\ShopProgram on Windows
+fs.mkdirSync(path.join(APP_ROOT, "app"), { recursive: true });
 const psql = (db, sql) => execSync(`psql -tA "${db}" -c "${sql}"`, { encoding: "utf8" }).trim();
 let kid;
 
@@ -47,9 +49,25 @@ async function login(p, base, english = true) {
   const bad = await fetch(BASE + "/api/local/pull", { headers: { authorization: "Bearer lc_wrongwrongwrongwrongwrongwrong123" } });
   ok(bad.status === 401, "a wrong key gets no data");
 
+  // ---- the Windows installer: a small file made in the browser (address + key), which runs the installer from the site
+  //      (the key box shows only right after registering: register a second computer for this)
+  await p.fill("#ld-name", "E2E installer test");
+  await p.click("[data-testid=ld-add]");
+  await p.locator("[data-testid=ld-installer]").waitFor({ timeout: 20000 }).catch(() => {});
+  const [file] = await Promise.all([p.waitForEvent("download", { timeout: 15000 }).catch(() => null), p.click("[data-testid=ld-installer]").catch(() => {})]);
+  const keyB = (await p.locator("[data-testid=ld-key]").innerText().catch(() => "")).trim();
+  const cmd = file ? fs.readFileSync(await file.path(), "utf8") : "";
+  ok(/\.cmd$/.test(file?.suggestedFilename() ?? "") && cmd.includes(`LC_KEY=${keyB}`) && cmd.includes(`LC_URL=${address}`) && cmd.includes("/api/local/install"), "the Windows installer file has this computer's key and the site address");
+  const ps = await fetch(BASE + "/api/local/install").then((r) => r.text());
+  const launcher = await fetch(BASE + "/api/local/install?file=start.cmd").then((r) => r.text());
+  ok(/initdb\.exe/.test(ps) && /\/api\/local\/app/.test(ps) && !/lc_[A-Za-z0-9_-]{30,}/.test(ps) && /current\.txt/.test(launcher) && /ERRORLEVEL%==3/.test(launcher), "the installer and the launcher are served (no key inside)");
+  const noKey = await fetch(BASE + "/api/local/app");
+  const noProgram = await fetch(BASE + "/api/local/app", { headers: { authorization: `Bearer ${keyB}` } });
+  ok(noKey.status === 401 && noProgram.status === 404, "program download: refused without a key; nothing to download before a build is uploaded");
+
   // ---- the computer: its own database, downloads the data with the key
   execSync(`su postgres -c "dropdb --if-exists portal_local; createdb -O $(echo '${LDB}' | sed -E 's#postgres://([^:]+):.*#\\1#') portal_local"`);
-  const env = { ...process.env, DATABASE_URL: LDB, LOCAL_HOME: HOME, LOCAL_PORT: "3205", LOCAL_DB_PORT: "54331", LOCAL_AGENT_PORT: "3999", LOCAL_CLOUD_URL: BASE, LOCAL_DEVICE_KEY: key, LOCAL_TICK_MS: "3000" };
+  const env = { ...process.env, DATABASE_URL: LDB, LOCAL_HOME: HOME, LOCAL_PORT: "3205", LOCAL_DB_PORT: "54331", LOCAL_AGENT_PORT: "3999", LOCAL_CLOUD_URL: BASE, LOCAL_DEVICE_KEY: key, LOCAL_TICK_MS: "3000", LOCAL_APP_ROOT: APP_ROOT };
   for (const k of ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"]) delete env[k];
   kid = spawn(process.execPath, ["local/start.mjs"], { env, stdio: ["ignore", fs.openSync(path.join(HOME, "start.log"), "a"), fs.openSync(path.join(HOME, "start.log"), "a")] });
   let up = false;
@@ -132,6 +150,36 @@ async function login(p, base, english = true) {
     const same = () => ["invoices", "stock_docs", "quotations"].every((tb) => psql(LDB, `select count(*) from ${tb}`) === psql(process.env.DATABASE_URL, `select count(*) from ${tb}`));
     const synced = await until(() => psql(LDB, "select count(*) from local.outbox where status <> 'sent' and status <> 'cancelled'") === "0" && same(), 120000);
     ok(synced, `sales, returns, slips and stock documents made on the computer all reached the online program (${psql(process.env.DATABASE_URL, "select count(*) from invoices")} invoices on both)`);
+  }
+
+  // ---- the program's own update: a new version is uploaded online → "Update the program now" downloads it,
+  //      checks it, switches to it and restarts (exit code 3 = the launcher starts the new version)
+  {
+    const v = "29991231-2359-e2etest";
+    const src = fs.mkdtempSync(path.join(os.tmpdir(), "local-program-"));
+    fs.mkdirSync(path.join(src, "local"));
+    fs.writeFileSync(path.join(src, "version.json"), JSON.stringify({ version: v }));
+    fs.writeFileSync(path.join(src, "local", "start.mjs"), "console.log('new version')\n");
+    const tgz = path.join(src, "..", `${path.basename(src)}.tar.gz`);
+    execSync(`tar -czf "${tgz}" -C "${src}" .`);
+    const buf = fs.readFileSync(tgz);
+    const store = process.env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, "") + "/storage/v1/object/local-app/";
+    const h = { authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, apikey: process.env.SUPABASE_SERVICE_ROLE_KEY };
+    await fetch(store + `${v}/part-00`, { method: "POST", headers: { ...h, "content-type": "application/octet-stream" }, body: buf });
+    await fetch(store + "latest.json", { method: "POST", headers: { ...h, "content-type": "application/json" }, body: JSON.stringify({ version: v, size: buf.length, sha256: (await import("node:crypto")).createHash("sha256").update(buf).digest("hex"), parts: ["part-00"] }) });
+    const info = await fetch(BASE + "/api/local/app", { headers: { authorization: `Bearer ${key}` } }).then((r) => r.json()).catch(() => ({}));
+    ok(info.version === v && info.parts?.length === 1 && info.tools?.node?.url && info.tools?.pg?.url, "online: the computer is told the new version, with download links and the installer tools");
+    const exited = new Promise((r) => kid.once("exit", (code) => r(code)));
+    await p.goto(LOCAL + "/local", { waitUntil: "networkidle" });
+    ok((await p.locator("[data-testid=local-version]").innerText().catch(() => "")) === "dev", "the settings page shows the program version");
+    const was = p.url();
+    await Promise.all([p.waitForURL((u) => u.href !== was && /ok=updating|err=/.test(u.href), { timeout: 120000 }), p.getByRole("button", { name: "Update the program now" }).click()]).catch(() => {});
+    ok(/ok=updating/.test(p.url()), `update the program now: accepted ${p.url().split("?")[1] ?? ""}`);
+    const code = await Promise.race([exited, sleep(30000).then(() => "still running")]);
+    const cur = fs.existsSync(path.join(APP_ROOT, "current.txt")) ? fs.readFileSync(path.join(APP_ROOT, "current.txt"), "utf8") : "";
+    ok(code === 3 && cur === v && fs.existsSync(path.join(APP_ROOT, "app", v, "local", "start.mjs")) && fs.readdirSync(path.join(HOME, "backups")).some((n) => n.includes("before-program-update")),
+      `the new version was downloaded, checked and chosen; a backup was made first; the program restarted for it (exit ${code})`);
+    kid = null;
   }
 
   // ---- online: cancel the computer → its key stops working

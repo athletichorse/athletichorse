@@ -28,7 +28,7 @@ export default async function LocalDevicesPage({ searchParams }: { searchParams:
       </PageHeader>
       {sp.err && <p className="alert-err mb-4">{(L.errors as Record<string, string>)[sp.err] ?? sp.err}</p>}
       {sp.ok && <p className="alert-ok mb-4">{t.saved}</p>}
-      <LocalDeviceAdd address={address} L={{ name: L.name, namePh: L.namePh, add: L.add, keyTitle: L.keyTitle, keyHint: L.keyHint, address: L.address, err: L.errors.failed }} />
+      <LocalDeviceAdd address={address} L={{ name: L.name, namePh: L.namePh, add: L.add, keyTitle: L.keyTitle, keyHint: L.keyHint, address: L.address, err: L.errors.failed, installer: L.installer, installerHint: L.installerHint }} />
       <section className="card overflow-hidden p-0">
         {(devs ?? []).length === 0 ? <p className="p-4 text-sm text-gray-500">{L.none}</p> : (
           <div className="overflow-x-auto"><table className="table" data-testid="ld-table">

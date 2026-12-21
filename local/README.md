@@ -43,6 +43,27 @@ It keeps working when the internet is down.
 - Online-only work (staff logins, photos) answers "needs internet".
 - Backups: one a day, one before every download, one before every restore. The last 14 days are kept, plus a copy in the second folder when one is set.
 
+## Windows install and program updates (phase 3)
+
+- **Package:** `scripts/local-bundle.mjs` builds the program a second time as a self-contained program (`BUILD_STANDALONE=1` → `.next-local`, placeholder settings, the online build is untouched).
+  - It adds `local/*.mjs`, the local database service, `supabase/migrations` and `pg`, then makes `program.tar.gz` in parts under 40 MB, plus `latest.json` (version, sha256).
+  - On Vercel, production builds run it from `vercel-build` with `--upload`. It puts the parts in the private storage bucket `local-app` and then `latest.json`, and keeps 3 versions. A problem there never stops the website going live.
+- **Online:**
+  - `GET /api/local/app` (computer key) returns the latest version, one-hour download links and the tools (Node.js, PostgreSQL from `@embedded-postgres/windows-x64`, the VC++ runtime). The tools are listed in `src/lib/local-app.ts`.
+  - `GET /api/local/install` serves the installer (PowerShell). `?file=start.cmd` serves the launcher. Neither has a key inside.
+- **Installer:** right after registering a computer, **Download the Windows installer** makes `install-shop-program.cmd` in the browser, with the site address and the key inside.
+  - Double-click it on the shop computer. It installs into `%LOCALAPPDATA%\ShopProgram`, needs no admin (except the VC++ runtime, if missing) and is safe to run again:
+    - `node\`, `pgsql\`, `pgdata\` (port 54329, this computer only)
+    - `app\<version>\`, `current.txt`, `data\` (config, backups, logs)
+    - `start.cmd`
+  - It adds desktop and Startup shortcuts, "Shop Program".
+- **Launcher (`start.cmd`):** starts the database and the program in `current.txt`, and opens the browser. Exit code 3 means start again with the new version. If the program is already running, it only opens the browser.
+- **Updates:** the sync program checks every hour.
+  - It downloads a new version in the background, checks its sha256 and unpacks it.
+  - It switches to it at 2–5 am, when the program is opened (if already downloaded), or on **Update the program now** (`/local`).
+  - It never switches while work is waiting to be sent. It makes a backup first.
+  - New database files run on the next start.
+
 ## Run it (development)
 
 ```

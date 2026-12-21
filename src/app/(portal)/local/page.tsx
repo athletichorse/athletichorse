@@ -4,7 +4,7 @@ import { getDict } from "@/lib/locale";
 import { PageHeader } from "@/components/PageHeader";
 import { PendingButton } from "@/components/PendingButton";
 import { isLocalCopy, localStatus, LOCAL_MODES } from "@/lib/local";
-import { localBackupNowAction, localModeAction, localPullNowAction, localRestoreAction } from "@/app/actions/local";
+import { localBackupNowAction, localModeAction, localPullNowAction, localRestoreAction, localUpdateAction } from "@/app/actions/local";
 import { formatDateTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -18,8 +18,9 @@ export default async function LocalSettingsPage({ searchParams }: { searchParams
   const sp = await searchParams;
   const st = await localStatus();
   const when = (d: string | null | undefined) => (d ? formatDateTime(new Date(d), locale) : L.never);
-  const okMsg = sp.ok === "pulled" ? L.pulled : sp.ok === "backup" ? L.backupMade : sp.ok === "restored" ? L.restored : sp.ok ? t.saved : null;
+  const okMsg = sp.ok === "pulled" ? L.pulled : sp.ok === "backup" ? L.backupMade : sp.ok === "restored" ? L.restored : sp.ok === "updating" ? L.programUpdating : sp.ok ? t.saved : null;
   const err = sp.err ? `${sp.err === "no_agent" ? L.noAgent : (L.errors as Record<string, string>)[sp.err] ?? L.errors.failed}${sp.d ? ` ${sp.d}` : ""}` : null;
+  const pr = st?.program;
   const kb = (n: number) => `${Math.max(1, Math.round(n / 1024)).toLocaleString("en-US")} KB`;
   return (
     <>
@@ -55,6 +56,21 @@ export default async function LocalSettingsPage({ searchParams }: { searchParams
               </form>
             </section>
           </div>
+          {pr && (
+            <section className="card mb-4" data-testid="local-program">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-semibold">{L.program}</h2>
+                  <p className="text-sm">{L.programVersion}: <b dir="ltr" data-testid="local-version">{pr.version}</b></p>
+                  <p className="hint mt-1">
+                    {!pr.canUpdate ? L.programDev : pr.ready ? L.programReady.replace("{v}", pr.ready) : pr.downloading || pr.available ? L.programDownloading : L.programLatest}
+                  </p>
+                  {pr.canUpdate && <p className="hint">{L.programAuto}</p>}
+                </div>
+                {pr.canUpdate && <form action={localUpdateAction}><PendingButton label={L.programUpdate} pendingLabel="…" /></form>}
+              </div>
+            </section>
+          )}
           <section className="card overflow-hidden p-0">
             <div className="flex flex-wrap items-center gap-3 p-4">
               <div className="min-w-0 flex-1"><h2 className="font-semibold">{L.backups}</h2><p className="hint">{L.backupsHint}</p></div>
