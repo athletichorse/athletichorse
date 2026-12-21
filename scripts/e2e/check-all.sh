@@ -48,7 +48,7 @@ run offline env BASE=$BASE node scripts/e2e/offline.mjs "$SKU"
 run offline2 env BASE=$BASE SKU="$SKU" CUSTOMER="Test Customer" node scripts/e2e/offline2.mjs
 run offline3 env BASE=$BASE SKU="$SKU" node scripts/e2e/offline3.mjs
 # the shop-computer copy: registered online, downloads the data, same login and pages, backups
-run local env BASE=$BASE node scripts/e2e/local.mjs
+run local env BASE=$BASE SKU="$SKU" node scripts/e2e/local.mjs
 # the 4 views side by side (one view alone takes ~25 min)
 step "audit (4 views side by side)"
 PIDS=""

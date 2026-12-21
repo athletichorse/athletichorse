@@ -2,6 +2,8 @@
 /**
  * Shop-computer copy — the sync program. Runs beside the program on the shop computer:
  *  - checks every 30 seconds whether the internet (the online program) can be reached;
+ *  - sends the work done on this computer to the online program as soon as it can (in order, each piece
+ *    once only); what the server refuses goes to "needs review" with the reason;
  *  - downloads the data when it is due (every 5 minutes / daily / weekly / only by hand), but never
  *    while work made on this computer is still waiting to be sent (it would be wiped);
  *  - keeps backups: one a day, one before every data download, the last 14 days (and a second copy
@@ -17,6 +19,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { dumpCopy, loadCopy, readCopyFile, writeCopyFile } from "./data-copy.mjs";
+import { describe, groupOps, mapIds, swapIds } from "./sync-core.mjs";
 
 const HOME = path.resolve(process.env.LOCAL_HOME || path.join(path.dirname(fileURLToPath(import.meta.url)), "data"));
 const CONFIG = path.join(HOME, "config.json");
@@ -46,6 +49,17 @@ async function cloud(p, timeout = 60e3) {
   return body;
 }
 
+async function cloudPost(p, body, timeout = 120e3) {
+  const c = config();
+  const r = await fetch(`${String(c.cloudUrl).replace(/\/$/, "")}${p}`, {
+    method: "POST", headers: { authorization: `Bearer ${c.deviceKey}`, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout),
+  });
+  const out = await r.json().catch(() => ({}));
+  if (r.status === 401) throw Object.assign(new Error("device"), { code: "device" });
+  if (!r.ok) throw new Error(out.detail || out.error || `HTTP ${r.status}`);
+  return out;
+}
+
 async function checkOnline() {
   try {
     const r = await fetch(`${String(config().cloudUrl).replace(/\/$/, "")}/api/ping`, { signal: AbortSignal.timeout(5000), cache: "no-store" });
@@ -54,6 +68,7 @@ async function checkOnline() {
   return online;
 }
 
+const review = async () => Number((await pool.query("select count(*)::int as n from local.outbox where status in ('failed', 'skipped')")).rows[0].n);
 const pending = async () => Number((await pool.query("select count(*)::int as n from local.outbox where status = 'pending'")).rows[0].n);
 
 // ---------------------------------------------------------------- backups
@@ -84,19 +99,85 @@ async function backup(reason = "daily") {
   return name;
 }
 
+// ---------------------------------------------------------------- send the work done here
+let sending = false;
+async function push() {
+  if (sending || !config().deviceKey) return { ok: true, sent: 0 };
+  sending = true;
+  let sent = 0, refused = 0;
+  try {
+    const map = new Map((await pool.query("select local_id::text as l, cloud_id::text as c from local.idmap")).rows.map((r) => [r.l, r.c]));
+    const rows = (await pool.query("select * from local.outbox where status = 'pending' order by id limit 500")).rows;
+    for (const group of groupOps(rows)) {
+      const ops = group.map((r) => ({ uid: r.uid, method: r.method, path: swapIds(r.path, map), query: swapIds(r.query, map), body: swapIds(r.body, map), prefer: r.prefer }));
+      const res = await cloudPost("/api/local/push", { ops });
+      for (const r of group) {
+        const x = (res.results || []).find((y) => y.uid === r.uid);
+        if (!x) continue;
+        if (x.ok) {
+          let local = null;
+          try { local = r.result ? JSON.parse(r.result) : null; } catch { /* not JSON */ }
+          const found = mapIds(local, x.result);
+          for (const [l, c] of found) { map.set(l, c); await pool.query("insert into local.idmap (local_id, cloud_id) values ($1, $2) on conflict (local_id) do update set cloud_id = excluded.cloud_id", [l, c]); }
+          await pool.query("update local.outbox set status = 'sent', sent_at = now(), error = null, tries = tries + 1 where id = $1", [r.id]);
+          sent++;
+        } else {
+          await pool.query("update local.outbox set status = $2, error = $3, tries = tries + 1 where id = $1", [r.id, x.skipped ? "skipped" : "failed", x.error ?? null]);
+          if (!x.skipped) log("refused", r.method, r.path, x.error);
+          refused++;
+        }
+      }
+    }
+    if (sent || refused) log("sent", sent, "needs review", refused);
+    return { ok: true, sent, refused };
+  } catch (e) {
+    log("send failed", e.message);
+    return { error: e.code === "device" ? "device" : "failed", detail: e.code === "device" ? undefined : String(e.message || e) };
+  } finally {
+    sending = false;
+  }
+}
+
+/** The work the server refused (and the rest of those button presses), for the review page. */
+async function reviewList() {
+  const rows = (await pool.query("select id, uid::text, at, method, path, body, op, status, error from local.outbox where status in ('failed', 'skipped') order by id")).rows;
+  return groupOps(rows).map((g) => ({
+    uid: g[0].uid, at: g[0].at, ...describe(g),
+    error: g.find((r) => r.status === "failed")?.error ?? null, count: g.length,
+  }));
+}
+async function reviewAct(uid, action) {
+  const row = (await pool.query("select op, id from local.outbox where uid = $1 and status in ('failed', 'skipped')", [uid])).rows[0];
+  if (!row) return { error: "bad_file" };
+  const where = row.op ? "op = $1 and status in ('failed', 'skipped')" : "id = $1 and status in ('failed', 'skipped')";
+  const arg = [row.op ?? row.id];
+  // "send again" puts the piece back at the end of the line; "cancel" drops it (it stays on record as cancelled)
+  if (action === "retry") {
+    const ids = (await pool.query(`select id from local.outbox where ${where} order by id`, arg)).rows;
+    for (const r of ids) await pool.query("update local.outbox set status = 'pending', error = null, id = nextval(pg_get_serial_sequence('local.outbox', 'id')) where id = $1", [r.id]);
+  } else await pool.query(`update local.outbox set status = 'cancelled' where ${where}`, arg);
+  if (action === "retry" && online) await push();
+  return { ok: true };
+}
+
 // ---------------------------------------------------------------- download the data
 async function pull({ force = false } = {}) {
   if (busy) return { error: "busy" };
   busy = true;
   try {
     if (!(await checkOnline())) return { error: "offline" };
+    if ((await pending()) > 0) await push();
     if (!force && (await pending()) > 0) { save({ lastPullError: "waiting_to_send" }); return { error: "waiting_to_send" }; }
+    const started = new Date().toISOString(); // (this computer's clock, like the id list)
     const man = await cloud("/api/local/pull");
     const tables = {};
     for (const t of man.tables) tables[t] = (await cloud(`/api/local/pull?table=${encodeURIComponent(t)}`, 120e3)).rows;
     const hasData = Number((await pool.query("select count(*)::int as n from public.profiles")).rows[0].n) > 0;
     if (hasData) await backup("before-update");
-    const r = await loadCopy(pool, { tables, users: man.users });
+    const r = await loadCopy(pool, { tables, users: man.users, sequences: man.sequences });
+    // the data here now has the online ids: a screen opened before the download still works (its old ids are swapped)
+    await pool.query("update local.idmap set active = true where created_at <= $1", [started]);
+    await pool.query("delete from local.idmap where active and created_at < now() - interval '7 days'");
     save({ lastPullAt: new Date().toISOString(), lastPullError: null });
     log("data downloaded", r);
     return { ok: true, ...r };
@@ -128,6 +209,11 @@ async function restore(name) {
 async function tick() {
   await checkOnline();
   const c = config();
+  if (online && (await pending()) > 0) {
+    const r = await push();
+    // what was sent now has its real numbers online: bring them here straight away
+    if (r.ok && r.sent > 0 && (await pending()) === 0 && !busy) { await pull(); return; }
+  }
   const last = state.lastPullAt ? Date.parse(state.lastPullAt) : 0;
   const due = !state.lastPullAt || Date.now() - last >= (DUE[c.mode] ?? DUE.auto);
   if (online && due && !busy && c.deviceKey) await pull();
@@ -147,9 +233,12 @@ const server = http.createServer((req, res) => {
     try {
       if (req.method === "GET" && req.url === "/status") {
         const c = config();
-        return send(200, { online, mode: c.mode, busy, pending: await pending(), lastPullAt: state.lastPullAt, lastPullError: state.lastPullError, lastBackupAt: state.lastBackupAt, backupDir2: c.backupDir2, backups: listBackups() });
+        return send(200, { online, mode: c.mode, busy, pending: await pending(), review: await review(), lastPullAt: state.lastPullAt, lastPullError: state.lastPullError, lastBackupAt: state.lastBackupAt, backupDir2: c.backupDir2, backups: listBackups() });
       }
+      if (req.method === "GET" && req.url === "/review") return send(200, { items: await reviewList() });
       if (req.method !== "POST") return send(404, { error: "not_found" });
+      if (req.url === "/review") return send(200, await reviewAct(String(body.uid || ""), body.action === "retry" ? "retry" : "cancel"));
+      if (req.url === "/push") return send(200, await push());
       if (req.url === "/pull") return send(200, await pull({ force: false }));
       if (req.url === "/backup") return send(200, { ok: true, name: await backup(body.reason === "manual" ? "manual" : "daily") });
       if (req.url === "/restore") return send(200, await restore(body.name));

@@ -1225,6 +1225,13 @@ const en: Dict = {
     backupDir2: "Also copy to a USB stick or another drive (optional)", backupDir2Ph: "e.g. D:\\Backup",
     file: "File", size: "Size",
     noAgent: "The sync program is not running on this computer. Close the program and open it again.",
+    review: {
+      title: "Needs review", count: "Needs review: {n}",
+      hint: "Work done on this computer that the server refused (e.g. the stock changed online). Everything else was sent.",
+      none: "Nothing needs review.", when: "Done at", what: "What", why: "Reason", parts: "{n} requests",
+      retry: "Send again", cancel: "Cancel", cancelSure: "Sure: this will not be sent",
+      retried: "Put back in line, it will be sent.", cancelled: "Cancelled.",
+    },
     errors: { waiting_to_send: "Some work has not been sent to the server yet, so data is not downloaded now (it would wipe it).", device: "This computer was cancelled in the online program, or its key is wrong.", offline: "No internet right now.", busy: "An update is running, wait a moment.", failed: "The update failed:", bad_dir: "That folder does not exist on this computer.", bad_file: "That copy does not exist.", confirm: "Tick “Sure” first.", needs_internet: "This needs the internet. Do it when it is back." },
   },
   perms: {

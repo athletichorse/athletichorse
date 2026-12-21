@@ -15,6 +15,7 @@ export async function LocalBar({ t, locale, canSettings }: { t: Dict; locale: "a
     <div className="no-print border-b border-gray-200 bg-white" data-testid="local-bar">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-1.5 text-xs lg:px-8">
         {pill}
+        {st && st.review > 0 && <Link href="/local/review" className="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800" data-testid="local-review-link">⚠ {L.review.count.replace("{n}", String(st.review))}</Link>}
         <span className="text-gray-500">{L.lastPullAt}: <span data-testid="local-last-pull">{last}</span></span>
         {canSettings && <Link href="/local" className="ms-auto underline" data-testid="local-settings-link">⚙ {L.settingsTitle}</Link>}
       </div>

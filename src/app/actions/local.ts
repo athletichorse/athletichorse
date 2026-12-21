@@ -76,3 +76,11 @@ export async function localRestoreAction(form: FormData) {
   if (form.get("sure") !== "1") redirect("/local?err=confirm");
   done(await localCommand("/restore", { name: String(form.get("name") ?? "") }), "restored");
 }
+
+/** Needs review: send a refused piece of work again, or cancel it. */
+export async function localReviewAction(form: FormData) {
+  await onComputer();
+  const r = await localCommand("/review", { uid: String(form.get("uid") ?? ""), action: form.get("do") === "retry" ? "retry" : "cancel" });
+  revalidatePath("/", "layout");
+  redirect(r.ok ? `/local/review?ok=${form.get("do") === "retry" ? "retry" : "cancel"}` : `/local/review?err=${encodeURIComponent(r.error ?? "failed")}`);
+}

@@ -61,6 +61,12 @@ export async function loadCopy(pool, copy) {
       if (!s || SKIP.has(t)) continue;
       await cx.query(`select setval($1, coalesce((select max(${q(col)}) from public.${q(t)}), 0) + 1, false)`, [s]);
     }
+    // counters used inside the database's own functions (invoice counters…): carry on from where the copy stands
+    for (const x of Array.isArray(copy.sequences) ? copy.sequences : []) {
+      if (!/^public\.[a-z_][a-z0-9_]*$/.test(String(x.name)) || x.value == null) continue;
+      const ok = await cx.query("select to_regclass($1) is not null as ok", [x.name]);
+      if (ok.rows[0].ok) await cx.query("select setval($1::text::regclass, greatest($2::bigint, (select last_value from pg_sequences where schemaname || '.' || sequencename = $1::text)), true)", [x.name, String(x.value)]);
+    }
     await cx.query("commit");
     return { tables: have.length, rows };
   } catch (e) {
@@ -80,7 +86,8 @@ export async function dumpCopy(pool) {
   }
   const users = (await pool.query(`select coalesce(jsonb_agg(jsonb_build_object('id', id, 'email', email, 'encrypted_password', encrypted_password, 'created_at', created_at)), '[]'::jsonb) as v from auth.users`)).rows[0].v;
   const outbox = (await pool.query(`select coalesce(jsonb_agg(x order by id), '[]'::jsonb) as v from local.outbox x`)).rows[0].v;
-  return { kind: "portal-backup", version: 1, created_at: new Date().toISOString(), tables, users, outbox };
+  const sequences = (await pool.query(`select coalesce(jsonb_agg(jsonb_build_object('name', schemaname || '.' || sequencename, 'value', last_value)), '[]'::jsonb) as v from pg_sequences where schemaname = 'public'`)).rows[0].v;
+  return { kind: "portal-backup", version: 1, created_at: new Date().toISOString(), tables, users, outbox, sequences };
 }
 
 export const writeCopyFile = (file, copy) => {

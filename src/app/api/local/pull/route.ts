@@ -9,7 +9,7 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, { status, 
 
 /**
  * Data for a registered shop computer.
- *   GET /api/local/pull            → the list of tables and the staff logins (email + password hash)
+ *   GET /api/local/pull            → the list of tables, the staff logins (email + password hash) and where the number counters stand
  *   GET /api/local/pull?table=name → all rows of one table
  * The computer asks for one table at a time, so no answer gets too big.
  */
@@ -23,11 +23,11 @@ export async function GET(req: Request) {
     if (error) return json({ error: error.message }, 400);
     return json({ table, rows: data ?? [] });
   }
-  const [{ data: names, error }, { data: users, error: ue }] = await Promise.all([db().rpc("backup_tables"), db().rpc("local_auth_users")]);
-  if (error || ue) return json({ error: (error ?? ue)!.message }, 500);
+  const [{ data: names, error }, { data: users, error: ue }, { data: sequences, error: se }] = await Promise.all([db().rpc("backup_tables"), db().rpc("local_auth_users"), db().rpc("local_sequences")]);
+  if (error || ue || se) return json({ error: (error ?? ue ?? se)!.message }, 500);
   const tables = ((names ?? []) as unknown[])
     .map((n) => (typeof n === "string" ? n : String(Object.values(n as Record<string, unknown>)[0] ?? "")))
     .filter((n) => n && !LOCAL_SKIP_TABLES.has(n));
   await db().from("local_devices").update({ last_pull_at: new Date().toISOString() }).eq("id", dev.id);
-  return json({ kind: "portal-local", created_at: new Date().toISOString(), tables, users: users ?? [] });
+  return json({ kind: "portal-local", created_at: new Date().toISOString(), tables, users: users ?? [], sequences: sequences ?? [] });
 }
