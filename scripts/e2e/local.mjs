@@ -49,7 +49,7 @@ async function login(p, base, english = true) {
 
   // ---- the computer: its own database, downloads the data with the key
   execSync(`su postgres -c "dropdb --if-exists portal_local; createdb -O $(echo '${LDB}' | sed -E 's#postgres://([^:]+):.*#\\1#') portal_local"`);
-  const env = { ...process.env, DATABASE_URL: LDB, LOCAL_HOME: HOME, LOCAL_PORT: "3205", LOCAL_DB_PORT: "54331", LOCAL_AGENT_PORT: "3999", LOCAL_CLOUD_URL: BASE, LOCAL_DEVICE_KEY: key };
+  const env = { ...process.env, DATABASE_URL: LDB, LOCAL_HOME: HOME, LOCAL_PORT: "3205", LOCAL_DB_PORT: "54331", LOCAL_AGENT_PORT: "3999", LOCAL_CLOUD_URL: BASE, LOCAL_DEVICE_KEY: key, LOCAL_TICK_MS: "3000" };
   for (const k of ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"]) delete env[k];
   kid = spawn(process.execPath, ["local/start.mjs"], { env, stdio: ["ignore", fs.openSync(path.join(HOME, "start.log"), "a"), fs.openSync(path.join(HOME, "start.log"), "a")] });
   let up = false;
@@ -81,15 +81,37 @@ async function login(p, base, english = true) {
   await Promise.all([p.waitForURL(/ok=pulled|err=/, { timeout: 120000 }), p.getByRole("button", { name: "Update data now" }).click()]).catch(() => {});
   ok(/ok=pulled/.test(p.url()), "update data now: downloaded again");
 
-  // ---- a change on the computer waits to be sent; the next download does not wipe it
+  // ---- a change on the computer is sent online by itself, then the data comes back down
+  const until = async (fn, ms = 60000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await sleep(1500); } return false; };
   await p.goto(LOCAL + "/company", { waitUntil: "networkidle" });
   await p.fill("#cr_number", "7000000009");
   await Promise.all([p.waitForURL(/ok=|err=/, { timeout: 20000 }), p.locator("form:has(#cr_number) button[type=submit], form:has(#cr_number) button").first().click()]).catch(() => {});
-  ok(psql(LDB, "select count(*) from local.outbox where status = 'pending'") !== "0", "the change on the computer is kept to send later");
-  ok(/Waiting to send: \d/.test(await p.locator("[data-testid=local-bar]").innerText()), "the top line shows what waits to be sent");
+  ok(psql(LDB, "select count(*) from local.outbox") !== "0", "the change on the computer is kept to send");
+  const sentOk = await until(() => psql(LDB, "select count(*) from local.outbox where status = 'pending'") === "0" && psql(process.env.DATABASE_URL, "select cr_number from company") === "7000000009");
+  ok(sentOk, "sent online by itself: the online program has the change");
+  ok(await until(() => psql(LDB, "select cr_number from company") === "7000000009" && psql(LDB, "select count(*) from local.idmap") === "0"), "after sending, the data came back down and the change is still there");
+
+  // ---- the server refuses one piece of work → needs review; send again / cancel
+  const jwt = JSON.parse(fs.readFileSync(path.join(HOME, "secrets.json"), "utf8")).jwt;
+  const svc = JSON.parse(execSync("node scripts/e2e/fake-supabase.mjs --keys", { env: { ...process.env, JWT_SECRET: jwt }, encoding: "utf8" })).service;
+  const localWrite = (k) => fetch("http://127.0.0.1:54331/rest/v1/settings", { method: "POST", headers: { apikey: svc, authorization: `Bearer ${svc}`, "content-type": "application/json" }, body: JSON.stringify({ key: k, value: "from the computer" }) });
+  psql(process.env.DATABASE_URL, "insert into settings (key, value) values ('e2e_clash_a', '\\\"online\\\"'), ('e2e_clash_b', '\\\"online\\\"') on conflict do nothing");
+  await localWrite("e2e_clash_a");
+  ok(await until(() => psql(LDB, "select count(*) from local.outbox where status = 'failed'") === "1"), "a piece the server refuses is not lost: it waits for review");
+  await p.goto(LOCAL + "/", { waitUntil: "networkidle" });
+  await p.click("[data-testid=local-review-link]").catch(() => {});
+  await p.waitForURL(/\/local\/review/, { timeout: 20000 }).catch(() => {});
+  ok(/settings/.test(await p.locator("[data-testid=review-table]").innerText().catch(() => "")), "the top line links to “Needs review”, which shows what and why");
+  psql(process.env.DATABASE_URL, "delete from settings where key = 'e2e_clash_a'");
+  await Promise.all([p.waitForURL(/ok=retry/, { timeout: 30000 }), p.getByRole("button", { name: "Send again" }).first().click()]).catch(() => {});
+  ok(await until(() => psql(process.env.DATABASE_URL, "select value #>> '{}' from settings where key = 'e2e_clash_a'") === "from the computer"), "send again: done online");
+  await localWrite("e2e_clash_b");
+  await until(() => psql(LDB, "select count(*) from local.outbox where status = 'failed'") === "1");
+  await p.goto(LOCAL + "/local/review", { waitUntil: "networkidle" });
+  await p.locator('[data-testid=review-table] input[name="sure"]').first().check().catch(() => {});
+  await Promise.all([p.waitForURL(/ok=cancel/, { timeout: 30000 }), p.getByRole("button", { name: "Cancel" }).first().click()]).catch(() => {});
+  ok(await p.locator("[data-testid=review-none]").isVisible().catch(() => false) && psql(process.env.DATABASE_URL, "select value #>> '{}' from settings where key = 'e2e_clash_b'") === "online", "cancel: not sent, the online value stays");
   await p.goto(LOCAL + "/local", { waitUntil: "networkidle" });
-  await Promise.all([p.waitForURL(/ok=|err=/, { timeout: 120000 }), p.getByRole("button", { name: "Update data now" }).click()]).catch(() => {});
-  ok(/err=waiting_to_send/.test(p.url()) && psql(LDB, "select cr_number from company") === "7000000009", "data is not downloaded over work not sent yet");
 
   // ---- restore a backup
   const first = p.locator("[data-testid=local-backups] tbody tr").first();
@@ -97,6 +119,20 @@ async function login(p, base, english = true) {
   const was = p.url();
   await Promise.all([p.waitForURL((u) => u.href !== was && /ok=restored|err=/.test(u.href), { timeout: 60000 }), first.getByRole("button", { name: "Restore this copy" }).click()]).catch(() => {});
   ok(/ok=restored/.test(p.url()), "a backup can be restored");
+
+  // ---- the till and stock screens on the computer (the same tests as online, incl. their own no-internet
+  //      queues), then everything reaches the online program and both sides match
+  if (process.env.SKU) {
+    for (const t of ["offline", "offline2", "offline3"]) {
+      let out = "";
+      try { out = execSync(`node scripts/e2e/${t}.mjs "${process.env.SKU}"`, { env: { ...process.env, BASE: LOCAL, CUSTOMER: "Test Customer" }, encoding: "utf8", timeout: 900000 }); }
+      catch (e) { out = String(e.stdout ?? "") + String(e.message ?? ""); }
+      ok(!/✗/.test(out), `${t} tests on the computer ${(out.match(/✗.*/g) ?? []).slice(0, 3).join(" | ")}`);
+    }
+    const same = () => ["invoices", "stock_docs", "quotations"].every((tb) => psql(LDB, `select count(*) from ${tb}`) === psql(process.env.DATABASE_URL, `select count(*) from ${tb}`));
+    const synced = await until(() => psql(LDB, "select count(*) from local.outbox where status <> 'sent' and status <> 'cancelled'") === "0" && same(), 120000);
+    ok(synced, `sales, returns, slips and stock documents made on the computer all reached the online program (${psql(process.env.DATABASE_URL, "select count(*) from invoices")} invoices on both)`);
+  }
 
   // ---- online: cancel the computer → its key stops working
   p = online;

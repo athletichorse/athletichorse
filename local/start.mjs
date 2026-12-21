@@ -53,7 +53,12 @@ await pool.query(`
   create table if not exists local.outbox (
     id bigserial primary key, at timestamptz not null default now(),
     method text not null, path text not null, query text, body text, prefer text, op text,
-    status text not null default 'pending', tries int not null default 0, error text, sent_at timestamptz);`);
+    status text not null default 'pending', tries int not null default 0, error text, sent_at timestamptz);
+  alter table local.outbox add column if not exists uid uuid not null default gen_random_uuid();
+  alter table local.outbox add column if not exists result text;
+  create table if not exists local.idmap (local_id uuid primary key, cloud_id uuid not null);
+  alter table local.idmap add column if not exists active boolean not null default false;
+  alter table local.idmap add column if not exists created_at timestamptz not null default now();`);
 const done = new Set((await pool.query("select name from local.migrations")).rows.map((r) => r.name));
 const files = fs.readdirSync(path.join(ROOT, "supabase", "migrations")).filter((f) => /^\d+_.*\.sql$/.test(f)).sort();
 for (const f of files) {

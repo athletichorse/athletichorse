@@ -19,6 +19,7 @@
 import http from "node:http";
 import crypto from "node:crypto";
 import pg from "pg";
+import { swapIds } from "../../local/sync-core.mjs";
 
 const SECRET = process.env.JWT_SECRET || "local-e2e-secret-not-for-production-0123456789";
 const b64u = (b) => Buffer.from(b).toString("base64url");
@@ -292,15 +293,66 @@ async function rest(req, url, body, cx = pool) {
  * was given) and worked, keep it in local.outbox to send to the online program later.
  */
 const LOCAL = process.env.LOCAL_MODE === "1";
-async function restLogged(req, url, body) {
+/** Shop-computer copy: ids made here that now have their online id (after a download), kept fresh for 2 s. */
+let idMap = { at: 0, map: new Map() };
+async function activeIds() {
+  if (Date.now() - idMap.at < 2000) return idMap.map;
+  try {
+    const r = await pool.query("select local_id::text as l, cloud_id::text as c from local.idmap where active");
+    idMap = { at: Date.now(), map: new Map(r.rows.map((x) => [x.l, x.c])) };
+  } catch { idMap = { at: Date.now(), map: new Map() }; }
+  return idMap.map;
+}
+const colCache = new Map();
+/** Columns a new row gets from the database by itself: a new id, the time it was made. */
+async function autoCols(table) {
+  if (!colCache.has(table)) {
+    const r = await pool.query(`select column_name::text as c, data_type::text as t from information_schema.columns
+      where table_schema = 'public' and table_name = $1 and column_default is not null and column_name in ('id', 'created_at')`, [table]);
+    colCache.set(table, { id: r.rows.some((x) => x.c === "id" && x.t === "uuid"), created_at: r.rows.some((x) => x.c === "created_at") });
+  }
+  return colCache.get(table);
+}
+/**
+ * The request as it will be sent online later: new rows carry the id and time made here (so later work
+ * can point at them, and reports keep the real time); a sale or return keeps the time it happened.
+ */
+async function sendable(req, url, body) {
+  const path = url.pathname.replace(/^\/rest\/v1\//, "");
+  if (!body) return body;
+  try {
+    const data = JSON.parse(body);
+    // (not for "insert or update" requests: an existing row must keep its id and time)
+    if (req.method === "POST" && !path.startsWith("rpc/") && !String(req.headers.prefer || "").includes("resolution=")) {
+      const a = await autoCols(path);
+      if (!a.id && !a.created_at) return body;
+      const now = new Date().toISOString();
+      const fix = (r) => ({ ...(a.id && r.id == null ? { id: crypto.randomUUID() } : {}), ...(a.created_at && r.created_at == null ? { created_at: now } : {}), ...r });
+      return JSON.stringify(Array.isArray(data) ? data.map(fix) : fix(data));
+    }
+    if (/^rpc\/(post_sale|post_return)$/.test(path) && data.p && typeof data.p === "object" && !data.p.issued_at) {
+      return JSON.stringify({ ...data, p: { ...data.p, issued_at: new Date().toISOString() } });
+    }
+  } catch { /* not JSON: sent as is */ }
+  return body;
+}
+
+/**
+ * Shop-computer copy: run the change in a transaction and, if it changed anything (a transaction id
+ * was given) and worked, keep it in local.outbox to send to the online program later, with the answer
+ * it got here (to match the ids made here with the ones made online).
+ */
+async function restLogged(req, url, body0) {
+  const body = await sendable(req, url, body0);
   const cx = await pool.connect();
   try {
     await cx.query("begin");
     const out = await rest(req, url, body, cx);
     const x = await cx.query("select pg_current_xact_id_if_assigned() as x");
     if (out.status < 400 && x.rows[0].x !== null) {
-      await cx.query("insert into local.outbox (method, path, query, body, prefer, op) values ($1, $2, $3, $4, $5, $6)",
-        [req.method, url.pathname.replace(/^\/rest\/v1\//, ""), url.search, body || null, String(req.headers.prefer || "") || null, String(req.headers["x-local-op"] || "") || null]);
+      await cx.query("insert into local.outbox (method, path, query, body, prefer, op, result) values ($1, $2, $3, $4, $5, $6, $7)",
+        [req.method, url.pathname.replace(/^\/rest\/v1\//, ""), url.search, body || null, String(req.headers.prefer || "") || null,
+         String(req.headers["x-local-op"] || "") || null, out.body === undefined ? null : JSON.stringify(out.body)]);
     }
     await cx.query("commit");
     return out;
@@ -394,6 +446,8 @@ function filePart(raw, contentType) {
 }
 function storageApi(req, url, raw) {
   const p = url.pathname.replace(/^\/storage\/v1/, "");
+  // shop-computer copy: files (photos) are kept online only
+  if (LOCAL && req.method !== "GET") return { status: 503, body: { statusCode: "503", error: "needs_internet", message: "needs_internet" } };
   if (p.startsWith("/bucket")) {
     const id = decodeURIComponent(p.split("/")[2] || "");
     if (req.method === "GET" && id) return buckets.has(id) ? { status: 200, body: { id, name: id, public: true } } : { status: 404, body: { statusCode: "404", error: "Bucket not found", message: "Bucket not found" } };
@@ -419,8 +473,13 @@ const server = http.createServer((req, res) => {
   req.on("data", (c) => chunks.push(c));
   req.on("end", async () => {
     const raw = Buffer.concat(chunks);
-    const body = raw.toString();
-    const url = new URL(req.url, "http://localhost");
+    let body = raw.toString();
+    let url = new URL(req.url, "http://localhost");
+    if (LOCAL && url.pathname.startsWith("/rest/v1/")) {
+      // a screen opened before the last download may still use an id made here: use its online id
+      const m = await activeIds();
+      if (m.size) { url = new URL(swapIds(url.pathname + url.search, m), "http://localhost"); body = swapIds(body, m); }
+    }
     let out;
     if (url.pathname.startsWith("/storage/v1/")) {
       out = storageApi(req, url, raw);

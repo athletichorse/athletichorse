@@ -15,6 +15,7 @@ export type LocalStatus = {
   mode: LocalMode;
   busy: boolean;
   pending: number;
+  review: number;
   lastPullAt: string | null;
   lastPullError: string | null;
   lastBackupAt: string | null;
@@ -42,5 +43,17 @@ export async function localCommand(path: string, body: Record<string, unknown> =
     return (await r.json()) as { ok?: boolean; error?: string; detail?: string };
   } catch {
     return { error: "no_agent" };
+  }
+}
+
+export type ReviewItem = { uid: string; at: string; action?: string; path?: string; error: string | null; count: number };
+
+export async function localReview(): Promise<ReviewItem[] | null> {
+  if (!isLocalCopy()) return null;
+  try {
+    const r = await fetch(`${agentUrl()}/review`, { headers: headers(), cache: "no-store", signal: AbortSignal.timeout(3000) });
+    return r.ok ? ((await r.json()) as { items: ReviewItem[] }).items : null;
+  } catch {
+    return null;
   }
 }
