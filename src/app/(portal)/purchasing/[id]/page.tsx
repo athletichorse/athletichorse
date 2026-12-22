@@ -160,7 +160,7 @@ export default async function PurchasePage({ params, searchParams }: { params: P
                     <td className="cell-title" dir="ltr">R-{r.return_no}</td>
                     <td data-label={P.ret.on}>{showDate(r.returned_on)}</td>
                     <td data-label={P.ret.reason}>{r.reason || "—"}</td>
-                    <td data-label={P.stockDoc}>{d ? <Link href={`/stock/docs/${d.id}`} className="underline" dir="ltr">{d.doc_no}</Link> : "—"}</td>
+                    <td data-label={P.stockDoc}>{d ? <><Link href={`/stock/docs/${d.id}`} className="underline" dir="ltr">{d.doc_no}</Link>{me.perms.has("stock.carton_labels") && <> · <Link href={`/stock/docs/${d.id}/cartons`} className="underline" data-testid="po-cartons">{t.stock.cartons.title}</Link></>}</> : "—"}</td>
                     <td data-label={P.amount} dir="ltr">{Number(r.amount).toFixed(2)} {o.currency}</td>
                     <td data-label={P.amountSar} dir="ltr">{Number(r.amount_sar).toFixed(2)}</td>
                   </tr>
@@ -182,7 +182,7 @@ export default async function PurchasePage({ params, searchParams }: { params: P
                   <tr key={r.id}>
                     <td className="cell-title">{showDate(r.received_on)}</td>
                     <td data-label={P.billNo} dir="ltr">{r.bill_no || "—"}</td>
-                    <td data-label={P.stockDoc}>{d ? <Link href={`/stock/docs/${d.id}`} className="underline" dir="ltr">{d.doc_no}</Link> : "—"}</td>
+                    <td data-label={P.stockDoc}>{d ? <><Link href={`/stock/docs/${d.id}`} className="underline" dir="ltr">{d.doc_no}</Link>{me.perms.has("stock.carton_labels") && <> · <Link href={`/stock/docs/${d.id}/cartons`} className="underline" data-testid="po-cartons">{t.stock.cartons.title}</Link></>}</> : "—"}</td>
                     <td data-label={P.amount} dir="ltr">{Number(r.amount).toFixed(2)} {o.currency}</td>
                     <td data-label={P.amountSar} dir="ltr">{Number(r.amount_sar).toFixed(2)}</td>
                   </tr>

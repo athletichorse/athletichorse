@@ -42,6 +42,7 @@ export default async function ChinaOrderPage({ params, searchParams }: { params:
           {o.converted_to
             ? <Link href={`/purchasing/${o.converted_to}`} className="btn-ghost" data-testid="cn-converted">✓ {C.convert.converted}</Link>
             : me.perms.has("purchasing.china_convert") && ["draft", "ordered", "shipped"].includes(o.status) && !(count ?? 0) && <Link href={`/purchasing/china/${o.id}/convert`} className="btn-primary" data-testid="cn-convert">{C.convert.button}</Link>}
+          {me.perms.has("stock.carton_labels") && (ls ?? []).length > 0 && <Link href={`/purchasing/china/${o.id}/cartons`} className="btn-ghost" data-testid="cn-cartons">{t.stock.cartons.button}</Link>}
           {me.perms.has("purchasing.edit") && <Link href={`/purchasing/china/new?from=${o.id}`} className="btn-ghost" data-testid="cn-reorder">↻ {C.reorder}</Link>}
         </div>
       </PageHeader>

@@ -419,6 +419,21 @@ await page.waitForSelector("[data-testid=receive]", { timeout: 15000 });
 await page.click('button:text-is("Receive transfer")');
 await page.waitForFunction(() => document.body.innerText.includes("Received"), null, { timeout: 20000 });
 ok("transfer received at Jeddah");
+// A5 carton sheets for the received transfer: one per carton, with barcode, pieces, branch
+await page.click("[data-testid=open-cartons]");
+await page.waitForSelector("[data-testid=carton-table]", { timeout: 15000 }).catch(() => {});
+{
+  const n = Number(await page.locator("[data-testid=carton-count]").innerText().catch(() => "0"));
+  const pv = page.frameLocator("[data-testid=carton-preview]");
+  const hasBar = (await pv.locator(".bc svg").count().catch(() => 0)) > 0;
+  const pvText = await pv.locator("body").innerText().catch(() => "");
+  const per = page.locator("[data-testid=carton-per-0]");
+  const q = Number(await page.locator("[data-testid=carton-table] tbody tr").first().locator("td").nth(1).innerText().catch(() => "0"));
+  await per.fill("1");
+  const n1 = Number(await page.locator("[data-testid=carton-count]").innerText().catch(() => "0"));
+  if (!(n >= 1) || !hasBar || !/Pieces in this carton/.test(pvText) || !/Branch/.test(pvText) || n1 < q) fail("cartons", `carton sheets: count ${n}, barcode ${hasBar}, 1 per carton → ${n1} (qty ${q}), preview ${pvText.slice(0, 160)}`);
+  else ok(`A5 carton sheets for the transfer: ${n} sheet(s) with barcode, pieces, branch; 1 piece per carton → ${n1} sheets`);
+}
 // search by columns on the Stores lists: stock movements, number starts with "TR-"
 await page.goto(BASE + "/stock/docs", { waitUntil: "networkidle" });
 await page.click("[data-testid=column-filter-open]");
@@ -952,6 +967,17 @@ await page.goto(BASE + "/purchasing/china/new", { waitUntil: "networkidle" });
   else ok("the China order is a purchase order: shipped, ready to receive (landed cost becomes the item cost)");
   await page.goto(BASE + "/purchasing/china", { waitUntil: "networkidle" });
   if (!/Dec container E2E/.test(await page.locator("[data-testid=cn-table]").innerText().catch(() => ""))) fail("china", "China orders list doesn't show the order");
+  // A5 carton sheets straight from the China order: cartons, pieces per carton and CBM as on the order
+  await page.goto(cnUrl, { waitUntil: "networkidle" });
+  await page.click("[data-testid=cn-cartons]");
+  await page.waitForSelector("[data-testid=carton-table]", { timeout: 15000 }).catch(() => {});
+  {
+    const tbl = (await page.locator("[data-testid=carton-table]").innerText().catch(() => "")).replace(/\s+/g, " ");
+    const n = Number(await page.locator("[data-testid=carton-count]").innerText().catch(() => "0"));
+    const pvText = await page.frameLocator("[data-testid=carton-preview]").locator("body").innerText().catch(() => "");
+    if (!(n >= 1) || !/E2E-SKU-001|Dec container E2E/.test(pvText + tbl) || !/m³/.test(tbl) || !/Carton/.test(pvText)) fail("china", `carton sheets for the China order: ${n} | ${tbl.slice(0, 200)} | ${pvText.slice(0, 160)}`);
+    else ok(`A5 carton sheets for the China order: ${n} sheets, with pieces per carton and CBM from the order`);
+  }
   // turn the China order into a purchase invoice in SAR: our code, qty, landed cost per piece, no pictures
   where = "china convert";
   await page.goto(cnUrl, { waitUntil: "networkidle" });

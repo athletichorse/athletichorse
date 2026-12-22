@@ -35,6 +35,7 @@ export default async function StockDocPage({ params }: { params: Promise<{ id: s
     <>
       <PageHeader title={`${kindName} ${docNumber(d.kind, d.doc_no)}`} subtitle={`${lname(d.location_id)}${d.to_location_id ? ` → ${lname(d.to_location_id)}` : ""} · ${formatDateTime(new Date(d.created_at), locale)}${d.created_by_name ? ` · ${d.created_by_name}` : ""}`} t={t} filename={`stock-${docNumber(d.kind, d.doc_no)}`}>
         <Link href="/stock/docs" className="btn-ghost no-print">← {F.tabs.docs}</Link>
+        {(d.kind === "receipt" || isTransfer) && me.perms.has("stock.carton_labels") && <Link href={`/stock/docs/${d.id}/cartons`} className="btn-primary no-print" data-testid="open-cartons">{t.stock.cartons.button}</Link>}
       </PageHeader>
       <div className="mb-4 flex flex-wrap gap-2 text-sm">
         {isTransfer && <span className={d.status === "in_transit" ? "badge bg-amber-100 text-amber-800" : "badge-green"}>{F.status[d.status as keyof typeof F.status]}</span>}
