@@ -393,6 +393,14 @@ const en: Dict = {
     notFound: "Nothing found",
     service: "Service — no stock",
     lastUpdated: "Updated",
+    cartons: {
+      title: "A5 carton labels", button: "Print carton labels (A5)",
+      hint: "One A5 sheet per carton: item, colours, barcode, pieces, carton number and size, and the branch address and phone. Check the pieces per carton before printing.",
+      item: "Item", qty: "Received", perCarton: "Pieces per carton", cartons: "Cartons", cbm: "Carton size (CBM)", total: "Total",
+      print: "Print {n} sheets", preview: "First sheet", none: "No items on this document.", noSku: "This item has no barcode",
+      pieces: "Pieces in this carton", carton: "Carton", of: "of", itemCarton: "Carton of this item", receiptCartons: "of all cartons in this receipt",
+      size: "Carton size", colours: "Colour", branch: "Branch", phone: "Phone", doc: "Receipt", from: "From",
+    },
     kinds: { receipt: "Receipt", transfer_out: "Transfer out", transfer_in: "Transfer in", write_off: "Write-off", count: "Count", adjust: "Adjustment", opening: "Opening", sale: "Sale", return: "Return" },
     errors: {
       reason_required: "Choose a reason.",
@@ -1338,6 +1346,7 @@ const en: Dict = {
       "stock.map_items": "Put items on warehouse places",
       "stock.map_edit": "Build the warehouse map (aisles, sizes) — owner by default",
       "stock.shortages_elsewhere": "Shortages: which other stores have the item",
+      "stock.carton_labels": "Print A5 carton labels when receiving",
       "products.web_offers": "Website offers (price holds)",
       "products.level_percent": "Work out level prices by %",
       "products.finder": "Search items by columns on the Products page",

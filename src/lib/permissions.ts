@@ -87,6 +87,7 @@ export const PERMISSION_KEYS = [
   "stock.grid", // every store side by side in one table
   "stock.item_activity", // one item's movements with opening and running balance
   "stock.shortages_elsewhere", // shortages: which other stores have the item
+  "stock.carton_labels", // print A5 carton sheets for a receipt / container / transfer
   // Marketing / التسويق
   "marketing.view",
   "marketing.edit", // budget, campaigns, Meta sync
@@ -205,6 +206,7 @@ const FOLLOWS: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
   "sales.whatsapp": ["sales.website_orders"],
   "stock.map_items": ["stock.receive"],
   "stock.shortages_elsewhere": ["stock.view"],
+  "stock.carton_labels": ["stock.receive", "purchasing.receive"],
   "products.web_offers": ["products.edit"],
   "products.level_percent": ["products.edit"],
   "products.finder": ["products.view"],
