@@ -349,6 +349,12 @@ export async function postSaleAction(input: SaleInput): Promise<PosResult<{ invo
     slipQuote = q?.id ?? null;
   }
   const quoteIds = [...new Set([...(isId(input.quotationId) ? [input.quotationId] : []), ...(slipQuote ? [slipQuote] : []), ...(Array.isArray(input.quotationIds) ? input.quotationIds.filter(isId) : [])])].slice(0, 20);
+  if (quoteIds.length > 1) {
+    // several quotations on one receipt: allowed by a switch, and only for one customer
+    if (!has(s, "pos.merge_quotes")) return { ok: false, error: "merge_not_allowed" };
+    const { data: qs } = await db().from("quotations").select("customer_id").in("id", quoteIds);
+    if (new Set((qs ?? []).map((q) => q.customer_id).filter(Boolean)).size > 1) return { ok: false, error: "quote_other_customer" };
+  }
   if (quoteIds.length) {
     // Collecting desk quotations: the quoted lines (already checked at the desk) are used, not the browser's.
     lines = [];

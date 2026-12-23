@@ -47,13 +47,14 @@ export function buildSections(t: Dict, perms: Perms, role?: Role): Section[] {
       ],
     },
     {
-      key: "purchasing", label: t.menu.purchasing, href: perms.has("purchasing.view") && perms.has("purchasing.tab_orders") ? "/purchasing" : perms.has("purchasing.view") && perms.has("purchasing.tab_china") ? "/purchasing/china" : perms.has("purchasing.view") && perms.has("purchasing.tab_suppliers") ? "/purchasing/suppliers" : "/purchasing/expenses", icon: "purchasing", match: ["/purchasing"],
-      show: !till && any(perms, "purchasing.view", "purchasing.expenses"),
+      key: "purchasing", label: t.menu.purchasing, href: perms.has("purchasing.view") && perms.has("purchasing.tab_orders") ? "/purchasing" : perms.has("purchasing.view") && perms.has("purchasing.tab_china") ? "/purchasing/china" : perms.has("purchasing.view") && perms.has("purchasing.tab_suppliers") ? "/purchasing/suppliers" : perms.has("purchasing.expenses") ? "/purchasing/expenses" : "/purchasing/accounts", icon: "purchasing", match: ["/purchasing"],
+      show: !till && any(perms, "purchasing.view", "purchasing.expenses", "money.view"),
       tabs: [
         ...(perms.has("purchasing.view") && perms.has("purchasing.tab_orders") ? [{ label: t.purchasing.title, href: "/purchasing" }] : []),
         ...(perms.has("purchasing.view") && perms.has("purchasing.tab_china") ? [{ label: t.cn.title, href: "/purchasing/china" }] : []),
         ...(perms.has("purchasing.view") && perms.has("purchasing.tab_suppliers") ? [{ label: t.purchasing.suppliers, href: "/purchasing/suppliers" }] : []),
         ...(perms.has("purchasing.expenses") ? [{ label: t.expenses.title, href: "/purchasing/expenses" }] : []),
+        ...(perms.has("money.view") ? [{ label: t.moneyAcc.title, href: "/purchasing/accounts" }] : []),
       ],
     },
     // till staff given website orders: a short Sales menu with only the website orders and order follow-up

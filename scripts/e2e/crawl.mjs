@@ -45,7 +45,7 @@ async function checkPage(page, path, label) {
 }
 
 const browser = await chromium.launch();
-const ROUTES = ["/", "/products", "/products/new", "/products/groups", "/products/levels", "/staff", "/locations", "/company", "/company/backup", "/company/local", "/permissions", "/upload", "/pos", "/stock", "/stock/new?kind=receipt", "/stock/new?kind=transfer", "/stock/new?kind=count", "/sales", "/sales/reports", "/sales/reports/sales", "/sales/reports/analysis", "/sales/reports/invoices", "/sales/reports/treasury", "/sales/reports/b2b", "/sales/reports/purchases", "/sales/orders", "/sales/collections", "/sales/b2b", "/sales/b2b/new", "/purchasing", "/purchasing/new", "/purchasing/suppliers", "/purchasing/china", "/purchasing/china/new", "/purchasing/expenses", "/purchasing/expenses/plan", "/sales/reports/finance", "/marketing", "/marketing/campaigns", "/sales?tab=returns", "/sales?tab=website", "/sales?tab=quotes", "/pos/shifts", "/pos/day", "/pos/cash-sheet", "/pos/cash-sheet/month", "/pos/expense-types", "/stock/docs", "/stock/count", "/stock/requests", "/stock/requests/quick", "/stock/shortages", "/stock/condition", "/stock/condition/report", "/stock/defects", "/stock/map", "/more", "/products/labels", "/products/web-offers", "/staff/employees", "/staff/attendance", "/staff/attendance/day", "/staff/breaks", "/staff/evaluations", "/staff/payroll", "/staff/commission", "/staff/advances", "/audit/hours", "/audit/devices", "/customers", "/stock-log", "/audit"];
+const ROUTES = ["/", "/products", "/products/new", "/products/groups", "/products/levels", "/staff", "/locations", "/company", "/company/backup", "/company/local", "/permissions", "/upload", "/pos", "/stock", "/stock/new?kind=receipt", "/stock/new?kind=transfer", "/stock/new?kind=count", "/sales", "/sales/reports", "/sales/reports/sales", "/sales/reports/analysis", "/sales/reports/invoices", "/sales/reports/treasury", "/sales/reports/b2b", "/sales/reports/purchases", "/sales/orders", "/sales/collections", "/sales/b2b", "/sales/b2b/new", "/purchasing", "/purchasing/new", "/purchasing/suppliers", "/purchasing/china", "/purchasing/china/new", "/purchasing/expenses", "/purchasing/expenses/plan", "/purchasing/accounts", "/sales/reports/finance", "/marketing", "/marketing/campaigns", "/sales?tab=returns", "/sales?tab=website", "/sales?tab=quotes", "/pos/shifts", "/pos/day", "/pos/cash-sheet", "/pos/cash-sheet/month", "/pos/expense-types", "/stock/docs", "/stock/count", "/stock/requests", "/stock/requests/quick", "/stock/shortages", "/stock/condition", "/stock/condition/report", "/stock/defects", "/stock/map", "/more", "/products/labels", "/products/web-offers", "/staff/employees", "/staff/attendance", "/staff/attendance/day", "/staff/breaks", "/staff/evaluations", "/staff/payroll", "/staff/commission", "/staff/advances", "/audit/hours", "/audit/devices", "/customers", "/stock-log", "/audit"];
 
 // ---------------------------------------------------------------- 1. setup + flows (desktop, English)
 console.log("\n== Setup and main flows (desktop, English)");
@@ -528,6 +528,53 @@ const logTxt = await page.locator("table").first().innerText();
 for (const k of ["Receipt", "Transfer out", "Transfer in", "Write-off", "Count"]) if (!logTxt.includes(k)) fail("stock log", `missing ${k}`);
 ok("stock log lists every movement");
 
+// any list table: press a column name to sort; drag its edge to widen it (kept after reload)
+{
+  const tbl = page.locator("main table.table").first();
+  const heads = tbl.locator("thead th");
+  const n = await heads.count();
+  const vals = async (i) => tbl.locator("tbody tr").evaluateAll((rs, k) => rs.filter((r) => r.cells.length > k && !r.querySelector("td[colspan]")).map((r) => (r.cells[k].textContent || "").trim()), i);
+  let done = false;
+  for (let k = 0; k < n && !done; k++) {
+    const th = heads.nth(k);
+    if (await th.locator("a, button, input, select").count()) continue;
+    const before = await vals(k);
+    if (new Set(before).size < 2) continue;
+    const bb = await th.boundingBox();
+    await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
+    const asc = await vals(k); const sAsc = await th.getAttribute("aria-sort");
+    await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
+    const desc = await vals(k); const sDesc = await th.getAttribute("aria-sort");
+    await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
+    const back = await vals(k);
+    if (sAsc !== "ascending" || sDesc !== "descending") fail("table tools", `sort arrow does not follow the presses (${sAsc}, ${sDesc})`);
+    else if (JSON.stringify(asc) === JSON.stringify(desc)) fail("table tools", "pressing a column name twice does not reverse the order");
+    else if (JSON.stringify(back) !== JSON.stringify(before)) fail("table tools", "a third press does not put the rows back as they came");
+    else ok("table tools: press a column name to sort small→big, again big→small, a third time back as it came");
+    done = true;
+  }
+  if (!done) fail("table tools", "no column of the stock log could be tried for sorting");
+  // drag the end edge of the first column name
+  const th0 = heads.first();
+  const b0 = await th0.boundingBox();
+  const w0 = b0.width;
+  const edgeX = b0.x + b0.width - 2, y = b0.y + b0.height / 2;
+  await page.mouse.move(edgeX, y);
+  await page.mouse.down();
+  await page.mouse.move(edgeX + 40, y, { steps: 4 });
+  await page.mouse.move(edgeX + 80, y, { steps: 4 });
+  await page.mouse.up();
+  const w1 = (await th0.boundingBox())?.width ?? 0;
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForTimeout(800);
+  const w2 = (await page.locator("main table.table").first().locator("thead th").first().boundingBox())?.width ?? 0;
+  if (w1 < w0 + 40) fail("table tools", `dragging the column edge did not widen it (${Math.round(w0)} → ${Math.round(w1)})`);
+  else if (Math.abs(w2 - w1) > 3) fail("table tools", `the wider column was not kept after reload (${Math.round(w1)} → ${Math.round(w2)})`);
+  else ok("table tools: drag a column edge to widen it; kept on this device");
+  const b2 = await page.locator("main table.table").first().locator("thead th").first().boundingBox();
+  await page.mouse.dblclick(b2.x + b2.width - 2, b2.y + b2.height / 2);
+}
+
 // item condition: sound → damaged / partial (same quantity), red balance, owner alert, report, owner's decision settles the store
 where = "condition";
 {
@@ -889,6 +936,100 @@ await page.goto(BASE + "/purchasing/suppliers", { waitUntil: "networkidle" });
   const afterFix = await page.locator("main").innerText();
   if (!/1200\.00 EGP/.test(rcs2) || !/We owe: 200\.00 EGP/.test(afterFix)) fail("purchasing", `correct the price: ${rcs2} | ${afterFix.slice(0, 160)}`);
   else ok("correct a received price (500 → 400 EGP): receipt 1200 EGP, supplier owed 200 EGP");
+}
+
+// purchase invoice with a discount off the bill and extra costs: 10 × 100 EGP, discount 100 EGP, shipping 40 SAR at 0.08
+//   owed to the supplier 900 EGP; cost per piece = 100 × 0.9 × 0.08 + 40 × 100 ÷ 1000 = 11.20 SAR
+where = "purchase extras";
+{
+  await page.goto(BASE + "/purchasing/new", { waitUntil: "networkidle" });
+  await page.locator("#po-supplier").selectOption({ label: "Nile Supplies E2E" });
+  await page.locator("#po-store").selectOption({ label: "Main Warehouse" });
+  await page.locator("#po-cur").selectOption("EGP");
+  await page.locator("#po-rate").fill("0.08");
+  const box = page.locator('input[aria-label="Scan or type SKU / name, then Enter"]');
+  await box.fill("E2E-SKU-001"); await box.press("Enter");
+  await page.locator('input[aria-label="Qty E2E-SKU-001"]').fill("10");
+  await page.locator('input[aria-label="Unit cost (EGP) E2E-SKU-001"]').fill("100");
+  if (!(await page.locator("[data-testid=po-extras]").count())) fail("purchase extras", "no discount / extra costs boxes on the purchase invoice");
+  else {
+    await page.locator("#po-discount").fill("100");
+    await page.locator("#po-extra").fill("40");
+    await page.locator("#po-extra-note").fill("shipping e2e");
+    await page.waitForFunction(() => /11\.20 SAR/.test(document.querySelector("[data-testid=line-pack]")?.textContent ?? ""), null, { timeout: 10000 }).catch(() => {});
+    const pre = (await page.locator("[data-testid=po-total]").innerText()).replace(/\s+/g, " ");
+    const piece = await page.locator("[data-testid=line-pack]").first().innerText().catch(() => "");
+    if (!/900\.00 EGP/.test(pre) || !/72\.00 SAR/.test(pre) || !/11\.20 SAR/.test(piece)) fail("purchase extras", `preview: ${pre} | ${piece}`);
+    else ok("purchase invoice: discount 100 EGP → owed 900 EGP (72 SAR); with 40 SAR shipping each piece costs 11.20 SAR");
+    await Promise.all([page.waitForURL(/\/purchasing\/[0-9a-f-]{36}\?ok=1/, { timeout: 20000 }), page.click("[data-testid=po-save-ordered]")]);
+    const id = page.url().split("?")[0].split("/").pop();
+    const main = (await page.locator("main").innerText()).replace(/\s+/g, " ");
+    const pc = await page.locator("[data-testid=po-piece-cost]").first().innerText().catch(() => "");
+    if (!/900\.00 EGP/.test(main) || !(await page.locator("[data-testid=po-discount]").count()) || !/shipping e2e/.test(main) || !/11\.20 SAR/.test(pc)) fail("purchase extras", `saved invoice: ${main.slice(0, 300)} | ${pc}`);
+    else ok("saved purchase invoice shows the discount, the extra costs and 11.20 SAR per piece; total owed 900 EGP");
+    await page.goto(BASE + `/purchasing/new?id=${id}`, { waitUntil: "networkidle" });
+    const d = await page.locator("#po-discount").inputValue().catch(() => "");
+    const pr = await page.locator('input[aria-label="Unit cost (EGP) E2E-SKU-001"]').inputValue().catch(() => "");
+    if (d !== "100" || pr !== "100") fail("purchase extras", `changing the invoice: discount "${d}", price "${pr}" (should be 100 and the price as typed, 100)`);
+    else ok("changing the purchase invoice: the discount and the price as typed come back");
+  }
+}
+
+// branch accounts: Riyadh cash (opening 1000) and a company bank (opening 5000); move 300 cash → bank, 50 bank fees out,
+// pay the supplier 100 SAR from the bank → cash 700, bank 5150, all money 5850; the bank statement shows every line
+where = "accounts";
+{
+  const newAcc = async (name, kind, loc, opening) => {
+    await page.goto(BASE + "/purchasing/accounts", { waitUntil: "networkidle" });
+    await page.evaluate(() => document.querySelector("[data-testid=money-new]")?.setAttribute("open", ""));
+    await page.locator("#ma-name").fill(name);
+    await page.locator("#ma-kind").selectOption(kind);
+    await page.locator("#ma-loc").selectOption({ label: loc });
+    await page.locator("#ma-open").fill(opening);
+    await Promise.all([page.waitForURL(/ok=1|err=/, { timeout: 20000 }), page.locator('[data-testid=money-new] button:text-is("Save")').click()]);
+  };
+  await newAcc("Riyadh cash E2E", "cash", "Riyadh Branch", "1000");
+  await newAcc("Bank E2E", "bank", "Company (all branches)", "5000");
+  const bankRow = () => page.locator('tr[data-account="Bank E2E"] [data-testid=money-balance]');
+  const cashRow = () => page.locator('tr[data-account="Riyadh cash E2E"] [data-testid=money-balance]');
+  if ((await cashRow().innerText().catch(() => "")) !== "1,000.00" || (await bankRow().innerText().catch(() => "")) !== "5,000.00") fail("accounts", "new accounts do not start at their opening balance");
+  else ok("accounts: branch cash and a company bank added with their opening balances");
+  // transfer 300 cash → bank
+  await page.evaluate(() => document.querySelector("[data-testid=money-transfer]")?.setAttribute("open", ""));
+  await page.locator("#mt-from").selectOption({ label: "Riyadh Branch · Riyadh cash E2E" });
+  await page.locator("#mt-to").selectOption({ label: "Company (all branches) · Bank E2E" });
+  await page.locator("#mt-amount").fill("300");
+  await page.locator("#mt-note").fill("deposit e2e");
+  await Promise.all([page.waitForURL(/ok=transfer|err=/, { timeout: 20000 }), page.locator('[data-testid=money-transfer] button').click()]);
+  // 50 out of the bank (fees)
+  await page.evaluate(() => document.querySelector("[data-testid=money-move]")?.setAttribute("open", ""));
+  await page.locator("#mm-acc").selectOption({ label: "Company (all branches) · Bank E2E" });
+  await page.locator("#mm-dir").selectOption("out");
+  await page.locator("#mm-amount").fill("50");
+  await page.locator("#mm-note").fill("bank fees e2e");
+  await Promise.all([page.waitForURL(/ok=1|err=/, { timeout: 20000 }), page.locator('[data-testid=money-move] button').click()]);
+  // pay the supplier 100 SAR from the bank
+  await page.goto(BASE + "/purchasing/suppliers", { waitUntil: "networkidle" });
+  await page.locator('a:has-text("Nile Supplies E2E")').first().click();
+  await page.waitForURL(/\/purchasing\/suppliers\/[0-9a-f-]{36}/, { timeout: 20000 });
+  if (!(await page.locator("#pay-account").count())) fail("accounts", "the supplier payment has no \"paid from account\" choice");
+  else {
+    await page.locator("#pay-amount").fill("100");
+    await page.locator("#pay-cur").fill("SAR");
+    await page.locator("#pay-rate").fill("1");
+    await page.locator("#pay-account").selectOption({ label: "Bank E2E" });
+    await Promise.all([page.waitForURL(/ok=1|err=/, { timeout: 20000 }), page.locator('[data-testid=supplier-pay] button:text-is("Pay the supplier")').click()]);
+  }
+  await page.goto(BASE + "/purchasing/accounts", { waitUntil: "networkidle" });
+  const cash = await cashRow().innerText().catch(() => ""), bank = await bankRow().innerText().catch(() => "");
+  if (cash !== "700.00" || bank !== "5,150.00") fail("accounts", `after the transfer, the fees and the supplier payment: cash ${cash} (700.00), bank ${bank} (5,150.00)`);
+  else ok("accounts: 300 moved cash → bank, 50 fees out, supplier paid 100 from the bank → cash 700, bank 5,150");
+  await page.locator('tr[data-account="Bank E2E"] a').click();
+  await page.waitForURL(/\/purchasing\/accounts\/[0-9a-f-]{36}/, { timeout: 20000 });
+  const stTxt = (await page.locator("[data-testid=money-statement]").innerText().catch(() => "")).replace(/\s+/g, " ");
+  const closing = await page.locator("[data-testid=money-closing]").innerText().catch(() => "");
+  if (!/5,000\.00/.test(stTxt) || !/Riyadh cash E2E/.test(stTxt) || !/bank fees e2e/.test(stTxt) || !/Supplier payment/.test(stTxt) || !/Nile Supplies E2E/.test(stTxt) || closing !== "5,150.00") fail("accounts", `bank statement: ${stTxt.slice(0, 300)} | closing ${closing}`);
+  else ok("bank statement: opening 5,000, transfer from the Riyadh cash, the fees, the supplier payment, closing 5,150");
 }
 
 // China order from a real .xlsx with item pictures: each line shows its picture; nothing scrolls sideways
@@ -1363,6 +1504,44 @@ await page.waitForSelector(".alert-ok, .alert-err", { timeout: 20000 });
 const cMsg = await page.locator(".alert-ok, .alert-err").first().innerText();
 if (!/Sale complete/.test(cMsg)) fail("pos", `collect: ${cMsg}`); else ok("quotation collected at the cashier → invoice");
 
+// two quotations of one customer → the cashier adds the second with one press (then they are cancelled, the drawer is unchanged)
+{
+  const mergeNos = [];
+  for (let k = 0; k < 2; k++) {
+    await page.click('button:text-is("Quotation")');
+    await scan("E2E-ROPE-1");
+    await page.locator('input[placeholder="Mobile, name or customer no."]').first().fill("0551234567");
+    await page.waitForSelector("[data-testid=customer]", { timeout: 10000 }).catch(() => {});
+    await page.keyboard.press("F6");
+    await page.waitForSelector('.alert-ok:has-text("number"), .alert-err', { timeout: 20000 });
+    const m = (await page.locator(".alert-ok, .alert-err").first().innerText()).match(/number (\d+)/)?.[1];
+    if (m) mergeNos.push(m);
+    await page.waitForTimeout(500);
+  }
+  if (mergeNos.length !== 2) fail("pos", `merge: could not save two quotations (${mergeNos.join(",")})`);
+  else {
+    await page.click('button:text-is("Collect")');
+    await page.waitForSelector("[data-waiting]", { timeout: 10000 }).catch(() => {});
+    const waitTxt = await page.locator("[data-waiting]").allInnerTexts();
+    await page.locator('input[placeholder="Quotation #"]').fill(mergeNos[0]);
+    await page.click('button:text-is("Load")');
+    await page.waitForSelector("[data-testid=add-customer-quote]", { timeout: 15000 }).catch(() => {});
+    const chips = await page.locator("[data-testid=add-customer-quote]").allInnerTexts();
+    if (!chips.some((c) => c.includes(`#${mergeNos[1]}`))) fail("pos", `merge: the customer's other quotation is not offered (${chips.join(" | ")}; waiting: ${waitTxt.join(" | ").slice(0, 200)})`);
+    else {
+      await page.locator("[data-testid=add-customer-quote]", { hasText: `#${mergeNos[1]}` }).click();
+      await page.waitForTimeout(800);
+      const badges = await page.locator(".badge-blue").allInnerTexts();
+      const rows = await page.locator("[data-testid=till-summary]").innerText().catch(() => "");
+      if (!badges.includes(`#${mergeNos[0]}`) || !badges.includes(`#${mergeNos[1]}`)) fail("pos", `merge: both quotations should be on the receipt (${badges.join(",")})`);
+      else if (!/70\.00/.test(rows)) fail("pos", `merge: total should be 70.00 (35 + 35): ${rows.replace(/\s+/g, " ").slice(0, 160)}`);
+      else ok("collect: the same customer's other quotation is offered; one press puts both on one receipt (70.00)");
+    }
+    await page.locator('button:text-is("Cancel quotation")').click();
+    await page.waitForSelector(".alert-ok, .alert-err", { timeout: 15000 });
+  }
+}
+
 // return with receipt
 await page.click('button:text-is("Return")');
 // find the receipt from the past receipts list (search by part of its number)
@@ -1757,8 +1936,8 @@ await page.goto(BASE + "/sales/reports", { waitUntil: "networkidle" });
   else ok("B2B report: the delivered order still owes 210.50");
   await page.goto(BASE + "/sales/reports/purchases", { waitUntil: "networkidle" });
   const pr = (await page.locator("[data-testid=purchases-by-supplier]").innerText().catch(() => "")).replace(/\s+/g, " ");
-  if (!/Nile Supplies E2E 96\.00 40\.00 90\.00 -34\.00/.test(pr)) fail("reports", `purchases report: ${pr.slice(0, 200)}`);
-  else ok("purchases report: Nile Supplies — 96.00 received (after the price fix), 40.00 returned, 40 + 50 (paid at the till) paid, −34.00 (paid ahead)");
+  if (!/Nile Supplies E2E 96\.00 40\.00 190\.00 -134\.00/.test(pr)) fail("reports", `purchases report: ${pr.slice(0, 200)}`);
+  else ok("purchases report: Nile Supplies — 96.00 received (after the price fix), 40.00 returned, 40 + 100 (from the bank account) + 50 (paid at the till) paid, −134.00 (paid ahead)");
 }
 
 // ---------------------------------------------------------------- 2. every page × desktop/phone × en/ar
