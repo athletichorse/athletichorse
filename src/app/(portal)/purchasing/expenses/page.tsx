@@ -5,6 +5,7 @@ import { db } from "@/lib/supabase/admin";
 import { riyadhDate, showDate } from "@/lib/time";
 import { PageHeader } from "@/components/PageHeader";
 import { PendingButton } from "@/components/PendingButton";
+import { PayFromAccount, loadPayAccounts } from "@/components/PayFromAccount";
 import { addOneOffExpenseAction, addStaffSalariesAction, payRecurringAction, saveRecurringAction, setExpenseBudgetAction } from "@/app/actions/recurring-expenses";
 import { EXPENSE_METHODS, FREQUENCIES, dueDate, dueList, nextMonths, perMonth, periods, type Frequency, type Recurring } from "@/lib/recurring";
 
@@ -23,6 +24,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const E = t.expenses;
   const sp = await searchParams;
   const today = riyadhDate(new Date());
+  const payAccounts = await loadPayAccounts(me, locale);
   const year = today.slice(0, 4), month = today.slice(0, 7);
   const [{ data: items }, { data: pays }, { data: types }, { data: locs }] = await Promise.all([
     db().from("recurring_expenses").select("*").order("active", { ascending: false }).order("name"),
@@ -215,6 +217,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                             <input name="paid_on" type="date" className="input" defaultValue={today} aria-label={E.paidOn} />
                             <select name="method" className="input" defaultValue={r.method} aria-label={E.method}>{EXPENSE_METHODS.map((x) => <option key={x} value={x}>{E.methods[x]}</option>)}</select>
                             <input name="ref" className="input" dir="ltr" maxLength={60} placeholder={E.ref} aria-label={E.ref} />
+                            <PayFromAccount t={t} accounts={payAccounts} id={`pay-acc-${d.id}-${d.period}`} className="sm:col-span-2" />
                             <div className="sm:col-span-2"><PendingButton label={E.payNow} pendingLabel={E.saving} /></div>
                           </form>
                         </details>
@@ -293,6 +296,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
               <div><label className="label" htmlFor="oo-loc">{E.place}</label><select id="oo-loc" name="location_id" className="input"><option value="">—</option>{locOptions}</select></div>
               <div><label className="label" htmlFor="oo-method">{E.method}</label><select id="oo-method" name="method" className="input">{EXPENSE_METHODS.map((x) => <option key={x} value={x}>{E.methods[x]}</option>)}</select></div>
               <div><label className="label" htmlFor="oo-ref">{E.ref}</label><input id="oo-ref" name="ref" className="input" dir="ltr" maxLength={60} /></div>
+              <PayFromAccount t={t} accounts={payAccounts} id="oo-account" className="sm:col-span-2" />
               <div className="flex justify-end sm:col-span-2"><PendingButton label={E.save} pendingLabel={E.saving} /></div>
             </form>
           </details>

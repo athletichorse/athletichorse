@@ -45,6 +45,7 @@ export const PERMISSION_KEYS = [
   "pos.finder_multi", // item finder: tick several items and add them together
   "pos.branch_stock", // at the till: each line shows this branch's stock (green / yellow / red)
   "pos.pick_size", // at the till: tap an item to switch it to another size / colour
+  "pos.merge_quotes", // collect several open quotations of one customer on one receipt
   // Sales / المبيعات
   "sales.view",
   "sales.view_all_branches",
@@ -63,6 +64,9 @@ export const PERMISSION_KEYS = [
   "purchasing.expense_staff", // add every employee's salary as a monthly recurring expense, by name
   "purchasing.approve_price", // approve an order whose prices are higher than the items' current cost
   "purchasing.edit_posted", // correct the price of goods already received
+  "purchasing.discount_extras", // purchase invoice: a discount off the bill and extra costs (shipping…) spread over the items' cost
+  "money.view", // branch / company accounts (cash, bank, wallets): balances and statements
+  "money.edit", // add accounts, put money in / take it out, move it between accounts, pay from an account
   "purchasing.return", // return received goods to the supplier
   "purchasing.item_links", // link items to their suppliers (main supplier)
   "purchasing.reorder", // supplier reorder: a draft purchase order from what is short
@@ -130,6 +134,7 @@ export const PERMISSION_KEYS = [
   "audit.view",
   "reports.view",
   "login.remember_me", // may stay signed in after closing the browser
+  "tables.sort_resize", // sort any list by pressing a column name; drag a column edge to widen it
   "local.devices", // register shop computers that keep a copy of the program (works without internet), or cancel them
   "local.settings", // on a shop computer: when its data is updated, update now, backups
   // Manager approval (username + PIN)
@@ -156,6 +161,7 @@ export const PERMISSION_GROUPS: Record<string, readonly PermissionKey[]> = {
   sales: PERMISSION_KEYS.filter((k) => k.startsWith("sales.") || k.startsWith("reports.")),
   stock: PERMISSION_KEYS.filter((k) => k.startsWith("stock.")),
   purchasing: PERMISSION_KEYS.filter((k) => k.startsWith("purchasing.")),
+  money: PERMISSION_KEYS.filter((k) => k.startsWith("money.")),
   marketing: PERMISSION_KEYS.filter((k) => k.startsWith("marketing.")),
   products: PERMISSION_KEYS.filter((k) => k.startsWith("products.")),
   customers: PERMISSION_KEYS.filter((k) => k.startsWith("customers.")),
@@ -167,6 +173,7 @@ export const PERMISSION_GROUPS: Record<string, readonly PermissionKey[]> = {
     "upload.import",
     "audit.view",
     "login.remember_me",
+    "tables.sort_resize",
     "local.devices",
     "local.settings",
   ],
@@ -193,11 +200,13 @@ const FOLLOWS: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
   "pos.finder_multi": ["pos.quick_sale", "pos.desk"],
   "pos.branch_stock": ["pos.quick_sale", "pos.desk"],
   "pos.pick_size": ["pos.quick_sale", "pos.desk"],
+  "pos.merge_quotes": ["pos.collect"],
   "reports.branch_compare": ["reports.view"],
   "purchasing.return": ["purchasing.receive"],
   "purchasing.item_links": ["purchasing.edit"],
   "purchasing.reorder": ["purchasing.edit"],
   "purchasing.china_convert": ["purchasing.edit"],
+  "purchasing.discount_extras": ["purchasing.edit"],
   "local.devices": ["settings.edit"],
   "local.settings": ["settings.edit"],
   "stock.grid": ["stock.all_locations"],
@@ -221,6 +230,7 @@ const FOLLOWS: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
   "purchasing.expense_staff": ["purchasing.expenses"],
   "purchasing.expense_budget": ["purchasing.expenses"],
   "login.remember_me": [...PERMISSION_KEYS],
+  "tables.sort_resize": [...PERMISSION_KEYS],
 };
 const withFollowers = (keys: readonly PermissionKey[]): PermissionKey[] => {
   const set = new Set(keys);
@@ -233,7 +243,7 @@ const BASE_DEFAULTS: Record<Role, readonly PermissionKey[]> = {
   manager: ALL.filter(
     (k) => k !== "permissions.edit" && k !== "settings.edit" && k !== "staff.payroll_edit" && k !== "staff.payroll_pay" && k !== "staff.evaluation_targets" && k !== "purchasing.edit_posted" && k !== "stock.map_edit" && !(k in FOLLOWS) && !(APPROVAL_ALL as string[]).includes(k),
   ),
-  accountant: ["sales.view", "sales.view_all_branches", "sales.website_orders", "sales.b2b", "purchasing.view", "purchasing.tab_orders", "purchasing.tab_china", "purchasing.tab_suppliers", "purchasing.pay", "purchasing.expenses", "reports.view", "products.view", "products.view_cost", "customers.view", "stock.view", "stock.log", "stock.all_locations", "audit.view", "staff.payroll", "staff.payroll_edit", "staff.payroll_pay", "pos.past_shifts", "pos.cash_sheet_month"],
+  accountant: ["money.view", "money.edit", "sales.view", "sales.view_all_branches", "sales.website_orders", "sales.b2b", "purchasing.view", "purchasing.tab_orders", "purchasing.tab_china", "purchasing.tab_suppliers", "purchasing.pay", "purchasing.expenses", "reports.view", "products.view", "products.view_cost", "customers.view", "stock.view", "stock.log", "stock.all_locations", "audit.view", "staff.payroll", "staff.payroll_edit", "staff.payroll_pay", "pos.past_shifts", "pos.cash_sheet_month"],
   warehouse: ["purchasing.view", "purchasing.tab_orders", "purchasing.tab_china", "purchasing.tab_suppliers", "purchasing.receive", "stock.view", "stock.transfer", "stock.receive", "stock.count", "stock.log", "stock.write_off", "stock.requests", "stock.all_locations", "stock.condition", "products.view", "products.labels", "approval.stock_receive", "approval.write_off"],
   cashier: [...cashierBase, "sales.view", ...APPROVAL_ALL],
   pos: [...deskBase, ...APPROVAL_ALL],

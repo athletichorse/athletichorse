@@ -10,6 +10,7 @@ import { SUPPLIER_METHODS, withRunning, type PoStatus } from "@/lib/purchasing";
 import { SupplierFields } from "../SupplierFields";
 import { SupplierItems } from "@/components/SupplierItems";
 import { showDate } from "@/lib/time";
+import { PayFromAccount, loadPayAccounts } from "@/components/PayFromAccount";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   const lines = withRunning((st ?? []).map((r) => ({ ...r, inCurrency: Number(r.amount), amount: Number(r.amount_sar) })));
   const err = sp.err === "no_items" ? t.supplierItems.noItems : sp.err ? (P.errors as Record<string, string>)[sp.err] ?? sp.err : null;
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+  const payAccounts = me.perms.has("purchasing.pay") ? await loadPayAccounts(me, locale) : [];
   return (
     <>
       <PageHeader title={s.name} subtitle={`${P.balance}: ${Number(s.balance).toFixed(2)} ${s.currency} · ${P.balanceSar}: ${Number(s.balance_sar).toFixed(2)}`} t={t} filename={`supplier-${s.supplier_no}`}>
@@ -57,7 +59,8 @@ export default async function SupplierPage({ params, searchParams }: { params: P
             <div><label className="label" htmlFor="pay-method">{P.method}</label>
               <select id="pay-method" name="method" className="input">{SUPPLIER_METHODS.map((m) => <option key={m} value={m}>{P.methods[m]}</option>)}</select></div>
             <div><label className="label" htmlFor="pay-ref">{P.ref}</label><input id="pay-ref" name="ref" className="input" dir="ltr" maxLength={60} /></div>
-            <div className="sm:col-span-3 lg:col-span-5"><label className="label" htmlFor="pay-note">{P.note}</label><input id="pay-note" name="note" className="input" maxLength={500} /></div>
+            <PayFromAccount t={t} accounts={payAccounts} id="pay-account" className="sm:col-span-3 lg:col-span-2" />
+            <div className={payAccounts.length ? "sm:col-span-3 lg:col-span-3" : "sm:col-span-3 lg:col-span-5"}><label className="label" htmlFor="pay-note">{P.note}</label><input id="pay-note" name="note" className="input" maxLength={500} /></div>
             <div className="flex items-end"><PendingButton label={P.addPayment} pendingLabel={P.saving} /></div>
           </form>
         </section>

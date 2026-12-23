@@ -15,6 +15,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { SideNav } from "@/components/SideNav";
 import { PageSearch, type PageEntry } from "@/components/PageSearch";
+import { TableTools } from "@/components/TableTools";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { readZoom } from "@/lib/zoom";
 import { isLocalCopy } from "@/lib/local";
@@ -71,6 +72,7 @@ export default async function PortalLayout({ children }: { children: React.React
           {children}
           <ShowMessage />
           <Suspense fallback={null}><ReturnAfterSave saved={t.saved} /><UnsavedGuard L={t.unsaved} /></Suspense>
+          {staff.perms.has("tables.sort_resize") && <TableTools sortLabel={t.tableTools.sort} resizeLabel={t.tableTools.resize} />}
           <OfflineStockSender />
         </main>
       </div>

@@ -39,10 +39,10 @@ type Props = {
   suppliers: { id: string; name: string }[];
   shift: { id: string; locationId: string; openedAt: string; openingCash: string } | null;
   methods: Method[]; people: { id: string; name: string }[]; vatRate: string;
-  quotes: { no: number; total: string; at: string }[];
+  quotes: { no: number; total: string; at: string; customerId?: string | null; customerName?: string | null }[];
   /** the number the next quotation should get (the real one comes back when it is saved) */
   nextQuoteNo?: number;
-  can: { shift: boolean; sell: boolean; desk: boolean; collect: boolean; ret: boolean; retNoReceipt: boolean; skipCustomer: boolean; discount: boolean; priceChange: boolean; cashOut: boolean; addCustomer: boolean; seeBasePrice?: boolean; hold?: boolean; stockElsewhere?: boolean; pastReceipts?: boolean; camera?: boolean; finderMulti?: boolean; branchStock?: boolean; pickSize?: boolean };
+  can: { shift: boolean; sell: boolean; desk: boolean; collect: boolean; ret: boolean; retNoReceipt: boolean; skipCustomer: boolean; discount: boolean; priceChange: boolean; cashOut: boolean; addCustomer: boolean; seeBasePrice?: boolean; hold?: boolean; stockElsewhere?: boolean; pastReceipts?: boolean; camera?: boolean; finderMulti?: boolean; branchStock?: boolean; pickSize?: boolean; mergeQuotes?: boolean };
   approval: { discount: boolean; ret: boolean; cashOut: boolean };
 };
 
@@ -544,6 +544,8 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
     if (mode === "desk") { setEditId(q.id); setEditNo(q.quoteNo); setLines(mapped); setNote(q.note ?? ""); }
     else {
       if (quotes.some((x) => x.id === q.id)) return;
+      if (quotes.length && !p.can.mergeQuotes) return p.setMsg({ ok: false, text: err("merge_not_allowed") });
+      if (quotes.length && customer && q.customerId && q.customerId !== customer.id) return p.setMsg({ ok: false, text: err("quote_other_customer") });
       setQuotes((qs) => [...qs, { id: q.id, no: q.quoteNo }]);
       if (!quoteId) setQuoteId(q.id);
       setLines((ls) => [...ls, ...mapped]);
@@ -817,6 +819,18 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
             {quotes.length > 0 && <span className="text-gray-600">{t.pos.extra.quotesOnReceipt}:</span>}
             {quotes.map((q) => <span key={q.id} className="badge-blue">#{q.no}</span>)}
             {editId && <span className="badge-blue">{t.pos.extra.editQuote}{editNo}</span>}
+            {mode === "collect" && p.can.mergeQuotes && customer && (() => {
+              // the same customer's other open quotations: one press adds each to this receipt
+              const more = p.quotes.filter((x) => x.customerId === customer.id && !quotes.some((y) => y.no === x.no));
+              if (!more.length) return null;
+              return (
+                <span className="flex flex-wrap items-center gap-2" data-testid="same-customer-quotes">
+                  <span className="text-gray-600">{t.pos.extra.sameCustomerQuotes}:</span>
+                  {more.map((x) => <button key={x.no} type="button" className="btn-ghost text-xs" data-testid="add-customer-quote" onClick={() => void loadQuote(x.no)}>+ #{x.no} · {x.total}</button>)}
+                  {more.length > 1 && <button type="button" className="btn-ghost text-xs" data-testid="add-all-customer-quotes" onClick={async () => { for (const x of more) await loadQuote(x.no); }}>{t.pos.extra.addAllQuotes}</button>}
+                </span>
+              );
+            })()}
             <button className="text-xs text-red-600 underline" onClick={async () => {
               for (const id of editId ? [editId] : quotes.map((q) => q.id)) await cancelQuotationAction(id);
               p.setMsg({ ok: true, text: t.pos.extra.quoteCancelled }); reset(); p.router.refresh();
@@ -828,7 +842,7 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
             <div className="mb-1 font-medium text-gray-700">{t.pos.openQuotes}</div>
             {p.quotes.length === 0 ? <p className="text-gray-500">{t.pos.noQuotes}</p> : (
               <div className="flex flex-wrap gap-2">
-                {p.quotes.map((q) => <button key={q.no} className="btn-ghost" data-waiting onClick={() => { setQuoteNo(String(q.no)); void loadQuote(q.no); }} onKeyDown={moveAmong("[data-waiting]", "[data-quote-box]")}>#{q.no} · {q.total}</button>)}
+                {p.quotes.map((q) => <button key={q.no} className="btn-ghost" data-waiting onClick={() => { setQuoteNo(String(q.no)); void loadQuote(q.no); }} onKeyDown={moveAmong("[data-waiting]", "[data-quote-box]")}>#{q.no}{q.customerName ? ` · ${q.customerName}` : ""} · {q.total}{p.can.mergeQuotes && q.customerId && p.quotes.filter((x) => x.customerId === q.customerId).length > 1 ? ` (${p.quotes.filter((x) => x.customerId === q.customerId).length})` : ""}</button>)}
               </div>
             )}
           </div>

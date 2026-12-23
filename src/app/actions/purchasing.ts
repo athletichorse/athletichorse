@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { SUPPLIER_METHODS, errCode, isCurrency, latin, num, numLoose } from "@/lib/purchasing";
 import { FX_CURRENCIES, expectedSar, readRates } from "@/lib/fx";
 import { higherPrices } from "@/lib/purchase-price";
+import { payFromAccount } from "@/lib/money-pay";
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; error: string; line?: number; field?: string };
 const isId = (v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
@@ -72,7 +73,10 @@ export async function addSupplierPaymentAction(form: FormData) {
   const method = String(form.get("method") ?? "bank");
   if (!(SUPPLIER_METHODS as readonly string[]).includes(method)) return back("bad_status");
   const clientId = isId(form.get("client_id")) ? String(form.get("client_id")) : crypto.randomUUID();
+  const acc = await payFromAccount(s, form.get("account_id"));
+  if (acc === false) return back("bad_account");
   const { error } = await db().from("supplier_payments").insert({
+    account_id: acc,
     client_id: clientId, supplier_id: sid, paid_on: day(form.get("paid_on")) ?? new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }),
     currency, rate, amount, amount_sar: (Math.round(Number(amount) * Number(rate) * 100) / 100).toFixed(2), method,
     ref: txt(form.get("ref"), 60) || null, note: String(form.get("note") ?? "").trim().slice(0, 500), created_by: s.id,
@@ -89,6 +93,10 @@ export type PoInput = {
   id?: string; clientId: string; supplierId: string; locationId: string; currency: string; rate: string;
   expectedOn: string; supplierRef: string; notes: string; status: "draft" | "ordered";
   lines: { variantId: string; qty: string; unitCost: string }[];
+  /** Off the supplier's bill, in the invoice's currency (spread over the lines by value). */
+  discount?: string;
+  /** Shipping, transport, customs… paid to others, in SAR: goes into the items' cost, not owed to the supplier. */
+  extraCost?: string; extraNote?: string;
 };
 
 export async function savePurchaseOrderAction(input: PoInput): Promise<R<{ id: string; poNo: number }>> {
@@ -109,6 +117,13 @@ export async function savePurchaseOrderAction(input: PoInput): Promise<R<{ id: s
     if (cost === null) return { ok: false, error: "bad_cost" };
     lines.push({ variant_id: l.variantId, qty, unit_cost: cost });
   }
+  // discount / extra costs: only someone with the switch may change them (others keep what the invoice had)
+  const mayExtras = s.perms.has("purchasing.discount_extras");
+  const discount = mayExtras ? num(input.discount || "0", 2, true) : null;
+  const extraCost = mayExtras ? num(input.extraCost || "0", 2, true) : null;
+  if (mayExtras && (discount === null || extraCost === null)) return { ok: false, error: "bad_extras" };
+  if (mayExtras && Number(discount) > lines.reduce((a, l) => a + Number(l.qty) * Number(l.unit_cost), 0) + 0.001) return { ok: false, error: "bad_discount" };
+  const { data: prev } = input.id ? await db().from("purchase_orders").select("discount, extra_cost, extra_note").eq("id", input.id).maybeSingle() : { data: null };
   const { data, error } = await db().rpc("save_purchase_order", {
     p: {
       id: input.id ?? null, client_id: input.clientId, supplier_id: input.supplierId, location_id: input.locationId, currency, rate,
@@ -118,9 +133,24 @@ export async function savePurchaseOrderAction(input: PoInput): Promise<R<{ id: s
   });
   if (error || !data) return { ok: false, error: errCode(error?.message, PO_ERRORS) };
   const r = data as { id: string; po_no: number; duplicate: boolean };
-  if (!r.duplicate) await audit(s.id, input.id ? "purchase.update" : "purchase.create", "purchase_order", r.id, { po_no: r.po_no, status: input.status });
+  if (!r.duplicate) {
+    const ex = await applyExtras(mayExtras, r.id, input, prev);
+    if (!ex.ok) return { ok: false, error: ex.error };
+  }
+  if (!r.duplicate) await audit(s.id, input.id ? "purchase.update" : "purchase.create", "purchase_order", r.id, { po_no: r.po_no, status: input.status, discount: discount ?? prev?.discount ?? 0, extra_cost: extraCost ?? prev?.extra_cost ?? 0 });
   revalidatePath("/purchasing");
   return { ok: true, id: r.id, poNo: r.po_no };
+}
+
+type Prev = { discount: number | string; extra_cost: number | string; extra_note: string } | null;
+async function applyExtras(may: boolean, orderId: string, input: PoInput, prev: Prev): Promise<{ ok: true } | { ok: false; error: string }> {
+  const p = may
+    ? { order_id: orderId, discount: num(input.discount || "0", 2, true) ?? "0", extra_cost: num(input.extraCost || "0", 2, true) ?? "0", extra_note: String(input.extraNote ?? "").trim().slice(0, 200) }
+    : { order_id: orderId, discount: String(prev?.discount ?? 0), extra_cost: String(prev?.extra_cost ?? 0), extra_note: prev?.extra_note ?? "" };
+  if (Number(p.discount) === 0 && Number(p.extra_cost) === 0 && !prev) return { ok: true }; // nothing to spread on a new invoice
+  const { error } = await db().rpc("apply_purchase_extras", { p });
+  if (error) return { ok: false, error: errCode(error.message, ["bad_discount", "bad_extras", "locked"]) };
+  return { ok: true };
 }
 
 /** Mark ordered, or cancel (only while nothing has been received). */

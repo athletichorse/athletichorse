@@ -8,16 +8,20 @@ import { cartons, fill } from "@/lib/logistics";
 import { CURRENCIES } from "@/lib/purchasing";
 import { LinesEditor, type EditLine } from "./LinesEditor";
 
+const latinNum = (v: string) => v.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[٫]/g, ".").replace(/[,\s]/g, "").trim();
+
 export type PoInitial = {
   id: string; supplierId: string; locationId: string; currency: string; rate: string; expectedOn: string; supplierRef: string; notes: string; lines: EditLine[];
+  discount?: string; extraCost?: string; extraNote?: string;
 };
 
 /** New or changed purchase order: supplier, store, currency + rate, and the items with their unit cost. */
-export function PurchaseOrderForm({ t, locale, suppliers, locations, initial, defaultSupplier }: {
+export function PurchaseOrderForm({ t, locale, suppliers, locations, initial, defaultSupplier, canExtras = false }: {
   t: Dict; locale: Locale; suppliers: { id: string; name: string; currency: string }[]; locations: { id: string; name: string }[];
-  initial?: PoInitial; defaultSupplier?: string;
+  initial?: PoInitial; defaultSupplier?: string; canExtras?: boolean;
 }) {
   const P = t.purchasing;
+  const X = P.extras;
   const router = useRouter();
   const first = suppliers.find((s) => s.id === (initial?.supplierId ?? defaultSupplier)) ?? suppliers[0];
   const [supplierId, setSupplierId] = useState(first?.id ?? "");
@@ -28,6 +32,9 @@ export function PurchaseOrderForm({ t, locale, suppliers, locations, initial, de
   const [supplierRef, setSupplierRef] = useState(initial?.supplierRef ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [lines, setLinesRaw] = useState<EditLine[]>(initial?.lines ?? []);
+  const [discount, setDiscount] = useState(initial?.discount && Number(initial.discount) ? initial.discount : "");
+  const [extraCost, setExtraCost] = useState(initial?.extraCost && Number(initial.extraCost) ? initial.extraCost : "");
+  const [extraNote, setExtraNote] = useState(initial?.extraNote ?? "");
   const [info, setInfo] = useState<Record<string, PackInfo>>({});
   // carton / CBM / China price of the items (fetched once per item); the China price fills an empty unit cost when the currency matches
   async function learn(ids: string[], cur: string) {
@@ -47,6 +54,12 @@ export function PurchaseOrderForm({ t, locale, suppliers, locations, initial, de
   const clientId = useRef(crypto.randomUUID());
   const currencies = [...new Set([...CURRENCIES, ...suppliers.map((s) => s.currency), currency])];
   const total = lines.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.price) || 0), 0);
+  // discount off the bill and extra costs (SAR), both spread over the lines by value
+  const disc = Math.max(0, Number(latinNum(discount)) || 0), extra = Math.max(0, Number(latinNum(extraCost)) || 0);
+  const fx = currency === "SAR" ? 1 : Number(rate) || 0;
+  const factor = total > 0 ? 1 - disc / total : 1;
+  const pieceSar = (price: string) => { const pr = Number(price) || 0; return pr * factor * fx + (total > 0 ? (extra * pr) / total : 0); };
+  const hasExtras = disc > 0 || extra > 0;
   currencyRef.current = currency;
   const packs = lines.map((l) => cartons(Number(l.qty) || 0, info[l.variantId]));
   const totCartons = packs.reduce((a, x) => a + (x.cartons ?? 0), 0);
@@ -65,6 +78,7 @@ export function PurchaseOrderForm({ t, locale, suppliers, locations, initial, de
     const r = await savePurchaseOrderAction({
       id: initial?.id, clientId: clientId.current, supplierId, locationId, currency, rate: currency === "SAR" ? "1" : rate, expectedOn, supplierRef, notes, status,
       lines: lines.map((l) => ({ variantId: l.variantId, qty: l.qty, unitCost: l.price })),
+      ...(canExtras ? { discount: latinNum(discount) || "0", extraCost: latinNum(extraCost) || "0", extraNote } : {}),
     }).catch(() => ({ ok: false as const, error: "network" }));
     setBusy(false);
     if (!r.ok) return setErr((P.errors as Record<string, string>)[r.error] ?? r.error);
@@ -107,12 +121,27 @@ export function PurchaseOrderForm({ t, locale, suppliers, locations, initial, de
               {c.cartons !== null ? `${c.cartons} ${P.cartons}${c.cbm !== null ? ` · ${c.cbm} CBM` : ""}` : ""}
               {i.china_price !== null ? ` · ${P2.chinaPrice}: ${i.china_price} ${i.china_currency}` : ""}
               {i.expected_sar !== null ? ` · ${P2.expected}: ${i.expected_sar} SAR` : ""}
+              {hasExtras && Number(l.price) > 0 ? ` · ${X.pieceCost}: ${pieceSar(l.price).toFixed(2)} SAR` : ""}
             </div>;
           }} />
+        {lines.length > 0 && canExtras && (
+          <div className="mt-3 grid gap-3 rounded-lg border border-dashed border-[var(--line)] p-3 sm:grid-cols-3" data-testid="po-extras">
+            <div><label className="label" htmlFor="po-discount">{X.discount} ({currency})</label>
+              <input id="po-discount" className="input" dir="ltr" inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" /></div>
+            <div><label className="label" htmlFor="po-extra">{X.extraCost}</label>
+              <input id="po-extra" className="input" dir="ltr" inputMode="decimal" value={extraCost} onChange={(e) => setExtraCost(e.target.value)} placeholder="0" /></div>
+            <div><label className="label" htmlFor="po-extra-note">{X.extraNote}</label>
+              <input id="po-extra-note" className="input" value={extraNote} maxLength={200} onChange={(e) => setExtraNote(e.target.value)} /></div>
+            <p className="text-xs text-gray-500 sm:col-span-3">{X.extraHint}</p>
+          </div>
+        )}
         {lines.length > 0 && (
           <div className="mt-3 flex flex-wrap justify-end gap-4 text-sm" data-testid="po-total">
             <span>{P.total}: <b dir="ltr">{total.toFixed(2)} {currency}</b></span>
-            {currency !== "SAR" && <span>{P.totalSar}: <b dir="ltr">{(total * (Number(rate) || 0)).toFixed(2)} SAR</b></span>}
+            {disc > 0 && <span>{X.discount}: <b dir="ltr" className="text-red-700">− {disc.toFixed(2)} {currency}</b></span>}
+            {disc > 0 && <span>{X.owed}: <b dir="ltr" data-testid="po-owed">{(total - disc).toFixed(2)} {currency}</b></span>}
+            {currency !== "SAR" && <span>{P.totalSar}: <b dir="ltr">{((total - disc) * (Number(rate) || 0)).toFixed(2)} SAR</b></span>}
+            {extra > 0 && <span>{X.extraCost}: <b dir="ltr">+ {extra.toFixed(2)} SAR</b></span>}
           </div>
         )}
         {lines.length > 0 && (

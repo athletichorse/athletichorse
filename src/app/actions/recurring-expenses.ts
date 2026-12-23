@@ -7,6 +7,7 @@ import { db } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { num } from "@/lib/purchasing";
 import { EXPENSE_METHODS, FREQUENCIES } from "@/lib/recurring";
+import { payFromAccount } from "@/lib/money-pay";
 
 const isId = (v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 const day = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "")) ? String(v) : null);
@@ -70,7 +71,10 @@ export async function payRecurringAction(form: FormData) {
   if (!(EXPENSE_METHODS as readonly string[]).includes(method)) return back("bad");
   const { data: r } = await db().from("recurring_expenses").select("id, name, location_id, expense_type_id").eq("id", rid).maybeSingle();
   if (!r) return back("bad");
+  const acc = await payFromAccount(s, form.get("account_id"));
+  if (acc === false) return back("bad_account");
   const { error } = await db().from("expense_payments").insert({
+    account_id: acc,
     client_id: isId(form.get("client_id")) ? String(form.get("client_id")) : crypto.randomUUID(),
     recurring_id: rid, period, amount, method, paid_on: day(form.get("paid_on")) ?? new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }),
     ref: txt(form.get("ref"), 60) || null, location_id: r.location_id, expense_type_id: r.expense_type_id, created_by: s.id,
@@ -92,7 +96,10 @@ export async function addOneOffExpenseAction(form: FormData) {
   const method = String(form.get("method") ?? "bank");
   if (!(EXPENSE_METHODS as readonly string[]).includes(method)) return back("bad");
   const paidOn = day(form.get("paid_on")) ?? new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+  const acc = await payFromAccount(s, form.get("account_id"));
+  if (acc === false) return back("bad_account");
   const { error } = await db().from("expense_payments").insert({
+    account_id: acc,
     client_id: isId(form.get("client_id")) ? String(form.get("client_id")) : crypto.randomUUID(),
     recurring_id: null, name, period: `${paidOn.slice(0, 7)}-01`, paid_on: paidOn, amount, method,
     ref: txt(form.get("ref"), 60) || null, location_id: isId(form.get("location_id")) ? String(form.get("location_id")) : null,

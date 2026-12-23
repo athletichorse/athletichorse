@@ -27,7 +27,7 @@ export default async function PurchasePage({ params, searchParams }: { params: P
   const { data: o } = await db().from("purchase_orders").select("*").eq("id", id).maybeSingle();
   if (!o) notFound();
   const [{ data: ls }, { data: sup }, { data: loc }, { data: rcs }, { data: rets }] = await Promise.all([
-    db().from("purchase_order_lines").select("line_no, variant_id, qty, unit_cost, received_qty").eq("order_id", id).order("line_no"),
+    db().from("purchase_order_lines").select("line_no, variant_id, qty, unit_cost, gross_unit_cost, landed_unit_sar, received_qty").eq("order_id", id).order("line_no"),
     db().from("suppliers").select("id, name, factory").eq("id", o.supplier_id).maybeSingle(),
     db().from("locations").select("name_en, name_ar").eq("id", o.location_id).maybeSingle(),
     db().from("purchase_receipts").select("id, bill_no, received_on, amount, amount_sar, stock_doc_id, created_at").eq("order_id", id).order("created_at"),
@@ -98,7 +98,9 @@ export default async function PurchasePage({ params, searchParams }: { params: P
         <section className="card">
           {row(P.currency, `${o.currency}${o.currency !== "SAR" ? ` · 1 = ${Number(o.rate)} SAR` : ""}`)}
           {row(P.total, <span dir="ltr">{Number(o.total).toFixed(2)} {o.currency}</span>)}
+          {Number(o.discount ?? 0) > 0 && row(P.extras.discount, <span dir="ltr" className="text-red-700" data-testid="po-discount">− {Number(o.discount).toFixed(2)} {o.currency}</span>)}
           {o.currency !== "SAR" && row(P.totalSar, <span dir="ltr">{(Number(o.total) * Number(o.rate)).toFixed(2)} SAR</span>)}
+          {Number(o.extra_cost ?? 0) > 0 && row(P.extras.extraCost, <span data-testid="po-extra-cost"><span dir="ltr">+ {Number(o.extra_cost).toFixed(2)} SAR</span>{o.extra_note ? ` · ${o.extra_note}` : ""}</span>)}
           {row(P.expected, showDate(o.expected_on))}
           {o.supplier_ref && row(P.supplierRef, <span dir="ltr">{o.supplier_ref}</span>)}
           {o.notes && row(P.notes, o.notes)}
@@ -116,6 +118,8 @@ export default async function PurchasePage({ params, searchParams }: { params: P
                 <td data-label={P.qty} dir="ltr">{Number(l.qty)}</td>
                 <td data-label={P.received} dir="ltr">{Number(l.received_qty)}</td>
                 <td data-label={P.unitCost} dir="ltr">{Number(l.unit_cost).toFixed(2)}
+                  {l.gross_unit_cost !== null && Number(l.gross_unit_cost) !== Number(l.unit_cost) && <div className="text-xs text-gray-400 line-through">{Number(l.gross_unit_cost).toFixed(2)}</div>}
+                  {l.landed_unit_sar !== null && Number(o.extra_cost ?? 0) > 0 && <div className="text-xs text-gray-500" data-testid="po-piece-cost">{P.extras.pieceCost}: {Number(l.landed_unit_sar).toFixed(2)} SAR</div>}
                   {canFix && Number(l.received_qty) > 0 && (
                     <details className="no-print" data-testid="fix-price"><summary className="cursor-pointer text-xs text-[var(--brand)]">{P.price.fix}</summary>
                       <form action={fixPurchasePriceAction} className="mt-1 flex gap-1">

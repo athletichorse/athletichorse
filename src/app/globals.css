@@ -106,3 +106,13 @@ select.input { width: 100%; text-overflow: ellipsis; }
 @media print {
   .overflow-x-auto:has(> .table) { max-height: none !important; overflow: visible !important; }
 }
+
+/* ---------- Sort by a column / make a column wider (TableTools) ---------- */
+@media (min-width: 640px) {
+  main .table:not(:has(tbody input:not([type=checkbox]):not([type=hidden]), tbody select, tbody textarea)) thead th:not(:has(a, button, input, select)) { cursor: pointer; user-select: none; }
+  main .table th[aria-sort="ascending"]::after { content: " ▲"; font-size: 0.65rem; }
+  main .table th[aria-sort="descending"]::after { content: " ▼"; font-size: 0.65rem; }
+  body.col-edge main .table thead th, body.col-resizing, body.col-resizing * { cursor: col-resize !important; }
+  body.col-resizing { user-select: none; }
+}
+@media print { .table th[aria-sort]::after { content: none; } }
