@@ -1760,6 +1760,25 @@ await page.goto(BASE + "/products?q=E2E-ROPE", { waitUntil: "networkidle" });
   else ok("after saving an item: back on the product list with the same search, \"Saved\" shown");
 }
 
+// items list: one row per item with a search box under each column; a tap opens the item card (sections + stock per location)
+where = "items list";
+await page.goto(BASE + "/products", { waitUntil: "networkidle" });
+{
+  const cs = page.locator("[data-testid=column-search]");
+  await cs.locator('input[aria-label="Code"]').fill("E2E-ROPE-1").catch(() => fail("items list", "no search box under the Code column"));
+  await page.waitForFunction(() => /E2E-ROPE-1/.test(document.querySelector("[data-testid=column-search] tbody")?.textContent ?? ""), null, { timeout: 15000 }).catch(() => {});
+  const head = await cs.locator("thead").innerText().catch(() => "");
+  if (!/Stock \(all locations\)/.test(head) || !/Cost price|Cost/.test(head)) fail("items list", `columns: ${head.replace(/\s+/g, " ")}`);
+  await Promise.all([page.waitForURL(/\/products\/[0-9a-f-]{36}/, { timeout: 15000 }).catch(() => {}), cs.locator("tbody tr[data-hit]").first().click()]);
+  await page.waitForLoadState("networkidle");
+  const parts = await page.locator("[data-testid=card-item], [data-testid=card-storage], [data-testid=card-stock]").count();
+  if (!/\/products\/[0-9a-f-]{36}/.test(page.url()) || parts !== 3) fail("items list", `item card did not open with its parts: ${page.url()} (${parts})`);
+  else if (!(await page.locator("[data-testid=card-stock-chip]").count())) fail("items list", "item card: stock per location not shown");
+  else ok("items list: code search → tap → item card with item, storage and stock per location");
+  await page.goto(BASE + "/products?view=detail", { waitUntil: "networkidle" });
+  if (!(await page.locator("tbody a[href^='/products/']").count())) fail("items list", "detailed view shows no products");
+}
+
 // leaving a page with unsaved changes asks: save, don't save, or stay
 where = "unsaved changes";
 {
