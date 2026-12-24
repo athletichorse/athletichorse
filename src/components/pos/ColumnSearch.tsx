@@ -48,6 +48,9 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
   const tick = (h: ColumnHit, on: boolean) => setTicked((m) => { const n = new Map(m); if (on) n.set(h.variantId, h); else n.delete(h.variantId); return n; });
   const addTicked = () => { for (const h of ticked.values()) onPick?.(h); setTicked(new Map()); };
   const seq = useRef(0);
+  // tablets and computers: the filters sit under the column names (one row), phones: a list
+  const [wide, setWide] = useState(() => typeof window === "undefined" || window.matchMedia("(min-width: 640px)").matches);
+  useEffect(() => { const mq = window.matchMedia("(min-width: 640px)"); const f = () => setWide(mq.matches); mq.addEventListener("change", f); return () => mq.removeEventListener("change", f); }, []);
   const first = useRef<HTMLInputElement>(null);
 
   useEffect(() => { first.current?.focus(); }, []);
@@ -89,8 +92,8 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
       </div>
       {offline && <p className="text-xs text-amber-800">{C.offline}</p>}
 
-      {/* one filter per column: match type + value */}
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {/* one filter per column: match type + value — on phones as a list; on bigger screens under each column name */}
+      {!wide && <div className="grid gap-2">
         {cols.map((k, i) => (
           <div key={k}>
             <div className="mb-1 text-xs font-medium text-gray-600">{label(k)}</div>
@@ -106,7 +109,7 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
             </div>
           </div>
         ))}
-      </div>
+      </div>}
 
       {res && (
         <p className="text-sm text-gray-600" data-testid="finder-count">
@@ -132,14 +135,30 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
           <button type="button" className="btn-ghost" onClick={() => setTicked(new Map())}>{C.clearTicked}</button>
         </div>
       )}
-      {res && res.rows.length === 0 && <p className="text-sm text-gray-500">{C.none}</p>}
-      {res && res.rows.length > 0 && (
-        <div className="max-h-[28rem] overflow-y-auto">
-          <table className="table">
+      {res && res.rows.length === 0 && !wide && <p className="text-sm text-gray-500">{C.none}</p>}
+      {((res && res.rows.length > 0) || wide) && (
+        <div className="max-h-[28rem] overflow-auto">
+          <table className="table table-compact" data-no-tools>
             <thead><tr>{!browse && multi && <th className="w-8"><input type="checkbox" aria-label={C.tickAll} className="h-4 w-4 accent-[var(--brand)]" data-testid="finder-tick-all"
-              checked={res.rows.length > 0 && res.rows.every((h) => ticked.has(h.variantId))} onChange={(e) => { const on = e.target.checked; setTicked((m) => { const n = new Map(m); for (const h of res.rows) { if (on) n.set(h.variantId, h); else n.delete(h.variantId); } return n; }); }} /></th>}{cols.map((k) => <th key={k}>{label(k)}</th>)}{!browse && <th></th>}</tr></thead>
+              checked={!!res && res.rows.length > 0 && res.rows.every((h) => ticked.has(h.variantId))} onChange={(e) => { const on = e.target.checked; setTicked((m) => { const n = new Map(m); for (const h of res?.rows ?? []) { if (on) n.set(h.variantId, h); else n.delete(h.variantId); } return n; }); }} /></th>}{cols.map((k) => <th key={k}>{label(k)}</th>)}{!browse && <th></th>}</tr>
+              {wide && <tr data-testid="finder-filters">{!browse && multi && <th />}{cols.map((k, i) => (
+                <th key={k} className="!p-1 !normal-case">
+                  <div className="flex">
+                    <select aria-label={`${label(k)} · ${C.match}`} title={C.ops[ops[k]]} value={ops[k]} onChange={(e) => setOps({ ...ops, [k]: e.target.value as FinderOp })}
+                      className="w-9 shrink-0 appearance-none rounded-s-md border border-e-0 border-[var(--line)] bg-[var(--brand-soft)] text-center text-xs font-semibold text-[var(--brand)]" dir="ltr">
+                      {(NUMERIC.includes(k) ? NUM_OPS : TEXT_OPS).map((o) => <option key={o} value={o} title={C.ops[o]}>{SYMBOL[o]}</option>)}
+                    </select>
+                    <input ref={i === 0 ? first : undefined} aria-label={label(k)} className="input min-w-[4.5rem] rounded-s-none px-1.5 py-1 text-xs font-normal" value={vals[k] ?? ""}
+                      dir={k === "code" || NUMERIC.includes(k) ? "ltr" : undefined} inputMode={NUMERIC.includes(k) ? "decimal" : undefined}
+                      onChange={(e) => setVals({ ...vals, [k]: e.target.value })}
+                      onKeyDown={(e) => { if (e.key === "Enter" && res?.rows.length === 1) { e.preventDefault(); choose(res.rows[0]); } }} />
+                  </div>
+                </th>
+              ))}{!browse && <th />}</tr>}
+            </thead>
             <tbody>
-              {res.rows.map((h) => (
+              {res && res.rows.length === 0 && <tr><td colSpan={cols.length + 2} className="text-gray-500">{C.none}</td></tr>}
+              {(res?.rows ?? []).map((h) => (
                 <tr key={h.variantId} className={browse ? "" : "cursor-pointer hover:bg-gray-50"} onClick={() => choose(h)}>
                   {!browse && multi && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`${C.tick} ${h.sku ?? h.name}`} className="h-4 w-4 accent-[var(--brand)]" checked={ticked.has(h.variantId)} onChange={(e) => tick(h, e.target.checked)} data-testid="finder-tick" /></td>}
                   <td data-label={C.code} dir="ltr" className="font-mono text-xs">{linkBase && h.sku ? <a href={`${linkBase}${encodeURIComponent(h.sku)}`} className="text-[var(--brand)] underline">{h.sku}</a> : h.sku ?? "—"}</td>
@@ -149,7 +168,7 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
                   <td data-label={C.supplier}>{h.supplier || "—"}</td>
                   <td data-label={C.factory}>{h.factory || "—"}</td>
                   <td data-label={C.price} dir="ltr">{h.price}</td>
-                  {res.canCost && <td data-label={C.cost} dir="ltr">{h.cost ?? "—"}</td>}
+                  {res?.canCost && <td data-label={C.cost} dir="ltr">{h.cost ?? "—"}</td>}
                   {locationId && <td data-label={C.stock} dir="ltr" className={h.stock !== null && Number(h.stock) <= 0 ? "text-red-600" : ""}>{h.stock ?? "—"}</td>}
                   {!browse && <td><button type="button" className="btn-ghost py-1 text-sm" onClick={(e) => { e.stopPropagation(); choose(h); }}>{C.add}</button></td>}
                 </tr>

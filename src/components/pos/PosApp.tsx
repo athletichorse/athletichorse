@@ -137,13 +137,13 @@ function ShiftView(p: Props & { tab: string; setTab: (t: "sell" | "desk" | "coll
 
   return (
     <div className="space-y-4">
-      <div className="card flex flex-wrap items-center gap-3 p-4">
+      {view === "home" && <div className="card flex flex-wrap items-center gap-3 p-4">
         <div className="min-w-0 flex-1">
           <div className="font-semibold text-gray-900">{locName}</div>
           <div className="text-xs text-gray-500">{t.pos.shiftOpen} {formatDateTime(new Date(s.openedAt), locale)} · {p.me.name}</div>
         </div>
         <a href={`/pos/shifts/${s.id}`} className="btn-ghost">{t.pos.extra.shiftReport}</a>
-      </div>
+      </div>}
 
       <OfflineBar t={t} locale={locale} off={off} canManage={p.canManageOffline} err={err} screens={offScreens} />
 
@@ -227,19 +227,34 @@ function ShiftView(p: Props & { tab: string; setTab: (t: "sell" | "desk" | "coll
           ))}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2 pb-1">
-          <button onClick={() => { setView("home"); p.setMsg(null); }} data-testid="tiles-back" className="flex items-center gap-1 rounded-full border border-[var(--line)] bg-white px-3 py-1.5 text-sm font-medium text-gray-700">
-            <Icon name="back" className="h-4 w-4 rtl:rotate-180" />{t.pos.tiles.back}
-          </button>
-          <span id="till-save-slot" className="contents" />
-          {tiles.map((x) => {
-            const on = (view === "sale" && p.tab === x.key) || view === x.key;
-            return (
-              <button key={x.key} onClick={() => open(x.key)} className={`rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap ${on ? "bg-[var(--brand)] text-white" : "border border-[var(--line)] bg-white text-gray-700"}`}>
-                {x.chip}
-              </button>
-            );
-          })}
+        <div className="space-y-2" data-testid="till-head">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="text-gray-500">{t.pos.title}</span><span className="text-gray-400">›</span>
+            <b className="text-gray-900">{tiles.find((x) => (view === "sale" && p.tab === x.key) || view === x.key)?.label}</b>
+            <div className="flex-1" />
+            {/* the other screens: one tap to switch */}
+            <span className="flex flex-wrap gap-1">
+              {tiles.map((x) => {
+                const on = (view === "sale" && p.tab === x.key) || view === x.key;
+                return (
+                  <button key={x.key} onClick={() => open(x.key)} className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap ${on ? "bg-[var(--brand)] text-white" : "border border-[var(--line)] bg-white text-gray-600 hover:border-[var(--brand)]"}`}>
+                    {x.chip}
+                  </button>
+                );
+              })}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => { setView("home"); p.setMsg(null); }} data-testid="tiles-back" className="flex items-center gap-2 rounded-xl border border-[var(--line)] bg-white px-4 py-2.5 text-base font-semibold text-gray-800 hover:border-[var(--brand)]">
+              <Icon name="back" className="h-4 w-4 rtl:rotate-180" />{t.pos.tiles.home}
+            </button>
+            <span id="till-save-slot" className="contents" />
+            <div className="flex-1" />
+            <div className="flex items-center gap-2 text-sm text-gray-500">
+              <span>{t.pos.location}</span>
+              <span className="rounded-xl border border-[var(--line)] bg-white px-4 py-2.5 text-base font-medium text-gray-900" data-testid="till-branch">{locName}</span>
+            </div>
+          </div>
         </div>
       )}
 
@@ -350,13 +365,14 @@ function ItemSearch({ t, locale, onPick, off, onSlip, locationId, camera = true,
     if (r.length === 1 || r[0]?.exact) pick(r[0]); else setHits(r);
   };
   return (
-    <div className="relative min-w-0">
+    <div className="relative min-w-0" data-cols={cols ? "" : undefined}>
       <div className="flex gap-2">
-        <input ref={ref} autoFocus data-code-box className="input min-w-0 sm:w-64" placeholder={t.pos.scan} aria-label={t.pos.scan} value={term} onChange={(e) => setTerm(e.target.value)}
+        <input ref={ref} autoFocus data-code-box className="input min-w-0 flex-1 py-2.5" placeholder={t.pos.scan} aria-label={t.pos.scan} value={term} onChange={(e) => setTerm(e.target.value)}
           onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); void run(term); }} />
         {camera && <CameraScan label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} onCode={(c) => void run(c)} />}
-        <button type="button" className={`btn-ghost shrink-0 whitespace-nowrap ${cols ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} aria-expanded={cols} data-testid="column-search-open" onClick={() => setCols(!cols)}>
-          ▦ <span className="hidden xl:inline">{t.pos.colSearch.open}</span>
+        <button type="button" className="btn-primary shrink-0 px-5" data-testid="item-search-go" disabled={!term.trim()} onClick={() => void run(term)}>{t.pos.findCustomer}</button>
+        <button type="button" title={t.pos.colSearch.open} className={`btn-ghost shrink-0 whitespace-nowrap ${cols ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} aria-expanded={cols} data-testid="column-search-open" onClick={() => setCols(!cols)}>
+          ▦<span className="sr-only">{t.pos.colSearch.open}</span>
         </button>
       </div>
       {cols && <div className="mt-2"><ColumnSearch t={t} locale={locale} locationId={locationId ?? null} off={off} multi={multi} onClose={() => setCols(false)} onPick={(h, q) => onPick(h, q)} /></div>}
@@ -637,6 +653,7 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
   };
   // ---- the till's helpers (lines, customer, keys)
   const TL = t.pos.till;
+  const TB = "rounded-lg border border-[var(--line)] bg-white px-3 py-1 text-gray-700 hover:border-[var(--brand)] disabled:opacity-40";
   const ids = lines.map((l) => l.variantId).join(",");
   useEffect(() => {
     if (!(p.can.branchStock || p.can.pickSize) || !ids || !p.off.online) return;
@@ -729,29 +746,9 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const saveButton = (cls: string) => (
-    <button type="button" data-testid="till-save" className={`btn-primary items-center gap-2 whitespace-nowrap ${cls}`} disabled={!canSave} onClick={() => void submit()}>
-      <span>{saveLabel}</span>
-      {mode === "desk" && totals && <span className="text-xs font-normal opacity-85" dir="ltr">{formatDecimal(totalH)}</span>}
-      <kbd className="hidden rounded border border-white/40 px-1 text-[10px] font-normal sm:inline">F6</kbd>
-    </button>
-  );
-
-  return (
-    <div className="space-y-3 pb-24 sm:pb-0">
-      {slot ? createPortal(saveButton("hidden sm:inline-flex ms-auto py-1.5 text-sm"), slot) : null}
-      <div className="fixed inset-x-0 bottom-16 z-30 px-3 sm:hidden">{saveButton("flex w-full justify-between py-3 text-base shadow-lg")}</div>
-
-      {/* the details: one row (code · camera · search · customer · salesperson), then a thin line */}
-      <section className="card space-y-2 p-3" data-testid="till-top">
-        <div className="flex flex-wrap items-start gap-2">
-          {mode !== "collect" && (
-            <div className="min-w-0 flex-1 sm:flex-none">
-              <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} onPick={add} off={p.off} locationId={s.locationId} onSlip={mode === "sell" ? (x) => void fromSlip(x) : undefined} />
-            </div>
-          )}
-          {(mode === "collect" || mode === "desk") && (
-            <div className="flex gap-2">
+  // quotation number box: first in "collect"; on a quotation it opens an old one to change (with the tools)
+  const quoteBox = (
+<div className="flex gap-2">
               <input className="input w-36" dir="ltr" inputMode="numeric" data-quote-box placeholder={mode === "desk" ? t.pos.extra.editQuote : t.pos.quoteNo} value={quoteNo} onChange={(e) => setQuoteNo(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") { e.preventDefault(); (e.currentTarget.nextSibling as HTMLButtonElement)?.click(); }
@@ -762,8 +759,30 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
                 await loadQuote(Number(quoteNo));
               }}>{mode === "desk" ? t.pos.extra.load : quotes.length ? t.pos.extra.addQuote : t.pos.loadQuote}</button>
             </div>
+  );
+  const saveButton = (cls: string) => (
+    <button type="button" data-testid="till-save" className={`btn-primary items-center gap-2 whitespace-nowrap ${cls}`} disabled={!canSave} onClick={() => void submit()}>
+      <span>{saveLabel}</span>
+      {mode === "desk" && totals && <span className="text-xs font-normal opacity-85" dir="ltr">{formatDecimal(totalH)}</span>}
+      <kbd className="hidden rounded border border-white/40 px-1 text-[10px] font-normal sm:inline">F6</kbd>
+    </button>
+  );
+
+  return (
+    <div className="space-y-3 pb-24 sm:pb-0">
+      {slot ? createPortal(saveButton("hidden sm:inline-flex rounded-xl px-5 py-2.5 text-base"), slot) : null}
+      <div className="fixed inset-x-0 bottom-16 z-30 px-3 sm:hidden">{saveButton("flex w-full justify-between py-3 text-base shadow-lg")}</div>
+
+      {/* the details: one row (code · camera · search · customer · salesperson), then a thin line */}
+      <section className="card space-y-2 p-3" data-testid="till-top">
+        <div className="flex flex-wrap items-start gap-2">
+          {mode !== "collect" && (
+            <div className="min-w-0 basis-full lg:basis-0 lg:flex-[3] has-[[data-cols]]:!flex-[1_1_100%]">
+              <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} onPick={add} off={p.off} locationId={s.locationId} onSlip={mode === "sell" ? (x) => void fromSlip(x) : undefined} />
+            </div>
           )}
-          <div className="relative min-w-0" data-testid="till-customer">
+          {mode === "collect" && quoteBox}
+          <div className="relative min-w-0 flex-1 lg:flex-[2]" data-testid="till-customer">
             {customer ? (
               <div className="flex items-center gap-2 rounded-full border border-[var(--line)] bg-gray-50 px-3 py-1.5 text-sm" data-testid="customer">
                 <span aria-hidden>👤</span><b className="max-w-48 truncate">{customer.name || <span dir="ltr">{customer.phone}</span>}</b>
@@ -772,7 +791,7 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
               </div>
             ) : (
               <div className="flex gap-1.5">
-                <input className="input w-44" placeholder={t.pos.extra.searchCustomer} aria-label={t.pos.customer} value={phone}
+                <input className="input min-w-0 flex-1 py-2.5" placeholder={t.pos.extra.searchCustomer} aria-label={t.pos.customer} value={phone}
                   onChange={(e) => { setPhone(e.target.value); setCustNotFound(false); setCustHits(null); setAddMode(false); }}
                   onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); if (custNotFound && p.can.addCustomer) void addNewCustomer(); else if (phone.trim()) void lookCustomer(phone); }} />
                 {custNotFound && fullPhone(phone) && p.can.addCustomer
@@ -786,9 +805,9 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
               </div>
             )}
           </div>
-          <label className="flex items-center gap-1.5 text-sm text-gray-600">
-            <span aria-hidden>🧑‍💼</span><span className="sr-only">{t.pos.salesperson}</span>
-            <select className="input w-auto py-1.5" aria-label={t.pos.salesperson} value={salesperson} onChange={(e) => setSalesperson(e.target.value)}>{p.people.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          <label className="flex items-center gap-2 text-sm text-gray-600">
+            <span>{t.pos.salesperson}</span>
+            <select className="input w-auto py-2.5" aria-label={t.pos.salesperson} value={salesperson} onChange={(e) => setSalesperson(e.target.value)}>{p.people.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
           </label>
         </div>
 
@@ -848,20 +867,21 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[var(--line)] pt-2 text-xs text-gray-500" data-testid="till-line">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm text-gray-500" data-testid="till-line">
           <span>
-            <b className="text-gray-900">{TL.items.replace("{n}", String(lines.length))}</b> · {t.pos.total} <b className="text-gray-900" dir="ltr">{totals ? formatDecimal(totalH) : "—"}</b>
+            <span className="font-medium text-gray-700">{TL.items.replace("{n}", String(lines.length))}</span> <b className="ms-2 text-base text-gray-900" dir="ltr">{totals ? formatDecimal(totalH) : "0.00"}</b>
             {discH > 0n && <> · {TL.discount} <b className="text-red-700" dir="ltr">− {formatDecimal(discH)}</b></>}
             {addH > 0n && <> · {TL.addition} <b className="text-emerald-700" dir="ltr">+ {formatDecimal(addH)}</b></>}
             {note && <> · 💬 <span className="text-gray-700">{note}</span></>}
           </span>
-          <span className="flex flex-wrap gap-1">
-            {p.can.discount && !locked && lines.length > 0 && <button type="button" className={`rounded-md border px-2 py-0.5 ${tool === "disc" ? "border-[var(--brand)] text-[var(--brand)]" : "border-[var(--line)] bg-white"}`} onClick={() => setTool(tool === "disc" ? "" : "disc")} data-testid="tool-discount">{TL.discount}</button>}
-            {p.can.priceChange && !locked && lines.length > 0 && <button type="button" className={`rounded-md border px-2 py-0.5 ${tool === "add" ? "border-[var(--brand)] text-[var(--brand)]" : "border-[var(--line)] bg-white"}`} onClick={() => setTool(tool === "add" ? "" : "add")} data-testid="tool-addition">{TL.addition}</button>}
-            {mode !== "collect" && <button type="button" className={`rounded-md border px-2 py-0.5 ${tool === "note" ? "border-[var(--brand)] text-[var(--brand)]" : "border-[var(--line)] bg-white"}`} onClick={() => setTool(tool === "note" ? "" : "note")} data-testid="tool-note">{TL.note}</button>}
-            {mode === "sell" && p.can.hold && lines.length > 0 && <button type="button" className="rounded-md border border-[var(--line)] bg-white px-2 py-0.5" onClick={hold} data-testid="hold-sale">⏸ {t.pos.held.hold}</button>}
-            {mode === "sell" && p.can.hold && <button type="button" className="rounded-md border border-[var(--line)] bg-white px-2 py-0.5" onClick={() => setHeld(held ? null : readHeld(heldKey))} data-testid="held-open">{t.pos.held.list}</button>}
-            {!locked && lines.length > 0 && <button type="button" className="rounded-md border border-[var(--line)] bg-white px-2 py-0.5 text-red-700" onClick={() => { if (window.confirm(TL.clearAsk)) reset(); }} data-testid="tool-clear">{TL.clear}</button>}
+          <span className="flex flex-wrap items-center gap-1.5">
+            {mode === "desk" && <span className="me-2 [&_.input]:w-40 [&_.input]:py-1 [&_button]:py-1">{quoteBox}</span>}
+            {p.can.discount && !locked && <button type="button" disabled={!lines.length} className={`${TB} ${tool === "disc" ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} onClick={() => setTool(tool === "disc" ? "" : "disc")} data-testid="tool-discount">% {TL.discount}</button>}
+            {p.can.priceChange && !locked && <button type="button" disabled={!lines.length} className={`${TB} ${tool === "add" ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} onClick={() => setTool(tool === "add" ? "" : "add")} data-testid="tool-addition">+ {TL.addition}</button>}
+            {mode !== "collect" && <button type="button" className={`${TB} ${tool === "note" ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} onClick={() => setTool(tool === "note" ? "" : "note")} data-testid="tool-note">💬 {TL.note}</button>}
+            {mode === "sell" && p.can.hold && <button type="button" disabled={!lines.length} className={TB} onClick={hold} data-testid="hold-sale">⏸ {t.pos.held.hold}</button>}
+            {mode === "sell" && p.can.hold && <button type="button" className={TB} onClick={() => setHeld(held ? null : readHeld(heldKey))} data-testid="held-open">{t.pos.held.list}</button>}
+            {!locked && <button type="button" disabled={!lines.length} className={`${TB} text-red-700`} onClick={() => { if (window.confirm(TL.clearAsk)) reset(); }} data-testid="tool-clear">✕ {TL.clear}</button>}
           </span>
         </div>
         {tool === "disc" && (
@@ -894,7 +914,12 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
 
       {/* the items */}
       <section className="card overflow-hidden p-0">
-        {lines.length === 0 ? <p className="py-8 text-center text-sm text-gray-500">{t.pos.cartEmpty}</p> : (
+        {lines.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 py-12 text-gray-500" data-testid="till-empty">
+            <Icon name="barcode" className="h-16 w-16 text-gray-600" />
+            <p className="text-base">{t.pos.cartEmpty}</p>
+          </div>
+        ) : (
           <div className="overflow-x-auto"><table className="table table-compact" data-testid="till-lines">
             <thead><tr><th className="!text-start">{TL.item}</th>{p.can.branchStock && <th>{TL.stock}</th>}<th>{TL.unit}</th><th>{TL.qty}</th><th>{TL.total}</th><th></th></tr></thead>
             <tbody>
