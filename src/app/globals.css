@@ -116,3 +116,7 @@ select.input { width: 100%; text-overflow: ellipsis; }
   body.col-resizing { user-select: none; }
 }
 @media print { .table th[aria-sort]::after { content: none; } }
+
+/* till items: the item cell (picture + name) reads from the start, like a list */
+.till-lines td > .flex[data-testid="line-item"] { justify-content: flex-start; }
+.till-lines th:nth-child(3) { text-align: start; }

@@ -732,7 +732,7 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
   const lineTotal = (l: Line) => { try { return formatDecimal((toHalalas(l.price) * toMilliQty(l.qty || "0")) / 1000n - toHalalas(l.discount || "0")); } catch { return "—"; } };
   const discH = lines.reduce((a, l) => a + (safeH(l.discount) ?? 0n), 0n);
   const addH = lines.reduce((a, l) => { const d = ((safeH(l.price) ?? 0n) - (safeH(l.listPrice) ?? 0n)) * (safeQ(l.qty) ?? 0n) / 1000n; return d > 0n ? a + d : a; }, 0n);
-  const stockTone = (n: number) => (n <= 0 ? "bg-red-50 text-red-700" : n <= 3 ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700");
+  const stockTone = (n: number) => (n <= 0 ? "border-red-200 bg-red-50 text-red-700" : n <= 3 ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700");
   const canSave = !busy && lines.length > 0 && !!totals && !(mode !== "desk" && payments.length > 0 && paidH !== totalH);
   const saveLabel = busy ? t.pos.paying : mode === "desk" ? `${t.pos.saveQuote} #${editNo ?? nextNo}` : `${t.pos.pay} ${totals ? formatSAR(totalH, locale) : ""}`;
   // F2 or F6 saves / pays from anywhere on the till (presses the visible save button, so its checks apply)
@@ -869,7 +869,7 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm text-gray-500" data-testid="till-line">
           <span>
-            <span className="font-medium text-gray-700">{TL.items.replace("{n}", String(lines.length))}</span> <b className="ms-2 text-base text-gray-900" dir="ltr">{totals ? formatDecimal(totalH) : "0.00"}</b>
+            <span className="font-medium text-gray-700">{TL.items.replace("{n}", "").trim()}</span> <span className="ms-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--brand)] px-1.5 text-xs font-bold text-white" data-testid="till-count">{lines.length}</span> <b className="ms-2 text-base text-gray-900" dir="ltr">{totals ? formatDecimal(totalH) : "0.00"}</b>
             {discH > 0n && <> · {TL.discount} <b className="text-red-700" dir="ltr">− {formatDecimal(discH)}</b></>}
             {addH > 0n && <> · {TL.addition} <b className="text-emerald-700" dir="ltr">+ {formatDecimal(addH)}</b></>}
             {note && <> · 💬 <span className="text-gray-700">{note}</span></>}
@@ -912,6 +912,12 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
         )}
       </section>
 
+      {/* items with no stock in this branch: a reminder to check the shelf (the sale is not stopped) */}
+      {p.can.branchStock && (() => {
+        const none = lines.filter((l) => { const n = info[l.variantId]?.stock; return n !== null && n !== undefined && n <= 0; });
+        return none.length ? <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="zero-stock">{TL.zeroHere.replace("{names}", none.map((l) => `${l.name}${l.options ? ` - ${l.options}` : ""}`).join("، "))}</p> : null;
+      })()}
+
       {/* the items */}
       <section className="card overflow-hidden p-0">
         {lines.length === 0 ? (
@@ -920,8 +926,8 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
             <p className="text-base">{t.pos.cartEmpty}</p>
           </div>
         ) : (
-          <div className="overflow-x-auto"><table className="table table-compact" data-testid="till-lines">
-            <thead><tr><th className="!text-start">{TL.item}</th>{p.can.branchStock && <th>{TL.stock}</th>}<th>{TL.unit}</th><th>{TL.qty}</th><th>{TL.total}</th><th></th></tr></thead>
+          <div className="overflow-x-auto"><table className="table till-lines" data-testid="till-lines" data-no-tools>
+            <thead><tr><th className="w-8"></th><th>{TL.code}</th><th className="!text-start">{TL.item}</th><th>{TL.price}</th><th>{TL.qty}</th><th>{TL.total}</th><th className="w-10"></th></tr></thead>
             <tbody>
               {lines.flatMap((l, i) => {
                 const set = (patch: Partial<Line>) => { setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x))); setPayments([]); };
@@ -931,14 +937,19 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
                 const was = l.base ?? l.listPrice;
                 const rows = [
                   <tr key={l.variantId} data-line={l.sku ?? l.variantId}>
+                    <td className="text-xs text-gray-400">{i + 1}</td>
+                    <td data-label={TL.code} dir="ltr" className="font-mono text-sm text-gray-600">{l.sku ?? "—"}</td>
                     <td className="cell-title">
-                      <div className={`flex items-center gap-2 text-start ${sizes.length ? "cursor-pointer" : ""}`} onClick={() => sizes.length && setSizesOf(sizesOf === l.variantId ? null : l.variantId)} data-testid="line-item">
-                        <span className="w-4 shrink-0 text-xs font-normal text-gray-400">{i + 1}</span>
+                      <div className={`flex items-center gap-3 text-start ${sizes.length ? "cursor-pointer" : ""}`} onClick={() => sizes.length && setSizesOf(sizesOf === l.variantId ? null : l.variantId)} data-testid="line-item">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {l.image ? <img src={l.image} alt="" className="h-9 w-9 shrink-0 rounded border border-[var(--line)] bg-white object-contain" data-testid="cart-picture" /> : <span className="h-9 w-9 shrink-0 rounded bg-gray-100" />}
+                        {l.image ? <img src={l.image} alt="" className="h-14 w-14 shrink-0 rounded-lg border border-[var(--line)] bg-white object-contain" data-testid="cart-picture" /> : <span className="h-14 w-14 shrink-0 rounded-lg bg-gray-100" />}
                         <div className="min-w-0">
-                          <div className="truncate">{l.name}</div>
-                          <div className="text-xs font-normal text-gray-500"><span dir="ltr">{l.sku ?? ""}</span>{l.options && <> · {l.options}</>}{sizes.length > 0 && <span className="ms-1 font-semibold text-amber-700">· {TL.pickSize} ▾</span>}</div>
+                          <div className="font-semibold text-gray-900">{l.name}</div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs font-normal">
+                            {l.options && <span className="text-gray-500">{l.options}</span>}
+                            {sizes.length > 0 && <span className="font-semibold text-amber-700">{TL.pickSize}</span>}
+                            {p.can.branchStock && inf?.stock !== null && inf?.stock !== undefined && <span className={`rounded-full border px-2 py-0.5 font-semibold ${stockTone(inf.stock)}`} data-testid="line-stock">{TL.here.replace("{n}", String(inf.stock))}</span>}
+                          </div>
                           {p.can.seeBasePrice && Number(was) !== Number(l.price) && <div className="text-xs font-normal text-amber-700" data-testid="base-price">{TL.was} <s dir="ltr">{Number(was).toFixed(2)}</s></div>}
                           {p.can.stockElsewhere && <button type="button" className="text-xs font-normal text-[var(--brand)] underline" onClick={(e) => { e.stopPropagation(); void showStock(l.variantId); }} data-testid="stock-elsewhere">{t.pos.held.stockAll}</button>}
                           {stockOf?.variantId === l.variantId && (
@@ -949,24 +960,23 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
                         </div>
                       </div>
                     </td>
-                    {p.can.branchStock && <td data-label={TL.stock}>{inf?.stock === null || inf?.stock === undefined ? "—" : <span className={`rounded px-2 py-0.5 text-sm font-semibold ${stockTone(inf.stock)}`} data-testid="line-stock" dir="ltr">{inf.stock}</span>}</td>}
-                    <td data-label={TL.unit} dir="ltr" data-unit={l.price}>{Number(l.price).toFixed(2)}</td>
+                    <td data-label={TL.price} dir="ltr" data-unit={l.price}>{Number(l.price).toFixed(2)}</td>
                     <td data-label={TL.qty}>
-                      <span className="inline-flex items-center gap-1">
-                        {!locked && <button type="button" tabIndex={-1} aria-label="−" className="h-7 w-7 rounded border border-[var(--line)] bg-white" onClick={() => setQty(String(Math.max(1, Number(l.qty) - 1)))}>−</button>}
-                        <input data-qty={l.variantId} className="input w-16 text-center" dir="ltr" inputMode="decimal" value={l.qty} disabled={locked} aria-label={`${TL.qty} ${l.sku ?? l.name}`}
+                      <span className="inline-flex items-stretch overflow-hidden rounded-lg border border-[var(--line)] bg-white" dir="ltr">
+                        {!locked && <button type="button" tabIndex={-1} aria-label="−" className="w-9 text-gray-500 hover:bg-gray-50" onClick={() => setQty(String(Math.max(1, Number(l.qty) - 1)))}>−</button>}
+                        <input data-qty={l.variantId} className="w-14 border-x border-[var(--line)] py-2 text-center font-semibold outline-none" dir="ltr" inputMode="decimal" value={l.qty} disabled={locked} aria-label={`${TL.qty} ${l.sku ?? l.name}`}
                           onChange={(e) => setQty(e.target.value)}
                           onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); codeBox()?.focus(); } }} />
-                        {!locked && <button type="button" tabIndex={-1} aria-label="+" className="h-7 w-7 rounded border border-[var(--line)] bg-white" onClick={() => setQty(String(Number(l.qty) + 1))}>+</button>}
+                        {!locked && <button type="button" tabIndex={-1} aria-label="+" className="w-9 text-gray-700 hover:bg-gray-50" onClick={() => setQty(String(Number(l.qty) + 1))}>+</button>}
                       </span>
                     </td>
-                    <td data-label={TL.total} dir="ltr" className="font-semibold">{lineTotal(l)}</td>
-                    <td>{!locked && <button type="button" className="text-gray-400 hover:text-red-600" aria-label={TL.remove} title={TL.remove} onClick={() => { setLines((ls) => ls.filter((_, j) => j !== i)); setPayments([]); }}>✕</button>}</td>
+                    <td data-label={TL.total} dir="ltr" className="text-base font-bold text-gray-900">{lineTotal(l)}</td>
+                    <td>{!locked && <button type="button" className="text-lg font-bold text-red-600 hover:text-red-800" aria-label={TL.remove} title={TL.remove} onClick={() => { setLines((ls) => ls.filter((_, j) => j !== i)); setPayments([]); }}>✕</button>}</td>
                   </tr>,
                 ];
                 if (sizesOf === l.variantId && sizes.length) rows.push(
                   <tr key={`${l.variantId}-sizes`} className="bg-emerald-50/50" data-testid="line-sizes">
-                    <td colSpan={p.can.branchStock ? 6 : 5} className="!text-start">
+                    <td colSpan={7} className="!text-start">
                       <span className="me-2 text-xs text-gray-500">{TL.sizes}:</span>
                       {sizes.map((z) => (
                         <button key={z.variantId} type="button" onClick={() => swapSize(i, z)} disabled={z.variantId === l.variantId}
@@ -982,17 +992,24 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
             </tbody>
           </table></div>
         )}
+        {mode === "desk" && lines.length > 0 && (
+          <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-1 border-t border-[var(--line)] px-4 py-3 text-sm" data-testid="till-summary">
+            <span className="text-gray-500">{t.pos.net} <b className="text-gray-800" dir="ltr">{totals ? formatSAR(totals.net, locale) : "—"}</b></span>
+            <span className="text-gray-500">{t.pos.vat} ({p.vatRate}%) <b className="text-gray-800" dir="ltr">{totals ? formatSAR(totals.vat, locale) : "—"}</b></span>
+            <span className="text-base font-semibold">{t.pos.total} <span dir="ltr">{totals ? formatSAR(totalH, locale) : "—"}</span></span>
+          </div>
+        )}
         <p className="hidden px-4 py-2 text-xs text-gray-500 sm:block" data-testid="till-keys">{TL.keys}</p>
       </section>
 
-      {/* totals, payment and approval */}
+      {/* totals, payment and approval (a quotation is paid later on the "collect" screen: totals sit under its items) */}
       <div className="grid gap-3 lg:grid-cols-2">
-        <section className="card space-y-2 text-sm" data-testid="till-summary">
+        {mode !== "desk" && <section className="card space-y-2 text-sm" data-testid="till-summary">
           <div className="flex justify-between"><span className="text-gray-500">{t.pos.net}</span><span dir="ltr">{totals ? formatSAR(totals.net, locale) : "—"}</span></div>
           <div className="flex justify-between"><span className="text-gray-500">{t.pos.vat} ({p.vatRate}%)</span><span dir="ltr">{totals ? formatSAR(totals.vat, locale) : "—"}</span></div>
           <div className="flex justify-between border-t border-[var(--line)] pt-2 text-lg font-semibold"><span>{t.pos.total}</span><span dir="ltr">{totals ? formatSAR(totalH, locale) : "—"}</span></div>
-          {mode !== "desk" && !customer && <p className="hint">{p.can.skipCustomer ? t.pos.walkIn : t.pos.errors.customer_required}</p>}
-        </section>
+          {!customer && <p className="hint">{p.can.skipCustomer ? t.pos.walkIn : t.pos.errors.customer_required}</p>}
+        </section>}
 
         {mode !== "desk" && lines.length > 0 && (
           <section className="card space-y-2">
