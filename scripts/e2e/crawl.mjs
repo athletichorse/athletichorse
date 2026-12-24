@@ -1370,6 +1370,11 @@ await page.waitForFunction(() => /E2E-ROPE-1/.test(document.querySelector("[data
 const csRow = await cs.locator("tbody tr").first().innerText().catch(() => "");
 if (!/E2E-ROPE-1/.test(csRow) || !/35\.00/.test(csRow)) fail("pos", `item finder: ${csRow}`);
 else ok("item finder: name contains + code ends with → the item, its price and stock here");
+// price with / without VAT (its own permission): 35.00 with 15% VAT → 30.43 before VAT
+await cs.locator('[data-testid=finder-vat] button:text-is("excl. VAT")').click().catch(() => {});
+await page.waitForFunction(() => /30\.43/.test(document.querySelector("[data-testid=column-search] tbody tr")?.textContent ?? ""), null, { timeout: 15000 })
+  .then(() => ok("item finder: price switched to without VAT (35.00 → 30.43)")).catch(() => fail("pos", "item finder: the without-VAT price is not shown"));
+await cs.locator('[data-testid=finder-vat] button:text-is("incl. VAT")').click().catch(() => {});
 await cs.locator("[data-testid=finder-tick]").first().check();
 if (!/Add ticked items \(1\)/.test(await cs.locator("[data-testid=finder-add-ticked]").innerText().catch(() => ""))) fail("pos", "item finder: ticking a row does not offer “Add ticked items (1)”");
 else ok("item finder: tick several items and add them together");

@@ -42,7 +42,7 @@ type Props = {
   quotes: { no: number; total: string; at: string; customerId?: string | null; customerName?: string | null }[];
   /** the number the next quotation should get (the real one comes back when it is saved) */
   nextQuoteNo?: number;
-  can: { shift: boolean; sell: boolean; desk: boolean; collect: boolean; ret: boolean; retNoReceipt: boolean; skipCustomer: boolean; discount: boolean; priceChange: boolean; cashOut: boolean; addCustomer: boolean; seeBasePrice?: boolean; hold?: boolean; stockElsewhere?: boolean; pastReceipts?: boolean; camera?: boolean; finderMulti?: boolean; branchStock?: boolean; pickSize?: boolean; mergeQuotes?: boolean };
+  can: { shift: boolean; sell: boolean; desk: boolean; collect: boolean; ret: boolean; retNoReceipt: boolean; skipCustomer: boolean; discount: boolean; priceChange: boolean; cashOut: boolean; addCustomer: boolean; seeBasePrice?: boolean; hold?: boolean; stockElsewhere?: boolean; pastReceipts?: boolean; camera?: boolean; finderMulti?: boolean; branchStock?: boolean; pickSize?: boolean; mergeQuotes?: boolean; priceExVat?: boolean };
   approval: { discount: boolean; ret: boolean; cashOut: boolean };
 };
 
@@ -346,7 +346,7 @@ function CustomerPicker({ t, value, onPick, err, setMsg, disabled, off }: { t: D
   );
 }
 
-function ItemSearch({ t, locale, onPick, off, onSlip, locationId, camera = true, multi = true }: { t: Dict; locale: Locale; onPick: (h: VariantHit, qty?: string) => void; off?: OfflineTill; onSlip?: (text: string) => void; locationId?: string; camera?: boolean; multi?: boolean }) {
+function ItemSearch({ t, locale, onPick, off, onSlip, locationId, camera = true, multi = true, vat }: { t: Dict; locale: Locale; onPick: (h: VariantHit, qty?: string) => void; off?: OfflineTill; onSlip?: (text: string) => void; locationId?: string; camera?: boolean; multi?: boolean; vat?: { rate: string; canSwitch: boolean } }) {
   const [term, setTerm] = useState("");
   const [cols, setCols] = useState(false);
   const [hits, setHits] = useState<VariantHit[] | null>(null);
@@ -375,7 +375,7 @@ function ItemSearch({ t, locale, onPick, off, onSlip, locationId, camera = true,
           ▦<span className="sr-only">{t.pos.colSearch.open}</span>
         </button>
       </div>
-      {cols && <div className="mt-2"><ColumnSearch t={t} locale={locale} locationId={locationId ?? null} off={off} multi={multi} onClose={() => setCols(false)} onPick={(h, q) => onPick(h, q)} /></div>}
+      {cols && <div className="mt-2"><ColumnSearch t={t} locale={locale} locationId={locationId ?? null} off={off} multi={multi} only={["code", "name", "price", "stock"]} vat={vat} onClose={() => setCols(false)} onPick={(h, q) => onPick(h, q)} /></div>}
       {hits && (
         <div className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-[var(--line)] bg-white shadow-lg">
           {hits.length === 0 && <div className="px-4 py-3 text-sm text-gray-500">{t.stock.notFound}</div>}
@@ -778,7 +778,7 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
         <div className="flex flex-wrap items-start gap-2">
           {mode !== "collect" && (
             <div className="min-w-0 basis-full lg:basis-0 lg:flex-[3] has-[[data-cols]]:!flex-[1_1_100%]">
-              <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} onPick={add} off={p.off} locationId={s.locationId} onSlip={mode === "sell" ? (x) => void fromSlip(x) : undefined} />
+              <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} vat={{ rate: p.vatRate, canSwitch: Boolean(p.can.priceExVat) }} onPick={add} off={p.off} locationId={s.locationId} onSlip={mode === "sell" ? (x) => void fromSlip(x) : undefined} />
             </div>
           )}
           {mode === "collect" && quoteBox}
@@ -1179,7 +1179,7 @@ function ReturnView(p: Props & { off: OfflineTill; setMsg: (m: { ok: boolean; te
         </>
       ) : (
         <>
-          <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} off={off} locationId={s.locationId} onPick={(h, q) => setItems((xs) => (xs.some((x) => x.variantId === h.variantId) ? xs : [...xs, { variantId: h.variantId, name: h.name, qty: q && Number(q) > 0 ? q : "1", price: h.price }]))} />
+          <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} vat={{ rate: p.vatRate, canSwitch: Boolean(p.can.priceExVat) }} off={off} locationId={s.locationId} onPick={(h, q) => setItems((xs) => (xs.some((x) => x.variantId === h.variantId) ? xs : [...xs, { variantId: h.variantId, name: h.name, qty: q && Number(q) > 0 ? q : "1", price: h.price }]))} />
           {items.map((i, k) => (
             <div key={i.variantId} className="flex items-center gap-2 text-sm">
               <span className="flex-1">{i.name} · {i.price}</span>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Dict, Locale } from "@/i18n";
 import { finderAction, type ColumnHit, type FinderCol, type FinderFilter, type FinderOp, type VariantHit } from "@/app/actions/stock";
 import type { OfflineTill } from "./useOfflineTill";
+import { formatDecimal, rateToBp, splitInclusive, toHalalas } from "@/lib/money";
 
 const TEXT_OPS: FinderOp[] = ["starts", "ends", "contains", "eq"];
 const NUM_OPS: FinderOp[] = ["eq", "gt", "gte", "lt", "lte"];
@@ -31,8 +32,12 @@ function compare(n: number, op: FinderOp, v: string): boolean {
  * contains / equals; numbers: = > ≥ < ≤). Shows the first 100 and how many match. Tap a row to add;
  * with "ask the quantity" on, a quantity box comes first.
  */
-export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, browse = false, linkBase, multi = true }: {
+export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, browse = false, linkBase, multi = true, only, vat }: {
   t: Dict; locale: Locale; locationId: string | null; onPick?: (h: VariantHit, qty?: string) => void; onClose: () => void; off?: OfflineTill; linkBase?: string; multi?: boolean;
+  /** show only these columns (the cashier: code, name, price, stock); the colour/size then sits under the name */
+  only?: FinderCol[];
+  /** VAT rate, and whether this person may switch the price to "without VAT" (a permission) */
+  vat?: { rate: string; canSwitch: boolean };
   /** look-up only (stock by store): no "add", no quantity box, items with no stock shown too */
   browse?: boolean;
 }) {
@@ -41,6 +46,12 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
   const [ops, setOps] = useState<Record<FinderCol, FinderOp>>(DEFAULT_OP);
   const [showNoStock, setShowNoStock] = useState(browse);
   const [askQty, setAskQty] = useState(false);
+  // prices are kept with VAT; "without VAT" shows (and searches) the price before VAT. Remembered on this device.
+  // the finder only opens on a tap (never on the server), so the device setting can be read straight away
+  const [exVat, setExVat] = useState(() => typeof window !== "undefined" && localStorage.getItem("finder-ex-vat") === "1");
+  const showEx = Boolean(vat?.canSwitch && exVat);
+  const bp = rateToBp(vat?.rate ?? "0");
+  const shown = (price: string) => { try { return showEx ? formatDecimal(splitInclusive(toHalalas(price), bp).net) : price; } catch { return price; } };
   const [res, setRes] = useState<{ total: number; rows: ColumnHit[]; canCost: boolean } | null>(null);
   const [offline, setOffline] = useState(false);
   const [pending, setPending] = useState<{ hit: ColumnHit; qty: string } | null>(null);
@@ -55,7 +66,9 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
 
   useEffect(() => { first.current?.focus(); }, []);
   useEffect(() => {
-    const filters: FinderFilter[] = (Object.keys(vals) as FinderCol[]).filter((k) => vals[k]?.trim()).map((k) => ({ col: k, op: ops[k], v: vals[k]!.trim() }));
+    const filters: FinderFilter[] = (Object.keys(vals) as FinderCol[]).filter((k) => vals[k]?.trim()).map((k) => ({ col: k, op: ops[k], v: vals[k]!.trim() }))
+      // a price typed "without VAT" is searched as the price with VAT
+      .map((f) => (showEx && f.col === "price" && Number.isFinite(Number(f.v)) ? { ...f, v: (Number(f.v) * (1 + Number(vat?.rate ?? 0) / 100)).toFixed(2) } : f));
     const my = ++seq.current;
     const local = () => {
       const all = off?.searchAll() ?? [];
@@ -75,11 +88,12 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
       if (my === seq.current) setRes(r);
     }, 250);
     return () => window.clearTimeout(id);
-  }, [vals, ops, showNoStock, locationId, locale, off]);
+  }, [vals, ops, showNoStock, locationId, locale, off, showEx, vat?.rate]);
 
   const choose = (h: ColumnHit) => { if (browse || !onPick) return; if (askQty) setPending({ hit: h, qty: "1" }); else onPick(h); };
-  const cols: FinderCol[] = ["code", "name", "options", "group", "supplier", "factory", "price", ...(res?.canCost ? (["cost"] as const) : []), ...(locationId ? (["stock"] as const) : [])];
-  const label = (k: FinderCol) => C[k];
+  const cols: FinderCol[] = (["code", "name", "options", "group", "supplier", "factory", "price", ...(res?.canCost ? (["cost"] as const) : []), ...(locationId ? (["stock"] as const) : [])] as FinderCol[]).filter((k) => !only || only.includes(k));
+  const has = (k: FinderCol) => cols.includes(k);
+  const label = (k: FinderCol) => (k === "price" && vat?.canSwitch ? `${C[k]} (${showEx ? C.exVat : C.withVat})` : C[k]);
 
   return (
     <section className="card space-y-3" data-testid="column-search">
@@ -87,6 +101,15 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
         <h3 className="font-semibold text-gray-900">{C.title}</h3>
         <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[var(--brand)]" checked={showNoStock} disabled={!locationId} onChange={(e) => setShowNoStock(e.target.checked)} />{C.showNoStock}</label>
         {!browse && <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[var(--brand)]" checked={askQty} onChange={(e) => setAskQty(e.target.checked)} />{C.askQty}</label>}
+        {vat?.canSwitch && (
+          <span className="flex items-center gap-1" role="group" aria-label={C.vatShow} data-testid="finder-vat">
+            <span className="text-gray-600">{C.vatShow}:</span>
+            {[false, true].map((ex) => (
+              <button key={String(ex)} type="button" aria-pressed={showEx === ex} onClick={() => { setExVat(ex); localStorage.setItem("finder-ex-vat", ex ? "1" : "0"); }}
+                className={`rounded-md border px-2 py-0.5 text-xs ${showEx === ex ? "border-[var(--brand)] bg-[var(--brand)] text-white" : "border-[var(--line)] bg-white text-gray-700"}`}>{ex ? C.exVat : C.withVat}</button>
+            ))}
+          </span>
+        )}
         <div className="flex-1" />
         <button type="button" className="font-medium text-[var(--brand)] underline" onClick={onClose}>{C.close}</button>
       </div>
@@ -98,11 +121,11 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
           <div key={k}>
             <div className="mb-1 text-xs font-medium text-gray-600">{label(k)}</div>
             <div className="flex">
-              <select aria-label={`${label(k)} · ${C.match}`} title={C.ops[ops[k]]} value={ops[k]} onChange={(e) => setOps({ ...ops, [k]: e.target.value as FinderOp })}
+              <select aria-label={`${C[k]} · ${C.match}`} title={C.ops[ops[k]]} value={ops[k]} onChange={(e) => setOps({ ...ops, [k]: e.target.value as FinderOp })}
                 className="rounded-s-lg border border-e-0 border-[var(--line)] bg-[var(--brand-soft)] px-1.5 text-sm font-semibold text-[var(--brand)]" dir="ltr">
                 {(NUMERIC.includes(k) ? NUM_OPS : TEXT_OPS).map((o) => <option key={o} value={o} title={C.ops[o]}>{SYMBOL[o]}</option>)}
               </select>
-              <input ref={i === 0 ? first : undefined} aria-label={label(k)} className="input min-w-0 rounded-s-none py-1.5" value={vals[k] ?? ""}
+              <input ref={i === 0 ? first : undefined} aria-label={C[k]} className="input min-w-0 rounded-s-none py-1.5" value={vals[k] ?? ""}
                 dir={k === "code" || NUMERIC.includes(k) ? "ltr" : undefined} inputMode={NUMERIC.includes(k) ? "decimal" : undefined}
                 onChange={(e) => setVals({ ...vals, [k]: e.target.value })}
                 onKeyDown={(e) => { if (e.key === "Enter" && res?.rows.length === 1) { e.preventDefault(); choose(res.rows[0]); } }} />
@@ -144,11 +167,11 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
               {wide && <tr data-testid="finder-filters">{!browse && multi && <th />}{cols.map((k, i) => (
                 <th key={k} className="!p-1 !normal-case">
                   <div className="flex">
-                    <select aria-label={`${label(k)} · ${C.match}`} title={C.ops[ops[k]]} value={ops[k]} onChange={(e) => setOps({ ...ops, [k]: e.target.value as FinderOp })}
+                    <select aria-label={`${C[k]} · ${C.match}`} title={C.ops[ops[k]]} value={ops[k]} onChange={(e) => setOps({ ...ops, [k]: e.target.value as FinderOp })}
                       className="w-9 shrink-0 appearance-none rounded-s-md border border-e-0 border-[var(--line)] bg-[var(--brand-soft)] text-center text-xs font-semibold text-[var(--brand)]" dir="ltr">
                       {(NUMERIC.includes(k) ? NUM_OPS : TEXT_OPS).map((o) => <option key={o} value={o} title={C.ops[o]}>{SYMBOL[o]}</option>)}
                     </select>
-                    <input ref={i === 0 ? first : undefined} aria-label={label(k)} className="input min-w-[4.5rem] rounded-s-none px-1.5 py-1 text-xs font-normal" value={vals[k] ?? ""}
+                    <input ref={i === 0 ? first : undefined} aria-label={C[k]} className="input min-w-[4.5rem] rounded-s-none px-1.5 py-1 text-xs font-normal" value={vals[k] ?? ""}
                       dir={k === "code" || NUMERIC.includes(k) ? "ltr" : undefined} inputMode={NUMERIC.includes(k) ? "decimal" : undefined}
                       onChange={(e) => setVals({ ...vals, [k]: e.target.value })}
                       onKeyDown={(e) => { if (e.key === "Enter" && res?.rows.length === 1) { e.preventDefault(); choose(res.rows[0]); } }} />
@@ -162,14 +185,14 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
                 <tr key={h.variantId} className={browse ? "" : "cursor-pointer hover:bg-gray-50"} onClick={() => choose(h)}>
                   {!browse && multi && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`${C.tick} ${h.sku ?? h.name}`} className="h-4 w-4 accent-[var(--brand)]" checked={ticked.has(h.variantId)} onChange={(e) => tick(h, e.target.checked)} data-testid="finder-tick" /></td>}
                   <td data-label={C.code} dir="ltr" className="font-mono text-xs">{linkBase && h.sku ? <a href={`${linkBase}${encodeURIComponent(h.sku)}`} className="text-[var(--brand)] underline">{h.sku}</a> : h.sku ?? "—"}</td>
-                  <td data-label={C.name} className="cell-title font-medium">{h.name}</td>
-                  <td data-label={C.options}>{h.options || "—"}</td>
-                  <td data-label={C.group}>{h.group || "—"}</td>
-                  <td data-label={C.supplier}>{h.supplier || "—"}</td>
-                  <td data-label={C.factory}>{h.factory || "—"}</td>
-                  <td data-label={C.price} dir="ltr">{h.price}</td>
-                  {res?.canCost && <td data-label={C.cost} dir="ltr">{h.cost ?? "—"}</td>}
-                  {locationId && <td data-label={C.stock} dir="ltr" className={h.stock !== null && Number(h.stock) <= 0 ? "text-red-600" : ""}>{h.stock ?? "—"}</td>}
+                  <td data-label={C.name} className="cell-title font-medium">{h.name}{!has("options") && h.options && <span className="block text-xs font-normal text-gray-500">{h.options}</span>}</td>
+                  {has("options") && <td data-label={C.options}>{h.options || "—"}</td>}
+                  {has("group") && <td data-label={C.group}>{h.group || "—"}</td>}
+                  {has("supplier") && <td data-label={C.supplier}>{h.supplier || "—"}</td>}
+                  {has("factory") && <td data-label={C.factory}>{h.factory || "—"}</td>}
+                  <td data-label={C.price} dir="ltr">{shown(h.price)}</td>
+                  {has("cost") && <td data-label={C.cost} dir="ltr">{h.cost ?? "—"}</td>}
+                  {has("stock") && <td data-label={C.stock} dir="ltr" className={h.stock !== null && Number(h.stock) <= 0 ? "text-red-600" : ""}>{h.stock ?? "—"}</td>}
                   {!browse && <td><button type="button" className="btn-ghost py-1 text-sm" onClick={(e) => { e.stopPropagation(); choose(h); }}>{C.add}</button></td>}
                 </tr>
               ))}
