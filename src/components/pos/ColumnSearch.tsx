@@ -182,7 +182,7 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
             <tbody>
               {res && res.rows.length === 0 && <tr><td colSpan={cols.length + 2} className="text-gray-500">{C.none}</td></tr>}
               {(res?.rows ?? []).map((h) => (
-                <tr key={h.variantId} className={browse ? "" : "cursor-pointer hover:bg-gray-50"} onClick={() => choose(h)}>
+                <tr key={h.variantId} data-hit className={browse ? "" : "cursor-pointer hover:bg-gray-50"} onClick={() => choose(h)}>
                   {!browse && multi && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`${C.tick} ${h.sku ?? h.name}`} className="h-4 w-4 accent-[var(--brand)]" checked={ticked.has(h.variantId)} onChange={(e) => tick(h, e.target.checked)} data-testid="finder-tick" /></td>}
                   <td data-label={C.code} dir="ltr" className="font-mono text-xs">{linkBase && h.sku ? <a href={`${linkBase}${encodeURIComponent(h.sku)}`} className="text-[var(--brand)] underline">{h.sku}</a> : h.sku ?? "—"}</td>
                   <td data-label={C.name} className="cell-title font-medium">{h.name}{!has("options") && h.options && <span className="block text-xs font-normal text-gray-500">{h.options}</span>}</td>

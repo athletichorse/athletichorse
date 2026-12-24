@@ -370,7 +370,7 @@ function ItemSearch({ t, locale, onPick, off, onSlip, locationId, camera = true,
         <input ref={ref} autoFocus data-code-box className="input min-w-0 flex-1 py-2.5" placeholder={t.pos.scan} aria-label={t.pos.scan} value={term} onChange={(e) => setTerm(e.target.value)}
           onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); void run(term); }} />
         {camera && <CameraScan label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} onCode={(c) => void run(c)} />}
-        <button type="button" className="btn-primary shrink-0 px-5" data-testid="item-search-go" disabled={!term.trim()} onClick={() => void run(term)}>{t.pos.findCustomer}</button>
+        <button type="button" className="btn-primary shrink-0 px-5" data-testid="item-search-go" disabled={!term.trim()} onClick={() => void run(term)}>{t.pos.searchItem}</button>
         <button type="button" title={t.pos.colSearch.open} className={`btn-ghost shrink-0 whitespace-nowrap ${cols ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} aria-expanded={cols} data-testid="column-search-open" onClick={() => setCols(!cols)}>
           ▦<span className="sr-only">{t.pos.colSearch.open}</span>
         </button>

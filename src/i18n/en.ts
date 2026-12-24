@@ -801,6 +801,7 @@ const en: Dict = {
     customer: "Customer",
     customerPhone: "Customer mobile (05XXXXXXXX)",
     findCustomer: "Find",
+    searchItem: "Search",
     addCustomer: "Add customer",
     customerName: "Name",
     walkIn: "Walk-in customer",

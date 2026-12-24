@@ -798,6 +798,7 @@ const ar = {
     customer: "العميل",
     customerPhone: "جوال العميل (05XXXXXXXX)",
     findCustomer: "بحث",
+    searchItem: "بحث",
     addCustomer: "إضافة عميل",
     customerName: "الاسم",
     walkIn: "عميل نقدي",

@@ -1389,10 +1389,10 @@ await page.waitForFunction(() => /No items match/.test(document.querySelector("[
   .then(() => ok("item finder: price greater than 100 → none")).catch(() => fail("pos", "item finder: price filter"));
 await cs.locator('select[aria-label="Sale price · Match"]').selectOption("lte");
 await cs.locator('input[aria-label="Sale price"]').fill("35");
-await cs.locator("tbody tr").first().waitFor({ timeout: 15000 }).catch(() => {});
+await cs.locator("tbody tr[data-hit]").first().waitFor({ timeout: 15000 }).catch(() => {});
 // ask the quantity: pick the item → quantity box → 3 in the cart
 await cs.locator('label:has-text("Ask the quantity") input').check();
-await cs.locator("tbody tr").first().click();
+await cs.locator("tbody tr[data-hit]").first().click();
 await cs.locator("[data-testid=finder-qty] input").fill("3");
 await cs.locator('[data-testid=finder-qty] button:text-is("Add")').click();
 await page.waitForFunction(() => [...document.querySelectorAll("main table tbody tr input")].some((x) => x.value === "3"), null, { timeout: 10000 })
