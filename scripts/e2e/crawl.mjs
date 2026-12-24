@@ -1768,7 +1768,7 @@ await page.goto(BASE + "/products", { waitUntil: "networkidle" });
   await cs.locator('input[aria-label="Code"]').fill("E2E-ROPE-1").catch(() => fail("items list", "no search box under the Code column"));
   await page.waitForFunction(() => /E2E-ROPE-1/.test(document.querySelector("[data-testid=column-search] tbody")?.textContent ?? ""), null, { timeout: 15000 }).catch(() => {});
   const head = await cs.locator("thead").innerText().catch(() => "");
-  if (!/Stock \(all locations\)/.test(head) || !/Cost price|Cost/.test(head)) fail("items list", `columns: ${head.replace(/\s+/g, " ")}`);
+  if (!/Stock \(all locations\)/i.test(head) || !/Cost/i.test(head)) fail("items list", `columns: ${head.replace(/\s+/g, " ")}`);
   await Promise.all([page.waitForURL(/\/products\/[0-9a-f-]{36}/, { timeout: 15000 }).catch(() => {}), cs.locator("tbody tr[data-hit]").first().click()]);
   await page.waitForLoadState("networkidle");
   const parts = await page.locator("[data-testid=card-item], [data-testid=card-storage], [data-testid=card-stock]").count();

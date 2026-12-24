@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Dict, Locale } from "@/i18n";
 import { finderAction, type ColumnHit, type FinderCol, type FinderFilter, type FinderOp, type VariantHit } from "@/app/actions/stock";
 import type { OfflineTill } from "./useOfflineTill";
@@ -10,6 +10,11 @@ const TEXT_OPS: FinderOp[] = ["starts", "ends", "contains", "eq"];
 const NUM_OPS: FinderOp[] = ["eq", "gt", "gte", "lt", "lte"];
 const SYMBOL: Record<FinderOp, string> = { starts: "a*", ends: "*a", contains: "*a*", eq: "=", gt: ">", gte: "≥", lt: "<", lte: "≤" };
 const NUMERIC: FinderCol[] = ["price", "cost", "stock"];
+// device settings read the same way on the server and the first browser render (no hydration mismatch)
+const WIDE_Q = "(min-width: 640px)";
+const subWide = (f: () => void) => { const mq = window.matchMedia(WIDE_Q); mq.addEventListener("change", f); return () => mq.removeEventListener("change", f); };
+const EX_KEY = "finder-ex-vat";
+const subEx = (f: () => void) => { window.addEventListener("finder-ex-vat", f); window.addEventListener("storage", f); return () => { window.removeEventListener("finder-ex-vat", f); window.removeEventListener("storage", f); }; };
 /** The match type each column starts with (like the old system: code starts with, name contains). */
 const DEFAULT_OP: Record<FinderCol, FinderOp> = { code: "starts", name: "contains", options: "contains", group: "contains", supplier: "contains", factory: "contains", price: "eq", cost: "eq", stock: "gte" };
 
@@ -51,8 +56,8 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
   const [showNoStock, setShowNoStock] = useState(browse);
   const [askQty, setAskQty] = useState(false);
   // prices are kept with VAT; "without VAT" shows (and searches) the price before VAT. Remembered on this device.
-  // the finder only opens on a tap (never on the server), so the device setting can be read straight away
-  const [exVat, setExVat] = useState(() => typeof window !== "undefined" && localStorage.getItem("finder-ex-vat") === "1");
+  const exVat = useSyncExternalStore(subEx, () => localStorage.getItem(EX_KEY) === "1", () => false);
+  const setExVat = (on: boolean) => { localStorage.setItem(EX_KEY, on ? "1" : "0"); window.dispatchEvent(new Event("finder-ex-vat")); };
   const showEx = Boolean(vat?.canSwitch && exVat);
   const bp = rateToBp(vat?.rate ?? "0");
   const shown = (price: string) => { try { return showEx ? formatDecimal(splitInclusive(toHalalas(price), bp).net) : price; } catch { return price; } };
@@ -64,8 +69,7 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
   const addTicked = () => { for (const h of ticked.values()) onPick?.(h); setTicked(new Map()); };
   const seq = useRef(0);
   // tablets and computers: the filters sit under the column names (one row), phones: a list
-  const [wide, setWide] = useState(() => typeof window === "undefined" || window.matchMedia("(min-width: 640px)").matches);
-  useEffect(() => { const mq = window.matchMedia("(min-width: 640px)"); const f = () => setWide(mq.matches); mq.addEventListener("change", f); return () => mq.removeEventListener("change", f); }, []);
+  const wide = useSyncExternalStore(subWide, () => window.matchMedia(WIDE_Q).matches, () => true);
   const first = useRef<HTMLInputElement>(null);
 
   useEffect(() => { first.current?.focus(); }, []);
@@ -109,7 +113,7 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
           <span className="flex items-center gap-1" role="group" aria-label={C.vatShow} data-testid="finder-vat">
             <span className="text-gray-600">{C.vatShow}:</span>
             {[false, true].map((ex) => (
-              <button key={String(ex)} type="button" aria-pressed={showEx === ex} onClick={() => { setExVat(ex); localStorage.setItem("finder-ex-vat", ex ? "1" : "0"); }}
+              <button key={String(ex)} type="button" aria-pressed={showEx === ex} onClick={() => setExVat(ex)}
                 className={`rounded-md border px-2 py-0.5 text-xs ${showEx === ex ? "border-[var(--brand)] bg-[var(--brand)] text-white" : "border-[var(--line)] bg-white text-gray-700"}`}>{ex ? C.exVat : C.withVat}</button>
             ))}
           </span>
