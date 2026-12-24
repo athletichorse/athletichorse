@@ -72,7 +72,8 @@ export function ColumnSearch({ t, locale, locationId, onPick, onClose, off, brow
   const wide = useSyncExternalStore(subWide, () => window.matchMedia(WIDE_Q).matches, () => true);
   const first = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { first.current?.focus(); }, []);
+  // opened on purpose (till) → straight to typing; the products page shows it inline, so no jump down the page
+  useEffect(() => { if (onClose) first.current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const filters: FinderFilter[] = (Object.keys(vals) as FinderCol[]).filter((k) => vals[k]?.trim()).map((k) => ({ col: k, op: ops[k], v: vals[k]!.trim() }))
       // a price typed "without VAT" is searched as the price with VAT
