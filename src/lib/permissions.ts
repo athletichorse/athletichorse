@@ -46,6 +46,7 @@ export const PERMISSION_KEYS = [
   "pos.branch_stock", // at the till: each line shows this branch's stock (green / yellow / red)
   "pos.pick_size", // at the till: tap an item to switch it to another size / colour
   "pos.merge_quotes", // collect several open quotations of one customer on one receipt
+  "pos.price_ex_vat", // item search on the till: switch the sale price between with VAT and without VAT
   // Sales / المبيعات
   "sales.view",
   "sales.view_all_branches",
@@ -201,6 +202,7 @@ const FOLLOWS: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
   "pos.branch_stock": ["pos.quick_sale", "pos.desk"],
   "pos.pick_size": ["pos.quick_sale", "pos.desk"],
   "pos.merge_quotes": ["pos.collect"],
+  "pos.price_ex_vat": ["pos.desk", "pos.collect", "pos.quick_sale"],
   "reports.branch_compare": ["reports.view"],
   "purchasing.return": ["purchasing.receive"],
   "purchasing.item_links": ["purchasing.edit"],

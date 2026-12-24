@@ -42,7 +42,7 @@ type Props = {
   quotes: { no: number; total: string; at: string; customerId?: string | null; customerName?: string | null }[];
   /** the number the next quotation should get (the real one comes back when it is saved) */
   nextQuoteNo?: number;
-  can: { shift: boolean; sell: boolean; desk: boolean; collect: boolean; ret: boolean; retNoReceipt: boolean; skipCustomer: boolean; discount: boolean; priceChange: boolean; cashOut: boolean; addCustomer: boolean; seeBasePrice?: boolean; hold?: boolean; stockElsewhere?: boolean; pastReceipts?: boolean; camera?: boolean; finderMulti?: boolean; branchStock?: boolean; pickSize?: boolean; mergeQuotes?: boolean };
+  can: { shift: boolean; sell: boolean; desk: boolean; collect: boolean; ret: boolean; retNoReceipt: boolean; skipCustomer: boolean; discount: boolean; priceChange: boolean; cashOut: boolean; addCustomer: boolean; seeBasePrice?: boolean; hold?: boolean; stockElsewhere?: boolean; pastReceipts?: boolean; camera?: boolean; finderMulti?: boolean; branchStock?: boolean; pickSize?: boolean; mergeQuotes?: boolean; priceExVat?: boolean };
   approval: { discount: boolean; ret: boolean; cashOut: boolean };
 };
 
@@ -137,13 +137,13 @@ function ShiftView(p: Props & { tab: string; setTab: (t: "sell" | "desk" | "coll
 
   return (
     <div className="space-y-4">
-      <div className="card flex flex-wrap items-center gap-3 p-4">
+      {view === "home" && <div className="card flex flex-wrap items-center gap-3 p-4">
         <div className="min-w-0 flex-1">
           <div className="font-semibold text-gray-900">{locName}</div>
           <div className="text-xs text-gray-500">{t.pos.shiftOpen} {formatDateTime(new Date(s.openedAt), locale)} · {p.me.name}</div>
         </div>
         <a href={`/pos/shifts/${s.id}`} className="btn-ghost">{t.pos.extra.shiftReport}</a>
-      </div>
+      </div>}
 
       <OfflineBar t={t} locale={locale} off={off} canManage={p.canManageOffline} err={err} screens={offScreens} />
 
@@ -227,19 +227,34 @@ function ShiftView(p: Props & { tab: string; setTab: (t: "sell" | "desk" | "coll
           ))}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2 pb-1">
-          <button onClick={() => { setView("home"); p.setMsg(null); }} data-testid="tiles-back" className="flex items-center gap-1 rounded-full border border-[var(--line)] bg-white px-3 py-1.5 text-sm font-medium text-gray-700">
-            <Icon name="back" className="h-4 w-4 rtl:rotate-180" />{t.pos.tiles.back}
-          </button>
-          <span id="till-save-slot" className="contents" />
-          {tiles.map((x) => {
-            const on = (view === "sale" && p.tab === x.key) || view === x.key;
-            return (
-              <button key={x.key} onClick={() => open(x.key)} className={`rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap ${on ? "bg-[var(--brand)] text-white" : "border border-[var(--line)] bg-white text-gray-700"}`}>
-                {x.chip}
-              </button>
-            );
-          })}
+        <div className="space-y-2" data-testid="till-head">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="text-gray-500">{t.pos.title}</span><span className="text-gray-400">›</span>
+            <b className="text-gray-900">{tiles.find((x) => (view === "sale" && p.tab === x.key) || view === x.key)?.label}</b>
+            <div className="flex-1" />
+            {/* the other screens: one tap to switch */}
+            <span className="flex flex-wrap gap-1">
+              {tiles.map((x) => {
+                const on = (view === "sale" && p.tab === x.key) || view === x.key;
+                return (
+                  <button key={x.key} onClick={() => open(x.key)} className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap ${on ? "bg-[var(--brand)] text-white" : "border border-[var(--line)] bg-white text-gray-600 hover:border-[var(--brand)]"}`}>
+                    {x.chip}
+                  </button>
+                );
+              })}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => { setView("home"); p.setMsg(null); }} data-testid="tiles-back" className="flex items-center gap-2 rounded-xl border border-[var(--line)] bg-white px-4 py-2.5 text-base font-semibold text-gray-800 hover:border-[var(--brand)]">
+              <Icon name="back" className="h-4 w-4 rtl:rotate-180" />{t.pos.tiles.home}
+            </button>
+            <span id="till-save-slot" className="contents" />
+            <div className="flex-1" />
+            <div className="flex items-center gap-2 text-sm text-gray-500">
+              <span>{t.pos.location}</span>
+              <span className="rounded-xl border border-[var(--line)] bg-white px-4 py-2.5 text-base font-medium text-gray-900" data-testid="till-branch">{locName}</span>
+            </div>
+          </div>
         </div>
       )}
 
@@ -331,7 +346,7 @@ function CustomerPicker({ t, value, onPick, err, setMsg, disabled, off }: { t: D
   );
 }
 
-function ItemSearch({ t, locale, onPick, off, onSlip, locationId, camera = true, multi = true }: { t: Dict; locale: Locale; onPick: (h: VariantHit, qty?: string) => void; off?: OfflineTill; onSlip?: (text: string) => void; locationId?: string; camera?: boolean; multi?: boolean }) {
+function ItemSearch({ t, locale, onPick, off, onSlip, locationId, camera = true, multi = true, vat }: { t: Dict; locale: Locale; onPick: (h: VariantHit, qty?: string) => void; off?: OfflineTill; onSlip?: (text: string) => void; locationId?: string; camera?: boolean; multi?: boolean; vat?: { rate: string; canSwitch: boolean } }) {
   const [term, setTerm] = useState("");
   const [cols, setCols] = useState(false);
   const [hits, setHits] = useState<VariantHit[] | null>(null);
@@ -350,16 +365,17 @@ function ItemSearch({ t, locale, onPick, off, onSlip, locationId, camera = true,
     if (r.length === 1 || r[0]?.exact) pick(r[0]); else setHits(r);
   };
   return (
-    <div className="relative min-w-0">
+    <div className="relative min-w-0" data-cols={cols ? "" : undefined}>
       <div className="flex gap-2">
-        <input ref={ref} autoFocus data-code-box className="input min-w-0 sm:w-64" placeholder={t.pos.scan} aria-label={t.pos.scan} value={term} onChange={(e) => setTerm(e.target.value)}
+        <input ref={ref} autoFocus data-code-box className="input min-w-0 flex-1 py-2.5" placeholder={t.pos.scan} aria-label={t.pos.scan} value={term} onChange={(e) => setTerm(e.target.value)}
           onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); void run(term); }} />
         {camera && <CameraScan label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} onCode={(c) => void run(c)} />}
-        <button type="button" className={`btn-ghost shrink-0 whitespace-nowrap ${cols ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} aria-expanded={cols} data-testid="column-search-open" onClick={() => setCols(!cols)}>
-          ▦ <span className="hidden xl:inline">{t.pos.colSearch.open}</span>
+        <button type="button" className="btn-primary shrink-0 px-5" data-testid="item-search-go" disabled={!term.trim()} onClick={() => void run(term)}>{t.pos.searchItem}</button>
+        <button type="button" title={t.pos.colSearch.open} className={`btn-ghost shrink-0 whitespace-nowrap ${cols ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} aria-expanded={cols} data-testid="column-search-open" onClick={() => setCols(!cols)}>
+          ▦<span className="sr-only">{t.pos.colSearch.open}</span>
         </button>
       </div>
-      {cols && <div className="mt-2"><ColumnSearch t={t} locale={locale} locationId={locationId ?? null} off={off} multi={multi} onClose={() => setCols(false)} onPick={(h, q) => onPick(h, q)} /></div>}
+      {cols && <div className="mt-2"><ColumnSearch t={t} locale={locale} locationId={locationId ?? null} off={off} multi={multi} only={["code", "name", "price", "stock"]} vat={vat} onClose={() => setCols(false)} onPick={(h, q) => onPick(h, q)} /></div>}
       {hits && (
         <div className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-[var(--line)] bg-white shadow-lg">
           {hits.length === 0 && <div className="px-4 py-3 text-sm text-gray-500">{t.stock.notFound}</div>}
@@ -637,6 +653,7 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
   };
   // ---- the till's helpers (lines, customer, keys)
   const TL = t.pos.till;
+  const TB = "rounded-lg border border-[var(--line)] bg-white px-3 py-1 text-gray-700 hover:border-[var(--brand)] disabled:opacity-40";
   const ids = lines.map((l) => l.variantId).join(",");
   useEffect(() => {
     if (!(p.can.branchStock || p.can.pickSize) || !ids || !p.off.online) return;
@@ -715,7 +732,7 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
   const lineTotal = (l: Line) => { try { return formatDecimal((toHalalas(l.price) * toMilliQty(l.qty || "0")) / 1000n - toHalalas(l.discount || "0")); } catch { return "—"; } };
   const discH = lines.reduce((a, l) => a + (safeH(l.discount) ?? 0n), 0n);
   const addH = lines.reduce((a, l) => { const d = ((safeH(l.price) ?? 0n) - (safeH(l.listPrice) ?? 0n)) * (safeQ(l.qty) ?? 0n) / 1000n; return d > 0n ? a + d : a; }, 0n);
-  const stockTone = (n: number) => (n <= 0 ? "bg-red-50 text-red-700" : n <= 3 ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700");
+  const stockTone = (n: number) => (n <= 0 ? "border-red-200 bg-red-50 text-red-700" : n <= 3 ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700");
   const canSave = !busy && lines.length > 0 && !!totals && !(mode !== "desk" && payments.length > 0 && paidH !== totalH);
   const saveLabel = busy ? t.pos.paying : mode === "desk" ? `${t.pos.saveQuote} #${editNo ?? nextNo}` : `${t.pos.pay} ${totals ? formatSAR(totalH, locale) : ""}`;
   // F2 or F6 saves / pays from anywhere on the till (presses the visible save button, so its checks apply)
@@ -729,29 +746,9 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const saveButton = (cls: string) => (
-    <button type="button" data-testid="till-save" className={`btn-primary items-center gap-2 whitespace-nowrap ${cls}`} disabled={!canSave} onClick={() => void submit()}>
-      <span>{saveLabel}</span>
-      {mode === "desk" && totals && <span className="text-xs font-normal opacity-85" dir="ltr">{formatDecimal(totalH)}</span>}
-      <kbd className="hidden rounded border border-white/40 px-1 text-[10px] font-normal sm:inline">F6</kbd>
-    </button>
-  );
-
-  return (
-    <div className="space-y-3 pb-24 sm:pb-0">
-      {slot ? createPortal(saveButton("hidden sm:inline-flex ms-auto py-1.5 text-sm"), slot) : null}
-      <div className="fixed inset-x-0 bottom-16 z-30 px-3 sm:hidden">{saveButton("flex w-full justify-between py-3 text-base shadow-lg")}</div>
-
-      {/* the details: one row (code · camera · search · customer · salesperson), then a thin line */}
-      <section className="card space-y-2 p-3" data-testid="till-top">
-        <div className="flex flex-wrap items-start gap-2">
-          {mode !== "collect" && (
-            <div className="min-w-0 flex-1 sm:flex-none">
-              <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} onPick={add} off={p.off} locationId={s.locationId} onSlip={mode === "sell" ? (x) => void fromSlip(x) : undefined} />
-            </div>
-          )}
-          {(mode === "collect" || mode === "desk") && (
-            <div className="flex gap-2">
+  // quotation number box: first in "collect"; on a quotation it opens an old one to change (with the tools)
+  const quoteBox = (
+<div className="flex gap-2">
               <input className="input w-36" dir="ltr" inputMode="numeric" data-quote-box placeholder={mode === "desk" ? t.pos.extra.editQuote : t.pos.quoteNo} value={quoteNo} onChange={(e) => setQuoteNo(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") { e.preventDefault(); (e.currentTarget.nextSibling as HTMLButtonElement)?.click(); }
@@ -762,8 +759,30 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
                 await loadQuote(Number(quoteNo));
               }}>{mode === "desk" ? t.pos.extra.load : quotes.length ? t.pos.extra.addQuote : t.pos.loadQuote}</button>
             </div>
+  );
+  const saveButton = (cls: string) => (
+    <button type="button" data-testid="till-save" className={`btn-primary items-center gap-2 whitespace-nowrap ${cls}`} disabled={!canSave} onClick={() => void submit()}>
+      <span>{saveLabel}</span>
+      {mode === "desk" && totals && <span className="text-xs font-normal opacity-85" dir="ltr">{formatDecimal(totalH)}</span>}
+      <kbd className="hidden rounded border border-white/40 px-1 text-[10px] font-normal sm:inline">F6</kbd>
+    </button>
+  );
+
+  return (
+    <div className="space-y-3 pb-24 sm:pb-0">
+      {slot ? createPortal(saveButton("hidden sm:inline-flex rounded-xl px-5 py-2.5 text-base"), slot) : null}
+      <div className="fixed inset-x-0 bottom-16 z-30 px-3 sm:hidden">{saveButton("flex w-full justify-between py-3 text-base shadow-lg")}</div>
+
+      {/* the details: one row (code · camera · search · customer · salesperson), then a thin line */}
+      <section className="card space-y-2 p-3" data-testid="till-top">
+        <div className="flex flex-wrap items-start gap-2">
+          {mode !== "collect" && (
+            <div className="min-w-0 basis-full lg:basis-0 lg:flex-[3] has-[[data-cols]]:!flex-[1_1_100%]">
+              <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} vat={{ rate: p.vatRate, canSwitch: Boolean(p.can.priceExVat) }} onPick={add} off={p.off} locationId={s.locationId} onSlip={mode === "sell" ? (x) => void fromSlip(x) : undefined} />
+            </div>
           )}
-          <div className="relative min-w-0" data-testid="till-customer">
+          {mode === "collect" && quoteBox}
+          <div className="relative min-w-0 flex-1 lg:flex-[2]" data-testid="till-customer">
             {customer ? (
               <div className="flex items-center gap-2 rounded-full border border-[var(--line)] bg-gray-50 px-3 py-1.5 text-sm" data-testid="customer">
                 <span aria-hidden>👤</span><b className="max-w-48 truncate">{customer.name || <span dir="ltr">{customer.phone}</span>}</b>
@@ -772,7 +791,7 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
               </div>
             ) : (
               <div className="flex gap-1.5">
-                <input className="input w-44" placeholder={t.pos.extra.searchCustomer} aria-label={t.pos.customer} value={phone}
+                <input className="input min-w-0 flex-1 py-2.5" placeholder={t.pos.extra.searchCustomer} aria-label={t.pos.customer} value={phone}
                   onChange={(e) => { setPhone(e.target.value); setCustNotFound(false); setCustHits(null); setAddMode(false); }}
                   onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); if (custNotFound && p.can.addCustomer) void addNewCustomer(); else if (phone.trim()) void lookCustomer(phone); }} />
                 {custNotFound && fullPhone(phone) && p.can.addCustomer
@@ -786,9 +805,9 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
               </div>
             )}
           </div>
-          <label className="flex items-center gap-1.5 text-sm text-gray-600">
-            <span aria-hidden>🧑‍💼</span><span className="sr-only">{t.pos.salesperson}</span>
-            <select className="input w-auto py-1.5" aria-label={t.pos.salesperson} value={salesperson} onChange={(e) => setSalesperson(e.target.value)}>{p.people.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          <label className="flex items-center gap-2 text-sm text-gray-600">
+            <span>{t.pos.salesperson}</span>
+            <select className="input w-auto py-2.5" aria-label={t.pos.salesperson} value={salesperson} onChange={(e) => setSalesperson(e.target.value)}>{p.people.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
           </label>
         </div>
 
@@ -848,20 +867,21 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[var(--line)] pt-2 text-xs text-gray-500" data-testid="till-line">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm text-gray-500" data-testid="till-line">
           <span>
-            <b className="text-gray-900">{TL.items.replace("{n}", String(lines.length))}</b> · {t.pos.total} <b className="text-gray-900" dir="ltr">{totals ? formatDecimal(totalH) : "—"}</b>
+            <span className="font-medium text-gray-700">{TL.items.replace("{n}", "").trim()}</span> <span className="ms-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--brand)] px-1.5 text-xs font-bold text-white" data-testid="till-count">{lines.length}</span> <b className="ms-2 text-base text-gray-900" dir="ltr">{totals ? formatDecimal(totalH) : "0.00"}</b>
             {discH > 0n && <> · {TL.discount} <b className="text-red-700" dir="ltr">− {formatDecimal(discH)}</b></>}
             {addH > 0n && <> · {TL.addition} <b className="text-emerald-700" dir="ltr">+ {formatDecimal(addH)}</b></>}
             {note && <> · 💬 <span className="text-gray-700">{note}</span></>}
           </span>
-          <span className="flex flex-wrap gap-1">
-            {p.can.discount && !locked && lines.length > 0 && <button type="button" className={`rounded-md border px-2 py-0.5 ${tool === "disc" ? "border-[var(--brand)] text-[var(--brand)]" : "border-[var(--line)] bg-white"}`} onClick={() => setTool(tool === "disc" ? "" : "disc")} data-testid="tool-discount">{TL.discount}</button>}
-            {p.can.priceChange && !locked && lines.length > 0 && <button type="button" className={`rounded-md border px-2 py-0.5 ${tool === "add" ? "border-[var(--brand)] text-[var(--brand)]" : "border-[var(--line)] bg-white"}`} onClick={() => setTool(tool === "add" ? "" : "add")} data-testid="tool-addition">{TL.addition}</button>}
-            {mode !== "collect" && <button type="button" className={`rounded-md border px-2 py-0.5 ${tool === "note" ? "border-[var(--brand)] text-[var(--brand)]" : "border-[var(--line)] bg-white"}`} onClick={() => setTool(tool === "note" ? "" : "note")} data-testid="tool-note">{TL.note}</button>}
-            {mode === "sell" && p.can.hold && lines.length > 0 && <button type="button" className="rounded-md border border-[var(--line)] bg-white px-2 py-0.5" onClick={hold} data-testid="hold-sale">⏸ {t.pos.held.hold}</button>}
-            {mode === "sell" && p.can.hold && <button type="button" className="rounded-md border border-[var(--line)] bg-white px-2 py-0.5" onClick={() => setHeld(held ? null : readHeld(heldKey))} data-testid="held-open">{t.pos.held.list}</button>}
-            {!locked && lines.length > 0 && <button type="button" className="rounded-md border border-[var(--line)] bg-white px-2 py-0.5 text-red-700" onClick={() => { if (window.confirm(TL.clearAsk)) reset(); }} data-testid="tool-clear">{TL.clear}</button>}
+          <span className="flex flex-wrap items-center gap-1.5">
+            {mode === "desk" && <span className="me-2 [&_.input]:w-40 [&_.input]:py-1 [&_button]:py-1">{quoteBox}</span>}
+            {p.can.discount && !locked && <button type="button" disabled={!lines.length} className={`${TB} ${tool === "disc" ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} onClick={() => setTool(tool === "disc" ? "" : "disc")} data-testid="tool-discount">% {TL.discount}</button>}
+            {p.can.priceChange && !locked && <button type="button" disabled={!lines.length} className={`${TB} ${tool === "add" ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} onClick={() => setTool(tool === "add" ? "" : "add")} data-testid="tool-addition">+ {TL.addition}</button>}
+            {mode !== "collect" && <button type="button" className={`${TB} ${tool === "note" ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} onClick={() => setTool(tool === "note" ? "" : "note")} data-testid="tool-note">💬 {TL.note}</button>}
+            {mode === "sell" && p.can.hold && <button type="button" disabled={!lines.length} className={TB} onClick={hold} data-testid="hold-sale">⏸ {t.pos.held.hold}</button>}
+            {mode === "sell" && p.can.hold && <button type="button" className={TB} onClick={() => setHeld(held ? null : readHeld(heldKey))} data-testid="held-open">{t.pos.held.list}</button>}
+            {!locked && <button type="button" disabled={!lines.length} className={`${TB} text-red-700`} onClick={() => { if (window.confirm(TL.clearAsk)) reset(); }} data-testid="tool-clear">✕ {TL.clear}</button>}
           </span>
         </div>
         {tool === "disc" && (
@@ -892,11 +912,22 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
         )}
       </section>
 
+      {/* items with no stock in this branch: a reminder to check the shelf (the sale is not stopped) */}
+      {p.can.branchStock && (() => {
+        const none = lines.filter((l) => { const n = info[l.variantId]?.stock; return n !== null && n !== undefined && n <= 0; });
+        return none.length ? <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="zero-stock">{TL.zeroHere.replace("{names}", none.map((l) => `${l.name}${l.options ? ` - ${l.options}` : ""}`).join("، "))}</p> : null;
+      })()}
+
       {/* the items */}
       <section className="card overflow-hidden p-0">
-        {lines.length === 0 ? <p className="py-8 text-center text-sm text-gray-500">{t.pos.cartEmpty}</p> : (
-          <div className="overflow-x-auto"><table className="table table-compact" data-testid="till-lines">
-            <thead><tr><th className="!text-start">{TL.item}</th>{p.can.branchStock && <th>{TL.stock}</th>}<th>{TL.unit}</th><th>{TL.qty}</th><th>{TL.total}</th><th></th></tr></thead>
+        {lines.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 py-12 text-gray-500" data-testid="till-empty">
+            <Icon name="barcode" className="h-16 w-16 text-gray-600" />
+            <p className="text-base">{t.pos.cartEmpty}</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto"><table className="table till-lines" data-testid="till-lines" data-no-tools>
+            <thead><tr><th className="w-8"></th><th>{TL.code}</th><th className="!text-start">{TL.item}</th><th>{TL.price}</th><th>{TL.qty}</th><th>{TL.total}</th><th className="w-10"></th></tr></thead>
             <tbody>
               {lines.flatMap((l, i) => {
                 const set = (patch: Partial<Line>) => { setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x))); setPayments([]); };
@@ -906,14 +937,19 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
                 const was = l.base ?? l.listPrice;
                 const rows = [
                   <tr key={l.variantId} data-line={l.sku ?? l.variantId}>
+                    <td className="text-xs text-gray-400">{i + 1}</td>
+                    <td data-label={TL.code} dir="ltr" className="font-mono text-sm text-gray-600">{l.sku ?? "—"}</td>
                     <td className="cell-title">
-                      <div className={`flex items-center gap-2 text-start ${sizes.length ? "cursor-pointer" : ""}`} onClick={() => sizes.length && setSizesOf(sizesOf === l.variantId ? null : l.variantId)} data-testid="line-item">
-                        <span className="w-4 shrink-0 text-xs font-normal text-gray-400">{i + 1}</span>
+                      <div className={`flex items-center gap-3 text-start ${sizes.length ? "cursor-pointer" : ""}`} onClick={() => sizes.length && setSizesOf(sizesOf === l.variantId ? null : l.variantId)} data-testid="line-item">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {l.image ? <img src={l.image} alt="" className="h-9 w-9 shrink-0 rounded border border-[var(--line)] bg-white object-contain" data-testid="cart-picture" /> : <span className="h-9 w-9 shrink-0 rounded bg-gray-100" />}
+                        {l.image ? <img src={l.image} alt="" className="h-14 w-14 shrink-0 rounded-lg border border-[var(--line)] bg-white object-contain" data-testid="cart-picture" /> : <span className="h-14 w-14 shrink-0 rounded-lg bg-gray-100" />}
                         <div className="min-w-0">
-                          <div className="truncate">{l.name}</div>
-                          <div className="text-xs font-normal text-gray-500"><span dir="ltr">{l.sku ?? ""}</span>{l.options && <> · {l.options}</>}{sizes.length > 0 && <span className="ms-1 font-semibold text-amber-700">· {TL.pickSize} ▾</span>}</div>
+                          <div className="font-semibold text-gray-900">{l.name}</div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs font-normal">
+                            {l.options && <span className="text-gray-500">{l.options}</span>}
+                            {sizes.length > 0 && <span className="font-semibold text-amber-700">{TL.pickSize}</span>}
+                            {p.can.branchStock && inf?.stock !== null && inf?.stock !== undefined && <span className={`rounded-full border px-2 py-0.5 font-semibold ${stockTone(inf.stock)}`} data-testid="line-stock">{TL.here.replace("{n}", String(inf.stock))}</span>}
+                          </div>
                           {p.can.seeBasePrice && Number(was) !== Number(l.price) && <div className="text-xs font-normal text-amber-700" data-testid="base-price">{TL.was} <s dir="ltr">{Number(was).toFixed(2)}</s></div>}
                           {p.can.stockElsewhere && <button type="button" className="text-xs font-normal text-[var(--brand)] underline" onClick={(e) => { e.stopPropagation(); void showStock(l.variantId); }} data-testid="stock-elsewhere">{t.pos.held.stockAll}</button>}
                           {stockOf?.variantId === l.variantId && (
@@ -924,24 +960,23 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
                         </div>
                       </div>
                     </td>
-                    {p.can.branchStock && <td data-label={TL.stock}>{inf?.stock === null || inf?.stock === undefined ? "—" : <span className={`rounded px-2 py-0.5 text-sm font-semibold ${stockTone(inf.stock)}`} data-testid="line-stock" dir="ltr">{inf.stock}</span>}</td>}
-                    <td data-label={TL.unit} dir="ltr" data-unit={l.price}>{Number(l.price).toFixed(2)}</td>
+                    <td data-label={TL.price} dir="ltr" data-unit={l.price}>{Number(l.price).toFixed(2)}</td>
                     <td data-label={TL.qty}>
-                      <span className="inline-flex items-center gap-1">
-                        {!locked && <button type="button" tabIndex={-1} aria-label="−" className="h-7 w-7 rounded border border-[var(--line)] bg-white" onClick={() => setQty(String(Math.max(1, Number(l.qty) - 1)))}>−</button>}
-                        <input data-qty={l.variantId} className="input w-16 text-center" dir="ltr" inputMode="decimal" value={l.qty} disabled={locked} aria-label={`${TL.qty} ${l.sku ?? l.name}`}
+                      <span className="inline-flex items-stretch overflow-hidden rounded-lg border border-[var(--line)] bg-white" dir="ltr">
+                        {!locked && <button type="button" tabIndex={-1} aria-label="−" className="w-9 text-gray-500 hover:bg-gray-50" onClick={() => setQty(String(Math.max(1, Number(l.qty) - 1)))}>−</button>}
+                        <input data-qty={l.variantId} className="w-14 border-x border-[var(--line)] py-2 text-center font-semibold outline-none" dir="ltr" inputMode="decimal" value={l.qty} disabled={locked} aria-label={`${TL.qty} ${l.sku ?? l.name}`}
                           onChange={(e) => setQty(e.target.value)}
                           onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); codeBox()?.focus(); } }} />
-                        {!locked && <button type="button" tabIndex={-1} aria-label="+" className="h-7 w-7 rounded border border-[var(--line)] bg-white" onClick={() => setQty(String(Number(l.qty) + 1))}>+</button>}
+                        {!locked && <button type="button" tabIndex={-1} aria-label="+" className="w-9 text-gray-700 hover:bg-gray-50" onClick={() => setQty(String(Number(l.qty) + 1))}>+</button>}
                       </span>
                     </td>
-                    <td data-label={TL.total} dir="ltr" className="font-semibold">{lineTotal(l)}</td>
-                    <td>{!locked && <button type="button" className="text-gray-400 hover:text-red-600" aria-label={TL.remove} title={TL.remove} onClick={() => { setLines((ls) => ls.filter((_, j) => j !== i)); setPayments([]); }}>✕</button>}</td>
+                    <td data-label={TL.total} dir="ltr" className="text-base font-bold text-gray-900">{lineTotal(l)}</td>
+                    <td>{!locked && <button type="button" className="text-lg font-bold text-red-600 hover:text-red-800" aria-label={TL.remove} title={TL.remove} onClick={() => { setLines((ls) => ls.filter((_, j) => j !== i)); setPayments([]); }}>✕</button>}</td>
                   </tr>,
                 ];
                 if (sizesOf === l.variantId && sizes.length) rows.push(
                   <tr key={`${l.variantId}-sizes`} className="bg-emerald-50/50" data-testid="line-sizes">
-                    <td colSpan={p.can.branchStock ? 6 : 5} className="!text-start">
+                    <td colSpan={7} className="!text-start">
                       <span className="me-2 text-xs text-gray-500">{TL.sizes}:</span>
                       {sizes.map((z) => (
                         <button key={z.variantId} type="button" onClick={() => swapSize(i, z)} disabled={z.variantId === l.variantId}
@@ -957,17 +992,24 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
             </tbody>
           </table></div>
         )}
+        {mode === "desk" && lines.length > 0 && (
+          <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-1 border-t border-[var(--line)] px-4 py-3 text-sm" data-testid="till-summary">
+            <span className="text-gray-500">{t.pos.net} <b className="text-gray-800" dir="ltr">{totals ? formatSAR(totals.net, locale) : "—"}</b></span>
+            <span className="text-gray-500">{t.pos.vat} ({p.vatRate}%) <b className="text-gray-800" dir="ltr">{totals ? formatSAR(totals.vat, locale) : "—"}</b></span>
+            <span className="text-base font-semibold">{t.pos.total} <span dir="ltr">{totals ? formatSAR(totalH, locale) : "—"}</span></span>
+          </div>
+        )}
         <p className="hidden px-4 py-2 text-xs text-gray-500 sm:block" data-testid="till-keys">{TL.keys}</p>
       </section>
 
-      {/* totals, payment and approval */}
+      {/* totals, payment and approval (a quotation is paid later on the "collect" screen: totals sit under its items) */}
       <div className="grid gap-3 lg:grid-cols-2">
-        <section className="card space-y-2 text-sm" data-testid="till-summary">
+        {mode !== "desk" && <section className="card space-y-2 text-sm" data-testid="till-summary">
           <div className="flex justify-between"><span className="text-gray-500">{t.pos.net}</span><span dir="ltr">{totals ? formatSAR(totals.net, locale) : "—"}</span></div>
           <div className="flex justify-between"><span className="text-gray-500">{t.pos.vat} ({p.vatRate}%)</span><span dir="ltr">{totals ? formatSAR(totals.vat, locale) : "—"}</span></div>
           <div className="flex justify-between border-t border-[var(--line)] pt-2 text-lg font-semibold"><span>{t.pos.total}</span><span dir="ltr">{totals ? formatSAR(totalH, locale) : "—"}</span></div>
-          {mode !== "desk" && !customer && <p className="hint">{p.can.skipCustomer ? t.pos.walkIn : t.pos.errors.customer_required}</p>}
-        </section>
+          {!customer && <p className="hint">{p.can.skipCustomer ? t.pos.walkIn : t.pos.errors.customer_required}</p>}
+        </section>}
 
         {mode !== "desk" && lines.length > 0 && (
           <section className="card space-y-2">
@@ -1154,7 +1196,7 @@ function ReturnView(p: Props & { off: OfflineTill; setMsg: (m: { ok: boolean; te
         </>
       ) : (
         <>
-          <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} off={off} locationId={s.locationId} onPick={(h, q) => setItems((xs) => (xs.some((x) => x.variantId === h.variantId) ? xs : [...xs, { variantId: h.variantId, name: h.name, qty: q && Number(q) > 0 ? q : "1", price: h.price }]))} />
+          <ItemSearch t={t} locale={locale} camera={p.can.camera} multi={p.can.finderMulti} vat={{ rate: p.vatRate, canSwitch: Boolean(p.can.priceExVat) }} off={off} locationId={s.locationId} onPick={(h, q) => setItems((xs) => (xs.some((x) => x.variantId === h.variantId) ? xs : [...xs, { variantId: h.variantId, name: h.name, qty: q && Number(q) > 0 ? q : "1", price: h.price }]))} />
           {items.map((i, k) => (
             <div key={i.variantId} className="flex items-center gap-2 text-sm">
               <span className="flex-1">{i.name} · {i.price}</span>

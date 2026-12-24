@@ -1,5 +1,6 @@
 /** Small outline icons (inline SVG, no extra packages). */
 const PATHS = {
+  barcode: "M3 5v14M5.5 5v14M8 5v14M11 5v14M13 5v14M15.5 5v14M18.5 5v14M21 5v14",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm9 2-3.5-3.5",
   home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z",
   pos: "M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L21 8H6.2M9 20.5a.5.5 0 1 1 0-1 .5.5 0 0 1 0 1Zm9 0a.5.5 0 1 1 0-1 .5.5 0 0 1 0 1Z",

@@ -1370,6 +1370,11 @@ await page.waitForFunction(() => /E2E-ROPE-1/.test(document.querySelector("[data
 const csRow = await cs.locator("tbody tr").first().innerText().catch(() => "");
 if (!/E2E-ROPE-1/.test(csRow) || !/35\.00/.test(csRow)) fail("pos", `item finder: ${csRow}`);
 else ok("item finder: name contains + code ends with → the item, its price and stock here");
+// price with / without VAT (its own permission): 35.00 with 15% VAT → 30.43 before VAT
+await cs.locator('[data-testid=finder-vat] button:text-is("excl. VAT")').click().catch(() => {});
+await page.waitForFunction(() => /30\.43/.test(document.querySelector("[data-testid=column-search] tbody tr")?.textContent ?? ""), null, { timeout: 15000 })
+  .then(() => ok("item finder: price switched to without VAT (35.00 → 30.43)")).catch(() => fail("pos", "item finder: the without-VAT price is not shown"));
+await cs.locator('[data-testid=finder-vat] button:text-is("incl. VAT")').click().catch(() => {});
 await cs.locator("[data-testid=finder-tick]").first().check();
 if (!/Add ticked items \(1\)/.test(await cs.locator("[data-testid=finder-add-ticked]").innerText().catch(() => ""))) fail("pos", "item finder: ticking a row does not offer “Add ticked items (1)”");
 else ok("item finder: tick several items and add them together");
@@ -1384,10 +1389,10 @@ await page.waitForFunction(() => /No items match/.test(document.querySelector("[
   .then(() => ok("item finder: price greater than 100 → none")).catch(() => fail("pos", "item finder: price filter"));
 await cs.locator('select[aria-label="Sale price · Match"]').selectOption("lte");
 await cs.locator('input[aria-label="Sale price"]').fill("35");
-await cs.locator("tbody tr").first().waitFor({ timeout: 15000 }).catch(() => {});
+await cs.locator("tbody tr[data-hit]").first().waitFor({ timeout: 15000 }).catch(() => {});
 // ask the quantity: pick the item → quantity box → 3 in the cart
 await cs.locator('label:has-text("Ask the quantity") input').check();
-await cs.locator("tbody tr").first().click();
+await cs.locator("tbody tr[data-hit]").first().click();
 await cs.locator("[data-testid=finder-qty] input").fill("3");
 await cs.locator('[data-testid=finder-qty] button:text-is("Add")').click();
 await page.waitForFunction(() => [...document.querySelectorAll("main table tbody tr input")].some((x) => x.value === "3"), null, { timeout: 10000 })
