@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- product photos come from the website's CDN, already resized */
 import { ItemFinderButton } from "@/components/ItemFinderButton";
+import { ProductItems } from "@/components/ProductItems";
 import { ScanIntoForm } from "@/components/ScanIntoForm";
 import Link from "next/link";
 import { Fab } from "@/components/Fab";
@@ -17,7 +18,7 @@ import { PendingButton } from "@/components/PendingButton";
 export const maxDuration = 300;
 
 const PER_PAGE = 50;
-type SP = { q?: string; f?: string; page?: string; err?: string; synced?: string };
+type SP = { q?: string; f?: string; page?: string; err?: string; synced?: string; view?: string };
 type Row = { id: string; name_en: string; name_ar: string; active: boolean; shopify_product_id: number | null; group_en: string | null; group_ar: string | null; variant_count: number; min_price: string | null; max_price: string | null; missing_sku: number; image_url: string | null };
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -28,6 +29,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const f = ["missing", "inactive", "portal"].includes(sp.f ?? "") ? sp.f! : "all";
   const page = Math.max(1, Number(sp.page) || 1);
   const q = (sp.q ?? "").trim().toLowerCase().slice(0, 80);
+  const detail = sp.view === "detail" || Boolean(q) || f !== "all" || page > 1;
 
   let query = db().from("product_list").select("id, name_en, name_ar, active, shopify_product_id, group_en, group_ar, variant_count, min_price, max_price, missing_sku, image_url", { count: "exact" });
   if (q) query = query.ilike("search", `%${q.replace(/[%_\\]/g, "")}%`);
@@ -35,7 +37,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   else if (f === "inactive") query = query.eq("active", false);
   else if (f === "portal") query = query.is("shopify_product_id", null);
   else query = query.eq("active", true);
-  const { data, count } = await query.order("name_en").range((page - 1) * PER_PAGE, page * PER_PAGE - 1);
+  const { data, count } = detail ? await query.order("name_en").range((page - 1) * PER_PAGE, page * PER_PAGE - 1) : { data: [], count: 0 };
   const rows = (data ?? []) as Row[];
 
   const [{ data: lastRun }, { data: missingAgg }, { data: webLoc }] = await Promise.all([
@@ -60,6 +62,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
     if (m.q) u.set("q", m.q);
     if (m.f && m.f !== "all") u.set("f", m.f);
     if (m.page && m.page !== "1") u.set("page", m.page);
+    if (!m.q && (!m.f || m.f === "all") && (!m.page || m.page === "1")) u.set("view", "detail");
     const s = u.toString();
     return `/products${s ? `?${s}` : ""}`;
   };
@@ -71,10 +74,17 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title={t.products.title} subtitle={t.products.subtitle} t={t} filename="products">
-        {me.perms.has("products.edit") && <Link href="/upload#prices" className="btn-ghost no-print hidden sm:inline-flex">{t.products.pricesFile.title}</Link>}
-        {(canEdit || me.perms.has("products.add")) && <Link href="/products/new" className="btn-primary no-print hidden sm:inline-flex">{t.products.newProduct}</Link>}
-      </PageHeader>
+      <PageHeader title={t.products.title} subtitle={t.products.subtitle} t={t} filename="products" />
+      {/* the product pages in one row; "new item" last */}
+      <div className="no-print mb-5 hidden flex-wrap items-center gap-2 border-b border-[var(--line)] pb-5 sm:flex" data-testid="products-tools">
+        {me.perms.has("upload.import") && <Link href="/upload" className="btn-ghost rounded-xl px-5 py-2.5">{t.menu.upload}</Link>}
+        {canEdit && <Link href="/upload#prices" className="btn-ghost rounded-xl px-5 py-2.5">{t.products.pricesFile.title}</Link>}
+        {canEdit && <Link href="/products/groups" className="btn-ghost rounded-xl px-5 py-2.5">{t.products.groups}</Link>}
+        {canEdit && <Link href="/products/levels" className="btn-ghost rounded-xl px-5 py-2.5">{t.levels.title}</Link>}
+        {me.perms.has("products.labels") && <Link href="/products/labels" className="btn-ghost rounded-xl px-5 py-2.5">{t.products.labels.title}</Link>}
+        {me.perms.has("products.web_offers") && <Link href="/products/web-offers" className="btn-ghost rounded-xl px-5 py-2.5">{t.webOffers.title}</Link>}
+        {(canEdit || me.perms.has("products.add")) && <Link href="/products/new" className="btn-primary rounded-xl px-5 py-2.5">{t.products.newProduct}</Link>}
+      </div>
       {(canEdit || me.perms.has("products.add")) && <Fab label={t.nav.new} actions={[{ href: "/products/new", label: t.products.newProduct }]} />}
       {sp.err && <p className="alert-err">{sp.err}</p>}
       {sp.synced && <p className="alert-ok">{t.products.syncStarted}</p>}
@@ -117,9 +127,17 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         </Link>
       )}
 
+      <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span className="text-gray-600">{detail ? t.products.search : t.products.itemsHint}</span>
+        <Link href={detail ? "/products" : "/products?view=detail"} className="font-semibold text-[var(--brand)]" data-testid="products-view">{detail ? t.products.itemsView : t.products.detailView}</Link>
+      </div>
+
+      {!detail && <ProductItems t={t} locale={locale} />}
+
+      {detail && <>
       <div className="no-print mb-4 flex flex-wrap items-center gap-2">
         <form className="flex min-w-[200px] flex-1 gap-2" action="/products">
-          {f !== "all" && <input type="hidden" name="f" value={f} />}
+          {f !== "all" ? <input type="hidden" name="f" value={f} /> : <input type="hidden" name="view" value="detail" />}
           <input name="q" defaultValue={sp.q ?? ""} placeholder={t.products.search} className="input min-w-0 flex-1" />
           {me.perms.has("pos.camera_scan") && <ScanIntoForm label={t.pos.extra.camera} unsupported={t.pos.extra.cameraUnsupported} />}
         </form>
@@ -176,6 +194,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           {page < pages && <Link href={link({ page: String(page + 1) })} className="btn-ghost">{t.products.next}</Link>}
         </div>
       </div>
+      </>}
     </>
   );
 }

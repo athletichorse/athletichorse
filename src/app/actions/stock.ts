@@ -181,7 +181,7 @@ export async function cancelRequestAction(form: FormData) {
 export type FinderCol = "code" | "name" | "options" | "group" | "supplier" | "factory" | "price" | "cost" | "stock";
 export type FinderOp = "starts" | "ends" | "contains" | "eq" | "gt" | "gte" | "lt" | "lte";
 export type FinderFilter = { col: FinderCol; op: FinderOp; v: string };
-export type ColumnHit = VariantHit & { group: string; stock: string | null; cost: string | null; supplier?: string; factory?: string };
+export type ColumnHit = VariantHit & { group: string; stock: string | null; cost: string | null; supplier?: string; factory?: string; productId?: string };
 const FINDER_COLS: FinderCol[] = ["code", "name", "options", "group", "supplier", "factory", "price", "cost", "stock"];
 const FINDER_OPS: FinderOp[] = ["starts", "ends", "contains", "eq", "gt", "gte", "lt", "lte"];
 
@@ -189,7 +189,7 @@ const FINDER_OPS: FinderOp[] = ["starts", "ends", "contains", "eq", "gt", "gte",
  * Items matching every filter (each column with its own match type). Returns the first 100 and how
  * many match in all. Cost is only shown to, and searchable by, people who may see cost.
  */
-export async function finderAction(filters: FinderFilter[], opts: { locationId: string | null; showNoStock: boolean; locale: "ar" | "en" }): Promise<{ total: number; rows: ColumnHit[]; canCost: boolean }> {
+export async function finderAction(filters: FinderFilter[], opts: { locationId: string | null; showNoStock: boolean; locale: "ar" | "en"; allLocations?: boolean }): Promise<{ total: number; rows: ColumnHit[]; canCost: boolean }> {
   const s = await requireStaff();
   const canCost = s.perms.has("products.view_cost");
   if (!["stock.view", "pos.collect", "pos.desk", "pos.quick_sale", "products.view"].some((k) => s.perms.has(k as PermissionKey))) return { total: 0, rows: [], canCost };
@@ -198,16 +198,18 @@ export async function finderAction(filters: FinderFilter[], opts: { locationId: 
     .filter((f) => FINDER_COLS.includes(f?.col) && FINDER_OPS.includes(f?.op) && String(f?.v ?? "").trim())
     .filter((f) => f.col !== "cost" || canCost)
     .map((f) => ({ col: f.col, op: f.op, v: String(f.v).trim().slice(0, 80) }));
-  const { data, error } = await db().rpc("pos_item_finder", { p: { location_id: loc, locale: opts.locale, show_no_stock: Boolean(opts.showNoStock) || !loc, filters: clean, limit: 100 } });
+  // the items list: stock summed over every location (only for people who may see all of them)
+  const all = !loc && Boolean(opts.allLocations) && s.perms.has("products.view") && (s.locations === "all" || s.perms.has("pos.stock_elsewhere"));
+  const { data, error } = await db().rpc("pos_item_finder", { p: { location_id: loc, all_locations: all, locale: opts.locale, show_no_stock: Boolean(opts.showNoStock) || (!loc && !all), filters: clean, limit: 100 } });
   if (error || !data) return { total: 0, rows: [], canCost };
   const ar = opts.locale === "ar";
-  type R = { variant_id: string; sku: string | null; name_en: string; name_ar: string; options: string; group_en: string | null; group_ar: string | null; price: number; cost: number | null; stock: number | null; is_service: boolean; supplier: string | null; factory: string | null };
+  type R = { variant_id: string; product_id?: string; sku: string | null; name_en: string; name_ar: string; options: string; group_en: string | null; group_ar: string | null; price: number; cost: number | null; stock: number | null; is_service: boolean; supplier: string | null; factory: string | null };
   return {
     total: Number(data.total ?? 0), canCost,
     rows: ((data.rows ?? []) as R[]).map((r) => ({
       variantId: r.variant_id, name: (ar && r.name_ar) || r.name_en || r.name_ar, options: r.options ?? "", sku: r.sku, price: Number(r.price).toFixed(2),
       image: null, isService: r.is_service, exact: false, group: String((ar && r.group_ar) || r.group_en || ""),
-      stock: loc && !r.is_service ? String(Number(r.stock ?? 0)) : null, cost: canCost && r.cost !== null ? Number(r.cost).toFixed(2) : null,
+      stock: (loc || all) && !r.is_service ? String(Number(r.stock ?? 0)) : null, productId: r.product_id, cost: canCost && r.cost !== null ? Number(r.cost).toFixed(2) : null,
       supplier: r.supplier ?? "", factory: r.factory ?? "",
     })),
   };

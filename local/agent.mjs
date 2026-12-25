@@ -270,6 +270,8 @@ async function checkUpdate() {
 
 async function applyUpdate() {
   if (!APP_ROOT || !upd.ready) return { error: "no_update" };
+  // a sync in progress finishes first (short), instead of turning the button press away
+  for (let i = 0; i < 120 && busy && !upd.applying; i++) await new Promise((r) => setTimeout(r, 500));
   if (busy || upd.applying) return { error: "busy" };
   if ((await pending()) > 0) return { error: "waiting_to_send" };
   upd.applying = true;
