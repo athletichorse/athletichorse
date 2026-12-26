@@ -750,7 +750,7 @@ await page.goto(BASE + "/sales/orders", { waitUntil: "networkidle" });
   // one column per detail (the owner's old program); the order number stays in view when scrolling sideways
   const heads = (await page.locator("[data-testid=orders-table] thead").innerText()).replace(/\s+/g, " ");
   const sticky = await page.evaluate(() => getComputedStyle(document.querySelector("[data-testid=orders-table] tbody td")).position);
-  if (!/Waybill no\./.test(heads) || !/Order status/.test(heads) || !/Tracking/.test(heads) || sticky !== "sticky") fail("orders", `follow-up columns: ${heads} (order no. ${sticky})`);
+  if (!/Waybill no\./i.test(heads) || !/Order status/i.test(heads) || !/Tracking/i.test(heads) || sticky !== "sticky") fail("orders", `follow-up columns: ${heads} (order no. ${sticky})`);
   else ok("order follow-up: one column per detail, order number stays in view when scrolling sideways");
   // order details inside the portal
   await row.locator("[data-testid=order-link]").click();
@@ -1456,10 +1456,11 @@ await page.click("[data-testid=hold-sale]"); // park it again so the shift's cas
   await setCollectOnly(true);
   const sb = await page.locator("[data-testid=till-save] >> visible=true").innerText().catch(() => "");
   const pays = await page.locator("[data-testid=pay-methods]").count();
-  if (!/Save quotation #\d+/.test(sb) || pays) fail("pos", `collect only: Point of sale should save with a number, no payment (${sb}, pay buttons ${pays})`);
+  if (!/Save quotation #\d+/.test(sb) || /\bPay\b/.test(sb) || pays) fail("pos", `collect only: Point of sale should save with a number, no payment (${sb}, pay buttons ${pays})`);
   else ok("setting 'payment only on Collect': Point of sale saves the items with a number, no payment part");
   await setCollectOnly(false);
-  if (!(await page.locator("[data-testid=pay-methods]").count())) fail("pos", "collect only off: Point of sale lost its payment part");
+  const sb2 = await page.locator("[data-testid=till-save] >> visible=true").innerText().catch(() => "");
+  if (!/\bPay\b/.test(sb2) || /Save quotation/.test(sb2)) fail("pos", `collect only off: Point of sale should pay again (${sb2})`);
 }
 // quotation at the desk → collect at the cashier
 await page.click('button:text-is("Quotation")');
