@@ -56,29 +56,32 @@ export default async function OrdersFollowUp({ searchParams }: { searchParams: P
       <PageHeader title={O.title} subtitle={O.subtitle} t={t} filename="order-follow-up">
         <div className="no-print flex flex-wrap gap-2">
           <Link href="/sales/collections" className="btn-ghost">{t.collections.title}</Link>
-          <form action={fetchWebOrdersAction}><button className="btn-primary">{O.fetch}</button></form>
+          <Link href="/sales?tab=website" className="btn-ghost">{O.websiteOrders}</Link>
         </div>
       </PageHeader>
       {err && <p className="alert-err">{err}</p>}
       {sp.fetched && <p className="alert-ok">{O.fetched}: {sp.fetched}</p>}
       {sp.added && <p className="alert-ok">{O.added}: #{sp.added}</p>}
 
-      <form className="no-print mb-3 flex flex-wrap items-end gap-2" action="/sales/orders">
-        <input name="q" defaultValue={sp.q ?? ""} placeholder={O.search} aria-label={O.search} className="input min-w-[14rem] flex-1" />
-        <select name="status" defaultValue={sp.status ?? ""} aria-label={O.status} className="input w-auto"><option value="">{O.allStatuses}</option>{FOLLOW_STATUSES.map((s) => <option key={s} value={s}>{O.statuses[s]}</option>)}</select>
-        <select name="web" defaultValue={sp.web ?? ""} aria-label={O.web} className="input w-auto"><option value="">{O.allWeb}</option>{(Object.keys(O.webStatuses) as (keyof typeof O.webStatuses)[]).map((s) => <option key={s} value={s}>{O.webStatuses[s]}</option>)}</select>
-        <select name="branch" defaultValue={sp.branch ?? ""} aria-label={O.branch} className="input w-auto"><option value="">{O.allBranches}</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
-        <label className="text-xs text-gray-600">{O.from}<input type="date" name="from" defaultValue={sp.from ?? ""} className="input" dir="ltr" /></label>
-        <label className="text-xs text-gray-600">{O.to}<input type="date" name="to" defaultValue={sp.to ?? ""} className="input" dir="ltr" /></label>
+      {/* filters in one row */}
+      <form className="no-print mb-3 flex flex-wrap items-end gap-2" action="/sales/orders" data-testid="orders-filters">
+        <input name="q" defaultValue={sp.q ?? ""} placeholder={O.search} aria-label={O.search} className="input !w-auto min-w-[15rem] flex-1" />
+        <select name="status" defaultValue={sp.status ?? ""} aria-label={O.status} className="input !w-auto"><option value="">{O.allStatuses}</option>{FOLLOW_STATUSES.map((s) => <option key={s} value={s}>{O.statuses[s]}</option>)}</select>
+        <select name="web" defaultValue={sp.web ?? ""} aria-label={O.web} className="input !w-auto"><option value="">{O.allWeb}</option>{(Object.keys(O.webStatuses) as (keyof typeof O.webStatuses)[]).map((s) => <option key={s} value={s}>{O.webStatuses[s]}</option>)}</select>
+        <label className="text-xs text-gray-600">{O.from}<input type="date" name="from" defaultValue={sp.from ?? ""} className="input !w-auto" dir="ltr" /></label>
+        <label className="text-xs text-gray-600">{O.to}<input type="date" name="to" defaultValue={sp.to ?? ""} className="input !w-auto" dir="ltr" /></label>
         <label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" name="nowaybill" value="1" defaultChecked={sp.nowaybill === "1"} className="h-4 w-4 accent-[var(--brand)]" />{O.noWaybill}</label>
         <button className="btn-ghost">{O.show}</button>
+        <select name="branch" defaultValue={sp.branch ?? ""} aria-label={O.branch} className="input !w-auto"><option value="">{O.allBranches}</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
       </form>
 
+      {/* add one order by its number, or bring the website's orders */}
       <div className="no-print mb-3 flex flex-wrap items-center gap-2">
         <form action={addOrderAction} className="flex gap-2">
           <input name="number" placeholder={O.number} aria-label={O.number} className="input w-36" dir="ltr" required />
           <button className="btn-ghost">{O.add}</button>
         </form>
+        <form action={fetchWebOrdersAction}><button className="btn-primary">{O.fetch}</button></form>
       </div>
 
       <div className="mb-3 flex flex-wrap gap-2 text-sm" data-testid="orders-counts">

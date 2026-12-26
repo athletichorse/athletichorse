@@ -8,6 +8,7 @@ export type PosSettings = {
   receipt_paper_mm: number;
   receipt_width_mm: number;
   block_negative_stock: boolean;
+  collect_only: boolean; // sale + quotation screens only enter items; payment only on the collect screen
   late_allowed: number;
   late_day_value: number;
   absence_days: number;
@@ -16,7 +17,7 @@ export type PosSettings = {
 };
 
 export const POS_SETTING_KEYS = [
-  "receipt_footer_ar", "receipt_footer_en", "receipt_paper_mm", "receipt_width_mm", "block_negative_stock",
+  "receipt_footer_ar", "receipt_footer_en", "receipt_paper_mm", "receipt_width_mm", "block_negative_stock", "collect_only",
   "late_allowed", "late_day_value", "absence_days", "unexcused_absence_days", "overtime_rate",
 ] as const satisfies readonly (keyof PosSettings)[];
 
@@ -26,6 +27,7 @@ export const POS_DEFAULTS: PosSettings = {
   receipt_paper_mm: 80,
   receipt_width_mm: 70,
   block_negative_stock: true,
+  collect_only: true,
   late_allowed: 3,
   late_day_value: 0.25,
   absence_days: 1,
@@ -63,6 +65,7 @@ export function parsePosSettingsForm(get: (k: string) => string | null): { ok: t
   v.receipt_footer_ar = String(get("receipt_footer_ar") ?? "").trim().slice(0, 500);
   v.receipt_footer_en = String(get("receipt_footer_en") ?? "").trim().slice(0, 500);
   v.block_negative_stock = get("block_negative_stock") === "on" || get("block_negative_stock") === "true";
+  v.collect_only = get("collect_only") === "on" || get("collect_only") === "true";
   for (const [k, r] of Object.entries(NUM_RULES)) {
     const raw = String(get(k) ?? "").trim().replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
     const n = Number(raw);

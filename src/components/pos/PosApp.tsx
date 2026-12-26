@@ -38,7 +38,7 @@ type Props = {
   /** suppliers the cashier can pay from the drawer ("Supplier payment" expense type) */
   suppliers: { id: string; name: string }[];
   shift: { id: string; locationId: string; openedAt: string; openingCash: string } | null;
-  methods: Method[]; people: { id: string; name: string }[]; vatRate: string;
+  methods: Method[]; people: { id: string; name: string }[]; vatRate: string; collectOnly?: boolean;
   quotes: { no: number; total: string; at: string; customerId?: string | null; customerName?: string | null }[];
   /** the number the next quotation should get (the real one comes back when it is saved) */
   nextQuoteNo?: number;
@@ -392,7 +392,10 @@ function ItemSearch({ t, locale, onPick, off, onSlip, locationId, camera = true,
 }
 
 function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTill; setMsg: (m: { ok: boolean; text: string; href?: string; hrefLabel?: string } | null) => void; err: (c: string) => string; router: ReturnType<typeof useRouter> }) {
-  const { t, locale, mode, err } = p;
+  const { t, locale, err } = p;
+  // "payment only on the Collect screen": the sale screen saves the items with a number, like a quotation
+  const mode = p.mode === "sell" && p.collectOnly ? "desk" : p.mode;
+  const sellTile = p.mode === "sell";
   const s = p.shift!;
   const [lines, setLines] = useState<Line[]>([]);
   const [customer, setCustomer] = useState<PosCustomer | null>(null);
@@ -879,8 +882,8 @@ function SaleView(p: Props & { mode: "sell" | "desk" | "collect"; off: OfflineTi
             {p.can.discount && !locked && <button type="button" disabled={!lines.length} className={`${TB} ${tool === "disc" ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} onClick={() => setTool(tool === "disc" ? "" : "disc")} data-testid="tool-discount">% {TL.discount}</button>}
             {p.can.priceChange && !locked && <button type="button" disabled={!lines.length} className={`${TB} ${tool === "add" ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} onClick={() => setTool(tool === "add" ? "" : "add")} data-testid="tool-addition">+ {TL.addition}</button>}
             {mode !== "collect" && <button type="button" className={`${TB} ${tool === "note" ? "border-[var(--brand)] text-[var(--brand)]" : ""}`} onClick={() => setTool(tool === "note" ? "" : "note")} data-testid="tool-note">💬 {TL.note}</button>}
-            {mode === "sell" && p.can.hold && <button type="button" disabled={!lines.length} className={TB} onClick={hold} data-testid="hold-sale">⏸ {t.pos.held.hold}</button>}
-            {mode === "sell" && p.can.hold && <button type="button" className={TB} onClick={() => setHeld(held ? null : readHeld(heldKey))} data-testid="held-open">{t.pos.held.list}</button>}
+            {sellTile && p.can.hold && <button type="button" disabled={!lines.length} className={TB} onClick={hold} data-testid="hold-sale">⏸ {t.pos.held.hold}</button>}
+            {sellTile && p.can.hold && <button type="button" className={TB} onClick={() => setHeld(held ? null : readHeld(heldKey))} data-testid="held-open">{t.pos.held.list}</button>}
             {!locked && <button type="button" disabled={!lines.length} className={`${TB} text-red-700`} onClick={() => { if (window.confirm(TL.clearAsk)) reset(); }} data-testid="tool-clear">✕ {TL.clear}</button>}
           </span>
         </div>

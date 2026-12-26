@@ -216,7 +216,8 @@ async function priceLines(s: Staff, lines: CartLine[], approver: { u?: string; p
 // ---------------------------------------------------------------- quotation (desk)
 export async function saveQuotationAction(input: { clientId: string; locationId: string; salespersonId?: string; customerId?: string; lines: CartLine[]; approverUsername?: string; approverPin?: string; offlineTempNo?: string; note?: string }): Promise<PosResult<{ quoteNo: number; quotationId: string }>> {
   const s = await requireStaff();
-  if (!has(s, "pos.desk")) return { ok: false, error: "forbidden" };
+  // the quotation screen, or the sale screen when payment happens only on the Collect screen
+  if (!has(s, "pos.desk", "pos.quick_sale", "pos.collect")) return { ok: false, error: "forbidden" };
   if (!isId(input.clientId) || !(await posLocationOk(s, input.locationId))) return { ok: false, error: "location_not_allowed" };
   const priced = await priceLines(s, input.lines, { u: input.approverUsername, p: input.approverPin }, input.customerId);
   if (!priced.ok) return priced;
@@ -258,7 +259,7 @@ export async function cancelQuotationAction(quotationId: string): Promise<PosRes
 /** Desk: change an open quotation (lines replaced and recomputed). */
 export async function updateQuotationAction(input: { quotationId: string; customerId?: string; salespersonId?: string; lines: CartLine[]; approverUsername?: string; approverPin?: string; note?: string }): Promise<PosResult<{ quoteNo: number }>> {
   const s = await requireStaff();
-  if (!has(s, "pos.desk")) return { ok: false, error: "forbidden" };
+  if (!has(s, "pos.desk", "pos.quick_sale", "pos.collect")) return { ok: false, error: "forbidden" };
   if (!isId(input.quotationId)) return { ok: false, error: "bad_request" };
   const { data: q } = await db().from("quotations").select("location_id, status").eq("id", input.quotationId).maybeSingle();
   if (!q || q.status !== "open" || !canUseLocation(s, q.location_id)) return { ok: false, error: "quote_not_found" };

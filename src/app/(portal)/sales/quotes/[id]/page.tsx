@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 /** One quotation (price offer) with a picture of each item. Print, PDF or Excel from the menu; ?print=1 opens the A4 print. */
 export default async function QuotationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ print?: string }> }) {
   const me = await requireStaff();
-  if (!me.perms.has("sales.view") && !me.perms.has("pos.desk")) redirect("/forbidden?k=sales.view");
+  if (!me.perms.has("sales.view") && !me.perms.has("pos.desk") && !me.perms.has("pos.quick_sale") && !me.perms.has("pos.collect")) redirect("/forbidden?k=sales.view");
   const { t, locale } = await getDict();
   const Q = t.sales.quote;
   const { id } = await params;

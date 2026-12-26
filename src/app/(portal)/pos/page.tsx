@@ -5,6 +5,7 @@ import { db } from "@/lib/supabase/admin";
 import { needsApproval } from "@/lib/permissions";
 import { PageHeader } from "@/components/PageHeader";
 import { PosApp } from "@/components/pos/PosApp";
+import { readPosSettings } from "@/lib/pos-settings";
 import { redirect } from "next/navigation";
 import { BRAND } from "@/lib/product-import";
 
@@ -22,6 +23,7 @@ export default async function PosPage() {
     db().from("settings").select("value").eq("key", "vat_rate").maybeSingle(),
     db().from("company").select("legal_name_en, legal_name_ar").eq("id", 1).maybeSingle(),
   ]);
+  const { data: collectRow } = await db().from("settings").select("key, value").eq("key", "collect_only").maybeSingle();
   // salesperson list: the staff marked "مندوب" (pay settings) and the person at the till; everyone if nobody is marked yet
   const { data: reps } = await db().from("employees").select("profile_id").eq("active", true).eq("is_salesperson", true);
   const repIds = new Set((reps ?? []).map((r) => r.profile_id));
@@ -60,6 +62,7 @@ export default async function PosPage() {
         methods={(methods ?? []).map((m) => ({ code: m.code, name: locale === "ar" ? m.name_ar : m.name_en, kind: m.kind }))}
         people={salesPeople.map((x) => ({ id: x.id, name: x.full_name }))}
         vatRate={typeof rate?.value === "string" ? rate.value : "15.00"}
+        collectOnly={readPosSettings(collectRow ? [collectRow] : []).collect_only}
         nextQuoteNo={Number(lastQuote?.quote_no ?? 0) + 1}
         quotes={(quotes ?? []).map((q) => ({ no: q.quote_no, total: String(q.gross_total), at: q.created_at, customerId: q.customer_id ?? null, customerName: q.customer_id ? custName.get(q.customer_id) ?? null : null }))}
         can={{

@@ -471,14 +471,20 @@ else ok("stock levels: Riyadh 7 after count, Jeddah holds the transfer");
   const head = await page.locator("[data-testid=stock-grid] thead").innerText();
   const row = (await page.locator("[data-testid=stock-grid] tbody tr").filter({ hasText: "E2E-ROPE-1" }).first().innerText()).replace(/\s+/g, " ");
   if (!/Riyadh Branch/i.test(head) || !/Jeddah Branch/i.test(head) || !/Total/i.test(head)) fail("stock", `grid columns: ${head.replace(/\s+/g, " ")}`);
-  const grid = page.locator("[data-testid=stock-grid-stores]");
-  for (const box of await grid.locator("input[type=checkbox]").all()) await box.uncheck();
-  await grid.locator("label", { hasText: "Riyadh Branch" }).locator("input").check();
-  await Promise.all([page.waitForURL(/s=/, { timeout: 15000 }), page.locator('[data-testid=stock-grid-form] button:text-is("Show")').click()]);
+  // one branch picked → only its column; a search under the code column narrows the rows
+  await page.selectOption("[data-testid=store-select]", { label: "Riyadh Branch" });
+  await page.locator('[data-testid=grid-filters] input[aria-label="Code"]').fill("E2E-ROPE");
+  await Promise.all([page.waitForURL(/f_code=E2E-ROPE/, { timeout: 15000 }), page.locator('[data-testid=grid-filters] input[aria-label="Code"]').press("Enter")]);
   const head2 = await page.locator("[data-testid=stock-grid] thead").innerText();
   const row2 = (await page.locator("[data-testid=stock-grid] tbody tr").filter({ hasText: "E2E-ROPE-1" }).first().locator("td").allInnerTexts()).join(" ").replace(/\s+/g, " ");
-  if (/Jeddah Branch/i.test(head2) || !/\b7 7\b/.test(row2)) fail("stock", `grid: only Riyadh ticked → ${head2.replace(/\s+/g, " ")} | ${row2} (before: ${row})`);
-  else ok("stock by store: all stores side by side; ticking only Riyadh shows Riyadh 7 = total 7");
+  const rowsN = await page.locator("[data-testid=stock-grid] tbody tr").count();
+  if (/Jeddah Branch/i.test(head2) || !/\b7 7\b/.test(row2) || rowsN !== 1) fail("stock", `grid: only Riyadh + code search → ${head2.replace(/\s+/g, " ")} | ${row2} | rows ${rowsN} (before: ${row})`);
+  else ok("stock balances: all stores side by side; Riyadh only + code search shows one row, Riyadh 7 = total 7");
+  // items without stock and the cost column (owner sees cost)
+  await page.goto(BASE + "/stock?zero=1&cost=1&count=1", { waitUntil: "networkidle" });
+  const head3 = await page.locator("[data-testid=stock-grid] thead tr").first().innerText();
+  if (!/Cost price/i.test(head3) || !/Count/i.test(head3)) fail("stock", `grid: cost / count columns: ${head3.replace(/\s+/g, " ")}`);
+  else ok("stock balances: cost price and count columns show when ticked");
   await page.click("[data-testid=stock-grid-all]");
   await page.waitForURL(/all=1/, { timeout: 15000 }).catch(() => {});
   if (!page.url().includes("all=1") || !(await page.locator("[data-testid=stock-grid] tbody tr").count())) fail("stock", "grid: all items on one page did not open");
@@ -741,9 +747,11 @@ await page.goto(BASE + "/sales/orders", { waitUntil: "networkidle" });
   await row.waitFor({ timeout: 15000 }).catch(() => {});
   const rowTxt = await row.innerText().catch(() => "");
   if (!/Riyadh Region - Riyadh/.test(rowTxt) || !/230\.00/.test(rowTxt)) fail("orders", `cash-on-delivery order row: ${rowTxt.replace(/\s+/g, " ").slice(0, 200)}`);
-  const fits = await page.evaluate(() => { const tb = document.querySelector("[data-testid=orders-table]"); return tb ? tb.scrollWidth <= tb.parentElement.clientWidth + 2 : false; });
-  if (!fits) fail("orders", "the follow-up table is wider than the screen (needs sideways scrolling)");
-  else ok("order follow-up table fits the screen: no sideways scrolling");
+  // one column per detail (the owner's old program); the order number stays in view when scrolling sideways
+  const heads = (await page.locator("[data-testid=orders-table] thead").innerText()).replace(/\s+/g, " ");
+  const sticky = await page.evaluate(() => getComputedStyle(document.querySelector("[data-testid=orders-table] tbody td")).position);
+  if (!/Waybill no\./.test(heads) || !/Order status/.test(heads) || !/Tracking/.test(heads) || sticky !== "sticky") fail("orders", `follow-up columns: ${heads} (order no. ${sticky})`);
+  else ok("order follow-up: one column per detail, order number stays in view when scrolling sideways");
   // order details inside the portal
   await row.locator("[data-testid=order-link]").click();
   await page.waitForURL(/\/sales\/orders\/[0-9a-f-]{36}/, { timeout: 15000 }).catch(() => {});
@@ -780,6 +788,9 @@ await page.goto(BASE + "/sales/orders", { waitUntil: "networkidle" });
   const kept = [await r2.locator('input[aria-label^="Shipping company"]').inputValue(), await r2.locator('input[aria-label^="Waybill no."]').inputValue(), await r2.locator('select[aria-label^="Order status"]').inputValue(), await r2.locator('input[aria-label^="Notes"]').inputValue()];
   if (kept.join("|") !== "Aramex|AWB-E2E-77|confirmed|call before delivery") fail("orders", `cells not saved: ${kept.join("|")}`);
   else ok("order follow-up: shipping company, waybill, status, branch and notes each save on their own");
+  const trackHref = await r2.locator("[data-testid=order-track]").getAttribute("href").catch(() => "");
+  if (!/aramex\.com\/track\/results\?ShipmentNumber=AWB-E2E-77/.test(trackHref ?? "")) fail("orders", `Aramex tracking link: ${trackHref}`);
+  else ok("order follow-up: an Aramex waybill gets a tracking link");
   await page.goto(BASE + "/sales/orders?nowaybill=1", { waitUntil: "networkidle" });
   const noWb = await page.locator("[data-testid=orders-table]").innerText().catch(() => "");
   await page.goto(BASE + "/sales/orders?q=AWB-E2E-77", { waitUntil: "networkidle" });
@@ -1433,6 +1444,23 @@ await page.waitForFunction(() => /Riyadh Branch/.test(document.querySelector("[d
 if ((await page.locator("[data-testid=pay-methods] [data-paymethod]").count()) < 1) fail("pos", "payment method buttons missing"); else ok("payment method buttons (← → to move, Enter in the amount pays)");
 await page.click("[data-testid=hold-sale]"); // park it again so the shift's cash count below stays the same
 
+// "payment only on the Collect screen" (company setting, on by default for the shop): Point of sale only enters items
+{
+  const setCollectOnly = async (on) => {
+    await page.goto(BASE + "/company", { waitUntil: "networkidle" });
+    await page.locator("[data-testid=collect-only]").setChecked(on);
+    await Promise.all([page.waitForURL(/ok=1/, { waitUntil: "commit", timeout: 30000 }), page.click('button:text-is("Save")')]);
+    await page.goto(BASE + "/pos", { waitUntil: "networkidle" });
+    await page.click("[data-tile=sell]");
+  };
+  await setCollectOnly(true);
+  const sb = await page.locator("[data-testid=till-save] >> visible=true").innerText().catch(() => "");
+  const pays = await page.locator("[data-testid=pay-methods]").count();
+  if (!/Save quotation #\d+/.test(sb) || pays) fail("pos", `collect only: Point of sale should save with a number, no payment (${sb}, pay buttons ${pays})`);
+  else ok("setting 'payment only on Collect': Point of sale saves the items with a number, no payment part");
+  await setCollectOnly(false);
+  if (!(await page.locator("[data-testid=pay-methods]").count())) fail("pos", "collect only off: Point of sale lost its payment part");
+}
 // quotation at the desk → collect at the cashier
 await page.click('button:text-is("Quotation")');
 {

@@ -297,7 +297,7 @@ const en: Dict = {
     brandNote: "Brand on imported items: Alhisan Alriyadi.",
   },
   stock: {
-    grid: { pick: "Stores to show and total", apply: "Show", showAll: "All items on one page (for Excel)", total: "Total" },
+    grid: { pick: "Stores to show and total", apply: "Show", showAll: "Load the balances of all items", total: "Total", code: "Code", name: "Item name", price: "Sale price", cost: "Cost price", count: "Count", zero: "Show items without stock", showCost: "Show cost price", countCol: "With a count column", first: "First {n} of {total} items: add another search to narrow them", clear: "Clear the search", allStores: "All branches", filter: "Search in" },
     moves: {
       subtitle: "Transfers between places, goods received, issues and counts. Stock changes as soon as a document is saved.",
       newTransfer: "New transfer", newRequest: "New transfer request", newReceipt: "New goods received", newIssue: "New issue", count: "Count",
@@ -652,7 +652,7 @@ const en: Dict = {
     fetch: "Fetch website orders", add: "Add order", number: "Order no.", search: "Search: order no., waybill, address, customer",
     allStatuses: "All statuses", allWeb: "All website statuses", allBranches: "All branches", from: "From", to: "To", noWaybill: "Without waybill", show: "Show",
     order: "Order", address: "Address", date: "Date", courier: "Shipping company", waybill: "Waybill no.", amount: "Amount to collect", web: "Website status",
-    status: "Order status", size: "Normal / Bulky", branch: "Branch in charge", notes: "Notes", paidOnline: "paid online",
+    status: "Order status", size: "Normal / Bulky", branch: "Branch in charge", notes: "Notes", paidOnline: "paid online", track: "Tracking", trackOpen: "Track", websiteOrders: "Website orders",
     statuses: { new: "New", confirmed: "Confirmed", shipped: "Shipped", delivered: "Delivered", collected: "Collected", returned: "Returned", cancelled: "Cancelled" },
     webStatuses: { unfulfilled: "Not fulfilled", fulfilled: "Fulfilled", partially_fulfilled: "Partly fulfilled", on_hold: "On hold", cancelled: "Cancelled on website", other: "Other" },
     sizes: { normal: "Normal", bulky: "Bulky" },
@@ -1183,6 +1183,8 @@ const en: Dict = {
       receipt_paper_mm: "Receipt paper width (mm)",
       receipt_width_mm: "Printable width (mm)",
       block_negative_stock: "Don't sell more than the stock",
+      collect_only: "Payment only on the Collect screen",
+      collectOnlyHint: "Point of sale and Quotation only enter the items and save them with a number; the money is taken and the sale closed on the Collect screen. Off: Point of sale also takes the payment.",
       blockHint: "Offline sales and website orders are always accepted. Turn on after the shops' stock has been counted.",
       attendance: "Attendance and overtime",
       late_allowed: "Late arrivals allowed per month",
