@@ -112,6 +112,10 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
               <input type="checkbox" name="block_negative_stock" defaultChecked={ps.block_negative_stock} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />
               <span><span className="font-medium">{t.company.pos.block_negative_stock}</span><span className="hint block">{t.company.pos.blockHint}</span></span>
             </label>
+            <label className="flex items-start gap-2 text-sm md:col-span-2">
+              <input type="checkbox" name="collect_only" defaultChecked={ps.collect_only} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" data-testid="collect-only" />
+              <span><span className="font-medium">{t.company.pos.collect_only}</span><span className="hint block">{t.company.pos.collectOnlyHint}</span></span>
+            </label>
           </div>
           <h3 className="mt-6 mb-3 text-sm font-semibold text-gray-700">{t.company.pos.attendance}</h3>
           <div className="grid gap-4 md:grid-cols-3">
