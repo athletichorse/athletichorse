@@ -68,6 +68,12 @@ Older themes (Update 5, 6, 7 and "Stock cap + i18n fix") were deleted on 27 Nov 
 ## Baba Saleh SKU sheet (13 Dec 2026)
 - Owner's 94-SKU sheet = 88 products (`reports/babasaleh_import_check_2026-12-13.xlsx`). 10 empty POS shells (created 12 Dec) filled from babasaleh.com; SEO fixed on 33; all 88 set ACTIVE, published to all 5 channels, 20 per variant at Shop location (owner request). Weighted Wristbands = 0.5 KG (362018) / 0.25 KG (362017); hula hoop 14 SAR.
 
+## Stock file (28 Dec 2026)
+- Owner's stock sheet (247 SKUs, sheet "الأصناف") = the ONLY items in stock now. Shop-location stock set to the file quantities (multi-variant products: total split evenly; SKUs like `343220-01` match base code `343220`; a SKU on both a live product and a draft → all stock on the live one). Every other ACTIVE variant set to 0 (tracked, DENY, other location 0 too). Report `reports/stock_update_2026-12-28.{xlsx,json}`.
+- Restored lost SKUs on 6 live products (374012, 374015, 336007, 374014, 374040, 552003) and fixed 5051 modest swimsuit SKUs (23791922–34) on product 15459170812154.
+- Filled 6 empty POS shells from babasaleh as DRAFT (`reports/babasaleh_fill_2026-12-28.json`). ~30 shells (modest swimsuit size splits, tennis/volleyball posts, scoreboard, etc.) have no babasaleh page — still empty drafts.
+- Suspected SKU typos in the owner's file (asked owner): 301030 vs live Fox 40 whistle 391030, 390018 vs 18 mm flooring 393018, 383112 vs Badminton Set 583112.
+
 ## Recurring work
 - Nightly scheduled check (trigger `trig_01VGXG5GyJzr2BvvoctNSQth`) runs `tools/CATALOG_VALIDATION.md` on ACTIVE products changed in the last 26h + Arabic email templates (`notifications/templates.json`).
 
